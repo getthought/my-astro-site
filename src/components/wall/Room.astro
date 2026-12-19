@@ -15,12 +15,12 @@ const sorted = [...entries].sort((a, b) => (a.data.wall ?? 99) - (b.data.wall ??
 ---
 
 <Layout title={title} description={intro}>
-  <section class="mx-auto max-w-6xl px-6 pt-10 sm:px-8">
+  <section class="mx-auto max-w-[80rem] px-6 pt-10 sm:px-10">
     <h1 class="font-display text-5xl">{title}</h1>
     <p class="mt-4 max-w-[52ch] text-lg text-chalk/75">{intro}</p>
   </section>
 
-  <ul class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-14 gap-y-16 px-6 py-16 sm:px-8 lg:justify-start">
+  <ul class="mx-auto flex max-w-[80rem] flex-wrap items-center justify-center gap-x-14 gap-y-16 px-6 py-16 sm:px-10 lg:justify-start">
     {
       sorted.map((entry) => (
         <li>

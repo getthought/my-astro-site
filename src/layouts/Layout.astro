@@ -25,8 +25,8 @@ const fullTitle = title ? `${title} · getthought` : 'getthought';
     <title>{fullTitle}</title>
   </head>
 
-  <body class="wall-bg min-h-screen">
-    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-placard focus:px-3 focus:py-2 focus:text-ink">
+  <body class="min-h-screen">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-titanium focus:px-3 focus:py-2 focus:text-ink">
       Skip to content
     </a>
     <div class="flex min-h-screen flex-col">
@@ -39,11 +39,3 @@ const fullTitle = title ? `${title} · getthought` : 'getthought';
   </body>
 </html>
 
-<style is:global>
-  .wall-bg {
-    background:
-      radial-gradient(70rem 40rem at 50% -10rem, rgb(243 217 164 / 0.14), transparent 70%),
-      linear-gradient(var(--color-wall), var(--color-wall-deep) 90%);
-    background-attachment: fixed;
-  }
-</style>

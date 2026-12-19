@@ -6,29 +6,32 @@
   --font-display: "Gloock", Georgia, serif;
   --font-sans: "Archivo Variable", system-ui, sans-serif;
 
-  /* The gallery wall: a deep jungle green, lit warm. */
-  --color-wall: #23392e;
-  --color-wall-deep: #17261e;
-  --color-light: #f3d9a4;
-  --color-frame: #4a3322;
-  --color-mat: #ece6d6;
-  --color-placard: #f4f0e6;
-  --color-ink: #1d1f1b;
-  --color-chalk: #e9e5d7;
-  --color-pink: #eda6c3;
-  --color-pink-deep: #a8456f;
+  /* Named after the paint tubes. The wall is the one loud thing; the rest stays quiet. */
+  --color-ultramarine: #1f2c86; /* the wall */
+  --color-ultramarine-deep: #161f63; /* shadows cast on the wall */
+  --color-cadmium: #ea5f2f; /* the logo's orange: marks, rules, focus */
+  --color-cadmium-light: #ff8a5c; /* orange that is safe for small text on the wall */
+  --color-maple: #d8b98c; /* thin wood frames */
+  --color-titanium: #f7f5ef; /* mats */
+  --color-chalk: #f2efe6; /* wall lettering */
+  --color-ink: #1b1d2e;
 }
 
 html {
-  background: var(--color-wall-deep);
+  background: var(--color-ultramarine);
   color: var(--color-chalk);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
+::selection {
+  background: var(--color-cadmium);
+  color: var(--color-titanium);
+}
+
 a:focus-visible,
 button:focus-visible {
-  outline: 3px solid var(--color-pink);
+  outline: 3px solid var(--color-cadmium-light);
   outline-offset: 4px;
 }
 
@@ -36,7 +39,7 @@ button:focus-visible {
   margin-top: 1.1em;
 }
 .prose-wall a {
-  color: var(--color-pink);
+  color: var(--color-cadmium-light);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }

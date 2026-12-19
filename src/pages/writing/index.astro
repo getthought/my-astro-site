@@ -9,7 +9,7 @@ const fmt = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', d
 ---
 
 <Layout title="Writing" description="Notes on painting, hobbies and whatever else is on the workbench.">
-  <section class="mx-auto max-w-3xl px-6 py-10 sm:px-8">
+  <section class="mx-auto max-w-[80rem] px-6 py-10 sm:px-10">
     <h1 class="font-display text-5xl">Writing</h1>
     <p class="mt-4 max-w-[52ch] text-lg text-chalk/75">
       Notes on painting, hobbies and whatever else is on the workbench.
@@ -17,7 +17,7 @@ const fmt = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', d
 
     {
       posts.length === 0 ? (
-        <p class="mt-14 border-l-2 border-pink/60 pl-5 text-chalk/70">
+        <p class="mt-14 border-l-2 border-cadmium pl-5 text-chalk/70">
           The first post is still being written. Check back soon.
         </p>
       ) : (
@@ -25,7 +25,7 @@ const fmt = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', d
           {posts.map((post) => (
             <li>
               <a href={`/writing/${post.id}`} class="group block">
-                <h2 class="font-display text-2xl group-hover:text-pink">{post.data.title}</h2>
+                <h2 class="font-display text-2xl group-hover:text-cadmium-light">{post.data.title}</h2>
                 <p class="mt-1 text-sm text-chalk/55">
                   <time datetime={post.data.date.toISOString()}>{fmt.format(post.data.date)}</time>
                 </p>
