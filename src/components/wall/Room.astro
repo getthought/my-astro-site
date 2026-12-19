@@ -1,0 +1,41 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import Frame from './Frame.astro';
+
+interface Props {
+  title: string;
+  intro: string;
+  room: 'art' | 'experiments';
+  entries: CollectionEntry<'art' | 'experiments'>[];
+}
+
+const { title, intro, room, entries } = Astro.props;
+const sorted = [...entries].sort((a, b) => (a.data.wall ?? 99) - (b.data.wall ?? 99));
+---
+
+<Layout title={title} description={intro}>
+  <section class="mx-auto max-w-6xl px-6 pt-10 sm:px-8">
+    <h1 class="font-display text-5xl">{title}</h1>
+    <p class="mt-4 max-w-[52ch] text-lg text-chalk/75">{intro}</p>
+  </section>
+
+  <ul class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-14 gap-y-16 px-6 py-16 sm:px-8 lg:justify-start">
+    {
+      sorted.map((entry) => (
+        <li>
+          <Frame
+            title={entry.data.title}
+            caption={entry.data.caption}
+            href={`/${room}/${entry.id}`}
+            image={entry.data.image}
+            imageAlt={entry.data.imageAlt}
+            palette={entry.data.palette}
+            aspect={entry.data.aspect}
+            status={entry.data.status}
+          />
+        </li>
+      ))
+    }
+  </ul>
+</Layout>

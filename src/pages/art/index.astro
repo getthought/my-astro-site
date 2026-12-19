@@ -1,0 +1,7 @@
+---
+import { getCollection } from 'astro:content';
+import Room from '../../components/wall/Room.astro';
+const entries = await getCollection('art');
+---
+
+<Room title="Art" intro="Paintings and drawings, each with a few words about how it came together." room="art" entries={entries} />

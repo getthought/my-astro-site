@@ -1,0 +1,13 @@
+---
+import { getCollection } from 'astro:content';
+import PieceDetail from '../../components/wall/PieceDetail.astro';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('experiments');
+  return entries.map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+---
+
+<PieceDetail entry={entry} room={{ href: '/experiments', label: 'Experiments' }} />

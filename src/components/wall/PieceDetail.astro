@@ -1,0 +1,50 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import Frame from './Frame.astro';
+
+interface Props {
+  entry: CollectionEntry<'art' | 'experiments'>;
+  room: { href: string; label: string };
+}
+
+const { entry, room } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+---
+
+<Layout title={d.title} description={d.summary}>
+  <article class="mx-auto grid max-w-6xl items-start gap-14 px-6 py-10 sm:px-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+    <div class="flex justify-center lg:sticky lg:top-10">
+      <Frame
+        title={d.title}
+        caption={d.caption}
+        image={d.image}
+        imageAlt={d.imageAlt}
+        palette={d.palette}
+        aspect={d.aspect}
+        status={d.status}
+        size="xl"
+        placard={false}
+      />
+    </div>
+
+    <div class="max-w-[60ch]">
+      <a href={room.href} class="text-sm text-chalk/65 underline-offset-4 hover:text-chalk hover:underline">
+        Back to {room.label}
+      </a>
+      <h1 class="mt-4 font-display text-4xl leading-tight sm:text-5xl">{d.title}</h1>
+      <p class="mt-2 text-chalk/65">{d.caption}</p>
+      {
+        d.status !== 'ready' && (
+          <p class="mt-5 inline-block bg-pink/15 px-3 py-1 text-sm text-pink">
+            {{ 'in-progress': 'In progress', 'coming-soon': 'Coming soon', placeholder: 'Photo coming soon' }[d.status]}
+          </p>
+        )
+      }
+      <div class="prose-wall mt-8 text-lg leading-relaxed text-chalk/90">
+        <Content />
+      </div>
+    </div>
+  </article>
+</Layout>

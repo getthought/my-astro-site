@@ -1,0 +1,12 @@
+---
+import { getCollection } from 'astro:content';
+import Room from '../../components/wall/Room.astro';
+const entries = await getCollection('experiments');
+---
+
+<Room
+  title="Experiments"
+  intro="Small interactive pieces you can poke at. Most of them start from a painting."
+  room="experiments"
+  entries={entries}
+/>

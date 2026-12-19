@@ -1,0 +1,167 @@
+---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import StandIn from './StandIn.astro';
+
+interface Props {
+  title: string;
+  caption: string;
+  href?: string;
+  image?: ImageMetadata;
+  imageAlt?: string;
+  palette?: string[];
+  aspect?: number;
+  // Rough width of the frame on the wall.
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  status?: 'ready' | 'in-progress' | 'placeholder' | 'coming-soon' | 'empty';
+  placard?: boolean;
+}
+
+const {
+  title,
+  caption,
+  href,
+  image,
+  imageAlt = '',
+  palette = ['#3d5a4a', '#c9a46a'],
+  aspect = 4 / 5,
+  size = 'md',
+  status = 'placeholder',
+  placard = true,
+} = Astro.props;
+
+const Tag = href ? 'a' : 'div';
+const notes: Record<string, string> = {
+  placeholder: 'Photo coming soon',
+  'in-progress': 'In progress',
+  'coming-soon': 'Coming soon',
+};
+const note = notes[status] ?? null;
+---
+
+<figure class:list={['piece', `piece--${size}`]}>
+  <Tag href={href} class="frame" style={`--aspect:${aspect}`}>
+    <span class="mat">
+      <span class="canvas">
+        {
+          status === 'empty' ? (
+            <span class="empty">Coming soon</span>
+          ) : image ? (
+            <Image src={image} alt={imageAlt} widths={[400, 800, 1200]} sizes="(min-width: 64rem) 30vw, 90vw" />
+          ) : (
+            <StandIn palette={palette} seed={title} />
+          )
+        }
+      </span>
+    </span>
+    {href && <span class="sr-only">{title}</span>}
+  </Tag>
+  {
+    placard && (
+      <figcaption class="placard">
+        <span class="placard-title">{title}</span>
+        <span class="placard-caption">{caption}</span>
+        {note && <span class="placard-note">{note}</span>}
+      </figcaption>
+    )
+  }
+</figure>
+
+<style>
+  .piece {
+    --w: 17rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+    width: var(--w);
+    max-width: 100%;
+    margin: 0;
+  }
+  .piece--sm { --w: 13rem; }
+  .piece--lg { --w: 24rem; }
+  .piece--xl { --w: 36rem; }
+
+  .frame {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0.7rem;
+    background:
+      linear-gradient(135deg, rgb(255 255 255 / 0.18), transparent 40%),
+      linear-gradient(315deg, rgb(0 0 0 / 0.35), transparent 45%),
+      var(--color-frame);
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.15) inset,
+      0 18px 30px -12px rgb(0 0 0 / 0.65),
+      0 4px 8px rgb(0 0 0 / 0.3);
+    transition: transform 200ms ease, box-shadow 200ms ease;
+  }
+  a.frame:hover {
+    transform: translateY(-3px) rotate(-0.4deg);
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.15) inset,
+      0 26px 40px -14px rgb(0 0 0 / 0.7),
+      0 6px 10px rgb(0 0 0 / 0.3);
+  }
+  a.frame:focus-visible {
+    outline: 3px solid var(--color-pink);
+    outline-offset: 6px;
+  }
+
+  .mat {
+    display: block;
+    padding: 9%;
+    background: var(--color-mat);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25) inset;
+  }
+  .canvas {
+    display: block;
+    aspect-ratio: var(--aspect);
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2), 2px 2px 4px rgb(0 0 0 / 0.25) inset;
+  }
+  .canvas :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .empty {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    color: rgb(0 0 0 / 0.45);
+    background: repeating-linear-gradient(-45deg, transparent 0 10px, rgb(0 0 0 / 0.04) 10px 11px);
+  }
+
+  .placard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 9rem;
+    max-width: 14rem;
+    padding: 0.55rem 0.75rem 0.6rem;
+    background: var(--color-placard);
+    color: var(--color-ink);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.35);
+  }
+  .placard-title {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+  }
+  .placard-caption { color: rgb(0 0 0 / 0.6); }
+  .placard-note {
+    margin-top: 0.2rem;
+    color: var(--color-pink-deep);
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .frame { transition: none; }
+    a.frame:hover { transform: none; }
+  }
+</style>

@@ -1,46 +1,39 @@
-# Astro Starter Kit: Basics
+# getthought
 
-```sh
-npm create astro@latest -- --template basics
+Personal site for paintings, drawings and interactive experiments. Built with Astro and Tailwind, deployed by Cloudflare Workers Builds on every push to `main`.
+
+## Commands
+
+| Command           | What it does                         |
+| :---------------- | :----------------------------------- |
+| `npm install`     | Install dependencies                 |
+| `npm run dev`     | Dev server at `localhost:4321`       |
+| `npm run build`   | Build the site to `./dist/`          |
+| `npm run preview` | Preview the built site               |
+
+Cloudflare runs `npm ci`, so commit `package-lock.json` whenever dependencies change.
+
+## Adding a piece
+
+Art lives in `src/content/art/`, experiments in `src/content/experiments/`, one Markdown file each. The file name becomes the URL (`painting-one.md` → `/art/painting-one`).
+
+```md
+---
+title: Pink elephant in the jungle
+caption: Acrylic on canvas, 2026
+summary: One sentence used for previews.
+image: ../../assets/art/pink-elephant.jpg   # leave out until the photo is ready
+imageAlt: A pink elephant half hidden among dark green leaves
+aspect: 1.25        # width / height of the piece
+wall: 2             # position on the home wall; leave out to keep it off the wall
+status: ready       # ready, in-progress, placeholder or coming-soon
+---
+
+The story behind the piece goes here.
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Put photos in `src/assets/art/`. Astro resizes them into web-sized versions at build time.
 
-## 🚀 Project Structure
+## Writing
 
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-└── package.json
-```
-
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+Posts live in `src/content/writing/`. A post with `draft: true` stays off the site.
