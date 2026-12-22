@@ -1,12 +1,16 @@
 ---
-import { getCollection } from 'astro:content';
-import Room from '../../components/wall/Room.astro';
-const entries = await getCollection('experiments');
+import Layout from '../../layouts/Layout.astro';
+import Stream from '../../components/pieces/Stream.astro';
+import { getPieces } from '../../lib/pieces';
+
+const pieces = await getPieces('experiments');
+const intro = 'Design and code you can play with, with notes on the idea and how each one was built.';
 ---
 
-<Room
-  title="Experiments"
-  intro="Small interactive pieces you can poke at. Most of them start from a painting."
-  room="experiments"
-  entries={entries}
-/>
+<Layout title="Experiments" description={intro}>
+  <section class="mx-auto max-w-6xl px-6 py-12 sm:px-8">
+    <h1 class="text-4xl leading-tight sm:text-5xl">Experiments</h1>
+    <p class="mt-4 mb-14 max-w-[52ch] text-lg text-muted">{intro}</p>
+    {pieces.length > 0 ? <Stream pieces={pieces} /> : <p>Nothing here yet.</p>}
+  </section>
+</Layout>

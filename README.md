@@ -1,6 +1,6 @@
 # getthought
 
-Personal site for paintings, drawings and interactive experiments. Built with Astro and Tailwind, deployed by Cloudflare Workers Builds on every push to `main`.
+A creative playground for design and development experiments, with drawing and painting at its heart. Built with Astro and Tailwind, deployed by Cloudflare Workers Builds on every push to `main`.
 
 ## Commands
 
@@ -15,24 +15,28 @@ Cloudflare runs `npm ci`, so commit `package-lock.json` whenever dependencies ch
 
 ## Adding a piece
 
-Art lives in `src/content/art/`, experiments in `src/content/experiments/`, one Markdown file each. The file name becomes the URL (`painting-one.md` → `/art/painting-one`).
+Paintings and drawings live in `src/content/art/`, experiments in `src/content/experiments/`, one Markdown file each. The file name becomes the URL (`river.md` → `/art/river`). They all share the home page stream.
 
 ```md
 ---
 title: Pink elephant in the jungle
 caption: Acrylic on canvas, 2026
-summary: One sentence used for previews.
-image: ../../assets/art/pink-elephant.jpg   # leave out until the photo is ready
+summary: One sentence shown under the title.
+image: ../../assets/pieces/pink-elephant.jpg
 imageAlt: A pink elephant half hidden among dark green leaves
-aspect: 1.25        # width / height of the piece
-wall: 2             # position on the home wall; leave out to keep it off the wall
-status: ready       # ready, in-progress, placeholder or coming-soon
+order: 2            # position in the stream, lowest first
+status: ready       # ready, in-progress or coming-soon
+draft: false        # true keeps it off the site
 ---
 
 The story behind the piece goes here.
 ```
 
-Put photos in `src/assets/art/`. Astro resizes them into web-sized versions at build time.
+Put pictures in `src/assets/pieces/`. Astro resizes them into web-sized versions at build time. "Drawing and painting" and "Writing" join the menu once they have something published.
+
+## The paint toy
+
+`src/scripts/wet-paint.js` holds the simulation, with the values worth tuning at the top. `src/components/paint/WetPaint.astro` is the markup and fills whatever box it sits in.
 
 ## Writing
 

@@ -1,36 +1,47 @@
 ---
-const rooms = [
-  { href: '/art', label: 'Art' },
-  { href: '/experiments', label: 'Experiments' },
-  { href: '/writing', label: 'Writing' },
-  { href: '/about', label: 'About' },
-];
+import { getPieces, getPosts } from '../../lib/pieces';
+
+interface Props {
+  // Float over the page instead of taking up space.
+  overlay?: boolean;
+}
+const { overlay = false } = Astro.props;
+
+// Sections join the menu once they have something in them.
+const links = [
+  { href: '/experiments', label: 'Experiments', show: true },
+  { href: '/art', label: 'Drawing and painting', show: (await getPieces('art')).length > 0 },
+  { href: '/writing', label: 'Writing', show: (await getPosts()).length > 0 },
+  { href: '/about', label: 'About', show: true },
+].filter((link) => link.show);
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => path === href || path.startsWith(`${href}/`);
 ---
 
-<header>
-  <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-6 py-6 sm:px-8">
-    <a href="/" class="flex items-center" aria-label="getthought, home">
-      <img src="/gt-bug-logo.svg" alt="" class="h-14 w-auto" loading="eager" decoding="async" />
-    </a>
-
-    <nav aria-label="Rooms">
-      <ul class="flex flex-wrap gap-x-7 gap-y-2 text-[0.95rem]">
-        {
-          rooms.map(({ href, label }) => (
-            <li>
-              <a
-                href={href}
-                aria-current={isCurrent(href) ? 'page' : undefined}
-                class="border-b-2 border-transparent pb-1 text-chalk/80 transition-colors hover:text-chalk aria-[current=page]:border-pink aria-[current=page]:text-chalk"
-              >
-                {label}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
-  </div>
+<header
+  class:list={[
+    'flex w-full flex-wrap items-center justify-between gap-x-8 gap-y-2 px-6 py-5',
+    overlay && 'pointer-events-none absolute inset-x-0 top-0 z-10',
+  ]}
+>
+  <a href="/" class="pointer-events-auto" aria-label="getthought, home">
+    <img src="/gt-bug-logo.svg" alt="" class="h-13 w-auto" decoding="async" />
+  </a>
+  <nav aria-label="Main" class="pointer-events-auto">
+    <ul class="flex flex-wrap gap-x-6">
+      {
+        links.map(({ href, label }) => (
+          <li>
+            <a
+              href={href}
+              aria-current={isCurrent(href) ? 'page' : undefined}
+              class="block py-2.5 decoration-orange decoration-2 underline-offset-4 hover:underline aria-[current=page]:underline"
+            >
+              {label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
 </header>

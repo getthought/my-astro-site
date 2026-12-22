@@ -1,11 +1,11 @@
 ---
 title: Palette toy
-caption: Interactive experiment
+caption: Color tool
 summary: Click a painting and pull its main colors into swatches you can copy.
-palette: ['#e7a0bd', '#e2c98f', '#7fa7b5', '#2e6b3f', '#b5654a']
-aspect: 1
-wall: 5
+image: ../../assets/pieces/palette-toy.jpg
+imageAlt: Rows of short, flat dabs of paint in seven colors
+order: 2
 status: coming-soon
 ---
 
-Click a painting and the site pulls out its main colors as swatches you can copy. Coming soon.
+Click a painting and its main colors come out as swatches you can copy.

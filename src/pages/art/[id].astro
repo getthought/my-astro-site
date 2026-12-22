@@ -1,13 +1,10 @@
 ---
-import { getCollection } from 'astro:content';
-import PieceDetail from '../../components/wall/PieceDetail.astro';
+import PiecePage from '../../components/pieces/PiecePage.astro';
+import { getPieces } from '../../lib/pieces';
 
 export async function getStaticPaths() {
-  const entries = await getCollection('art');
-  return entries.map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+  return (await getPieces('art')).map((piece) => ({ params: { id: piece.id }, props: { piece } }));
 }
-
-const { entry } = Astro.props;
 ---
 
-<PieceDetail entry={entry} room={{ href: '/art', label: 'Art' }} />
+<PiecePage piece={Astro.props.piece} />

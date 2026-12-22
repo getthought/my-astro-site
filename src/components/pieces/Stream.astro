@@ -1,0 +1,36 @@
+---
+// Paintings, drawings and experiments side by side, each at its own proportions.
+import { Image } from 'astro:assets';
+import { statusLabel, type Piece } from '../../lib/pieces';
+
+interface Props {
+  pieces: Piece[];
+}
+const { pieces } = Astro.props;
+---
+
+<ul class="gap-x-10 sm:columns-2">
+  {
+    pieces.map(({ id, collection, data }) => (
+      <li class="mb-14 break-inside-avoid">
+        <a href={`/${collection}/${id}`} class="group block">
+          <Image
+            src={data.image}
+            alt={data.imageAlt}
+            widths={[480, 800, 1200]}
+            sizes="(min-width: 40rem) 45vw, 90vw"
+            class="h-auto w-full"
+          />
+          <h2 class="mt-4 text-2xl leading-tight decoration-orange decoration-2 underline-offset-4 group-hover:underline">
+            {data.title}
+          </h2>
+          <p class="mt-1 text-muted">
+            {data.caption}
+            {statusLabel[data.status] && <span class="text-ink">{" · "}{statusLabel[data.status]}</span>}
+          </p>
+          <p class="mt-2 max-w-[48ch]">{data.summary}</p>
+        </a>
+      </li>
+    ))
+  }
+</ul>

@@ -1,0 +1,22 @@
+---
+title: Wet paint
+caption: Paint simulation, 2026
+summary: Thick paint for the browser. It holds bristle marks, mixes where wet colors meet, and drips if you let it.
+image: ../../assets/pieces/wet-paint.jpg
+imageAlt: Overlapping strokes of blue, yellow and orange paint, mixing to brown and green where they cross
+order: 1
+demo: wet-paint
+---
+
+## The idea
+
+Most drawing tools on the web lay down flat color. This one behaves more like a loaded brush: strokes have ridges, the brush runs dry, and what you paint next depends on what is still wet.
+
+## How it works
+
+- **Two layers.** One holds wet paint and one holds dry. Wet paint sags, creeps and slowly moves into the dry layer.
+- **Real mixing.** Colors combine by how pigments absorb and scatter light, using the Kubelka-Munk model from the paint industry. That's why blue and yellow make green instead of gray.
+- **A dirty brush.** Each bristle picks up a little of the wet paint it crosses, drags it along, and gradually runs clean again.
+- **Three tips.** The round brush keeps an even width, the flat one turns to follow the stroke, and the angled one holds a 45° slant, so its line swells and thins.
+
+It runs on the graphics card with WebGL 2 and no libraries.

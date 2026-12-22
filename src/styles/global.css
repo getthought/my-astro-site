@@ -1,47 +1,58 @@
 @import "tailwindcss";
-@import "@fontsource/gloock/400.css";
 @import "@fontsource-variable/archivo";
 
+/* A deliberately plain base: paper, ink and the logo orange. The work brings the colour. */
 @theme {
-  --font-display: "Gloock", Georgia, serif;
   --font-sans: "Archivo Variable", system-ui, sans-serif;
 
-  /* The gallery wall: a deep jungle green, lit warm. */
-  --color-wall: #23392e;
-  --color-wall-deep: #17261e;
-  --color-light: #f3d9a4;
-  --color-frame: #4a3322;
-  --color-mat: #ece6d6;
-  --color-placard: #f4f0e6;
-  --color-ink: #1d1f1b;
-  --color-chalk: #e9e5d7;
-  --color-pink: #eda6c3;
-  --color-pink-deep: #a8456f;
+  --color-paper: #f7f7f5;
+  --color-ink: #17171a;
+  --color-muted: #5d5d63;
+  --color-line: #dcdcd8;
+  --color-orange: #ea5f2f;
+  --color-focus: #2456d6;
 }
 
 html {
-  background: var(--color-wall-deep);
-  color: var(--color-chalk);
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2 {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
 a:focus-visible,
 button:focus-visible {
-  outline: 3px solid var(--color-pink);
+  outline: 3px solid var(--color-focus);
   outline-offset: 4px;
 }
 
-.prose-wall p + p {
+.notes > * + * {
   margin-top: 1.1em;
 }
-.prose-wall a {
-  color: var(--color-pink);
+.notes a {
   text-decoration: underline;
+  text-decoration-color: var(--color-orange);
+  text-decoration-thickness: 2px;
   text-underline-offset: 0.2em;
 }
-.prose-wall h2 {
+.notes h2 {
   margin-top: 2em;
-  font-family: var(--font-display);
-  font-size: 1.6rem;
+  font-size: 1.4rem;
+}
+.notes ul {
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.notes li + li {
+  margin-top: 0.6em;
+}
+.notes li::marker {
+  color: var(--color-orange);
 }

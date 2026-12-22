@@ -1,7 +1,16 @@
 ---
-import { getCollection } from 'astro:content';
-import Room from '../../components/wall/Room.astro';
-const entries = await getCollection('art');
+import Layout from '../../layouts/Layout.astro';
+import Stream from '../../components/pieces/Stream.astro';
+import { getPieces } from '../../lib/pieces';
+
+const pieces = await getPieces('art');
+const intro = 'Finished pieces and sketchbook pages, each with a few words about how it came together.';
 ---
 
-<Room title="Art" intro="Paintings and drawings, each with a few words about how it came together." room="art" entries={entries} />
+<Layout title="Drawing and painting" description={intro}>
+  <section class="mx-auto max-w-6xl px-6 py-12 sm:px-8">
+    <h1 class="text-4xl leading-tight sm:text-5xl">Drawing and painting</h1>
+    <p class="mt-4 mb-14 max-w-[52ch] text-lg text-muted">{intro}</p>
+    {pieces.length > 0 ? <Stream pieces={pieces} /> : <p>The paintings are being photographed. Check back soon.</p>}
+  </section>
+</Layout>

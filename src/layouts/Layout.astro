@@ -6,9 +6,15 @@ import Footer from '../components/common/Footer.astro';
 interface Props {
   title?: string;
   description?: string;
+  // Let the page run underneath the header.
+  overlayHeader?: boolean;
 }
 
-const { title, description = 'Paintings, drawings and small interactive experiments by Gabe.' } = Astro.props;
+const {
+  title,
+  description = 'A playground for painting, design and code by Gabe.',
+  overlayHeader = false,
+} = Astro.props;
 const fullTitle = title ? `${title} · getthought` : 'getthought';
 ---
 
@@ -25,12 +31,12 @@ const fullTitle = title ? `${title} · getthought` : 'getthought';
     <title>{fullTitle}</title>
   </head>
 
-  <body class="wall-bg min-h-screen">
-    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-placard focus:px-3 focus:py-2 focus:text-ink">
+  <body class="min-h-screen">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:px-3 focus:py-2">
       Skip to content
     </a>
-    <div class="flex min-h-screen flex-col">
-      <Header />
+    <div class="relative flex min-h-screen flex-col">
+      <Header overlay={overlayHeader} />
       <main id="main" class="flex-1">
         <slot />
       </main>
@@ -38,12 +44,3 @@ const fullTitle = title ? `${title} · getthought` : 'getthought';
     </div>
   </body>
 </html>
-
-<style is:global>
-  .wall-bg {
-    background:
-      radial-gradient(70rem 40rem at 50% -10rem, rgb(243 217 164 / 0.14), transparent 70%),
-      linear-gradient(var(--color-wall), var(--color-wall-deep) 90%);
-    background-attachment: fixed;
-  }
-</style>

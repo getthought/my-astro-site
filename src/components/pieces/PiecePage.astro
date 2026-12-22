@@ -1,0 +1,45 @@
+---
+import { Image } from 'astro:assets';
+import { render } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import WetPaint from '../paint/WetPaint.astro';
+import { statusLabel, type Piece } from '../../lib/pieces';
+
+interface Props {
+  piece: Piece;
+}
+const { piece } = Astro.props;
+const { Content } = await render(piece);
+const d = piece.data;
+---
+
+<Layout title={d.title} description={d.summary}>
+  {
+    d.demo === 'wet-paint' && (
+      <div class="h-[calc(100svh-11rem)] min-h-[32rem] border-y border-line">
+        <WetPaint />
+      </div>
+    )
+  }
+  <article class="mx-auto max-w-6xl px-6 py-12 sm:px-8">
+    <h1 class="text-4xl leading-tight sm:text-5xl">{d.title}</h1>
+    <p class="mt-2 text-muted">
+      {d.caption}
+      {statusLabel[d.status] && <span class="text-ink">{" · "}{statusLabel[d.status]}</span>}
+    </p>
+    {
+      !d.demo && (
+        <Image
+          src={d.image}
+          alt={d.imageAlt}
+          widths={[640, 1200, 2000]}
+          sizes="(min-width: 72rem) 68rem, 90vw"
+          class="mt-8 h-auto max-h-[80svh] w-auto max-w-full"
+        />
+      )
+    }
+    <div class="notes mt-8 max-w-[62ch] text-lg leading-relaxed">
+      <Content />
+    </div>
+  </article>
+</Layout>

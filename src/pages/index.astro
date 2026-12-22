@@ -1,87 +1,24 @@
 ---
-import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
-import Frame from '../components/wall/Frame.astro';
+import Stream from '../components/pieces/Stream.astro';
+import WetPaint from '../components/paint/WetPaint.astro';
+import { getStream } from '../lib/pieces';
 
-const art = (await getCollection('art')).map((e) => ({ ...e, room: 'art' }));
-const experiments = (await getCollection('experiments')).map((e) => ({ ...e, room: 'experiments' }));
-
-const hung = [...art, ...experiments]
-  .filter((e) => e.data.wall !== undefined)
-  .sort((a, b) => a.data.wall! - b.data.wall!);
-
-// The centerpiece gets the biggest frame; the rest vary so the wall feels hung by hand.
-const sizes = ['md', 'lg', 'sm', 'md', 'sm', 'md'] as const;
+const pieces = await getStream();
 ---
 
-<Layout>
-  <section class="mx-auto max-w-6xl px-6 pt-10 pb-6 text-center sm:px-8">
-    <h1 class="mx-auto max-w-[18ch] font-display text-4xl leading-[1.1] text-balance sm:text-6xl">
-      Paintings, drawings, and a few things that move
-    </h1>
-    <p class="mx-auto mt-5 max-w-[46ch] text-lg text-chalk/75">
-      Step up to any frame to see it closer and read the story behind it.
-    </p>
+<Layout overlayHeader>
+  {/* Short enough that the next section shows, so there is always somewhere to scroll from on a phone. */}
+  <section class="h-[calc(100svh-8.5rem)] min-h-[30rem] border-b border-line" aria-label="Wet paint, a painting toy">
+    <WetPaint />
   </section>
 
-  <section class="wall" aria-label="Gallery wall">
-    <ul class="mx-auto grid max-w-6xl grid-cols-1 place-items-center gap-x-10 gap-y-16 px-6 py-16 sm:grid-cols-2 sm:px-8 lg:grid-cols-3">
-      {
-        hung.map((entry, i) => (
-          <li class="flex w-full justify-center">
-            <Frame
-              title={entry.data.title}
-              caption={entry.data.caption}
-              href={`/${entry.room}/${entry.id}`}
-              image={entry.data.image}
-              imageAlt={entry.data.imageAlt}
-              palette={entry.data.palette}
-              aspect={entry.data.aspect}
-              status={entry.data.status}
-              size={sizes[i % sizes.length]}
-            />
-          </li>
-        ))
-      }
-      <li class="flex w-full justify-center">
-        <Frame title="Next piece" caption="Something new is on the easel" status="empty" aspect={0.8} size="sm" />
-      </li>
-    </ul>
+  <section class="mx-auto max-w-6xl px-6 pt-8 sm:px-8">
+    <h1 class="max-w-[22ch] text-3xl leading-[1.1] sm:text-5xl">A playground for painting, design and code</h1>
+    <p class="mt-4 mb-16 max-w-[52ch] text-lg text-muted">
+      I'm Gabe. I draw, paint and build things for the browser. Finished pieces and half-finished ideas
+      sit side by side here.
+    </p>
+    <Stream pieces={pieces} />
   </section>
 </Layout>
-
-<style>
-  .wall {
-    position: relative;
-    isolation: isolate;
-  }
-  /* A soft warm light that follows the pointer across the wall. */
-  .wall::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: radial-gradient(
-      28rem 22rem at var(--lx, 50%) var(--ly, 30%),
-      rgb(243 217 164 / 0.16),
-      transparent 70%
-    );
-    transition: background-position 0s;
-  }
-</style>
-
-<script>
-  const wall = document.querySelector<HTMLElement>('.wall');
-  if (wall && matchMedia('(pointer: fine)').matches) {
-    let frame = 0;
-    wall.addEventListener('pointermove', (event) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const rect = wall.getBoundingClientRect();
-        wall.style.setProperty('--lx', `${event.clientX - rect.left}px`);
-        wall.style.setProperty('--ly', `${event.clientY - rect.top}px`);
-      });
-    });
-  }
-</script>

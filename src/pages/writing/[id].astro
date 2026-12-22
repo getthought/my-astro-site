@@ -14,12 +14,12 @@ const fmt = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', d
 
 <Layout title={post.data.title} description={post.data.summary}>
   <article class="mx-auto max-w-[65ch] px-6 py-10 sm:px-8">
-    <a href="/writing" class="text-sm text-chalk/65 underline-offset-4 hover:text-chalk hover:underline">Back to Writing</a>
-    <h1 class="mt-4 font-display text-4xl leading-tight sm:text-5xl">{post.data.title}</h1>
-    <p class="mt-2 text-chalk/55">
+    <a href="/writing" class="text-sm text-muted underline-offset-4 hover:underline">Back to Writing</a>
+    <h1 class="mt-4 text-4xl leading-tight sm:text-5xl">{post.data.title}</h1>
+    <p class="mt-2 text-muted">
       <time datetime={post.data.date.toISOString()}>{fmt.format(post.data.date)}</time>
     </p>
-    <div class="prose-wall mt-8 text-lg leading-relaxed text-chalk/90">
+    <div class="notes mt-8 text-lg leading-relaxed">
       <Content />
     </div>
   </article>
