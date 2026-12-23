@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-700 -400 2400 1800" width="2400" height="1800" fill="#fff" stroke="#000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+  <!-- leaves grow up from 0,0 -->
+  <g id="monstera"><path d="M0 0v420" fill="none"/><path d="M0 0C40 50 120 44 150 0 166-36 146-52 124-54L62-58L156-84C186-104 180-136 154-142L60-118L136-172C154-198 140-222 116-222L46-172L84-240C82-276 40-306 0-336C-40 -306 -82 -276 -84 -240L-46 -172L-116 -222C-140 -222 -154 -198 -136 -172L-60 -118L-154 -142C-180 -136 -186 -104 -156 -84L-62 -58L-124 -54C-146 -52 -166 -36 -150 0C-120 44 -40 50 0 0z"/><path d="M0 0V-300M0-30L110-14M0-76L128-104M0-134L106-190M0-30L-110-14M0-76L-128-104M0-134L-106-190" fill="none" stroke-width="5"/></g>
+  <g id="blade"><path d="M0 0c-70-90-80-230 0-360C80-230 70-90 0 0z"/><path d="M0 0v-320M0-70l-40-40M0-70l40-40M0-140l-50-46M0-140l50-46M0-210l-44-42M0-210l44-42" fill="none" stroke-width="5"/></g>
+  <g id="frond"><path d="M0 0c20-120 10-240-40-350" fill="none"/><path d="M8-60c-60 10-100-10-130-50 50-10 100 6 130 50zM10-60c50-10 90-40 100-90-50 4-90 34-100 90zM12-130c-60 0-100-26-120-70 50 0 100 22 120 70zM12-130c50-16 80-50 84-100-46 10-80 46-84 100zM4-200c-56-6-90-36-104-80 50 6 88 34 104 80zM4-200c42-20 66-56 64-104-42 16-66 54-64 104zM-16-280c-46-10-72-40-80-80 42 10 70 36 80 80zM-16-280c30-24 44-58 36-98-34 20-48 56-36 98zM-40-346c-24-24-30-54-20-90 26 24 34 56 20 90z"/></g>
+  <g id="flower"><path d="M0 0c-44-14-60-50-40-84 34 0 52 28 40 84zM0 0c14-46 50-60 84-40 0 34-28 52-84 40zM0 0c46 14 60 50 40 84-34 0-52-28-40-84zM0 0c-14 46-50 60-84 40 0-34 28-52 84-40z"/><circle r="17"/></g>
+</defs>
+<use href="#blade" transform="translate(-560 560) rotate(20) scale(1.5)" stroke-width="5.3"/>
+<use href="#frond" transform="translate(-260 640) rotate(-12) scale(1.6)" stroke-width="5.0"/>
+<use href="#blade" transform="translate(40 620) rotate(-14) scale(1.4)" stroke-width="5.7"/>
+<use href="#blade" transform="translate(150 640) rotate(16) scale(1.3)" stroke-width="6.2"/>
+<use href="#frond" transform="translate(960 640) rotate(14) scale(1.5)" stroke-width="5.3"/>
+<use href="#blade" transform="translate(1260 620) rotate(-10) scale(1.5)" stroke-width="5.3"/>
+<use href="#frond" transform="translate(1540 640) rotate(10) scale(1.6)" stroke-width="5.0"/>
+<!-- hanging vines -->
+<path d="M-60-410c30 120-10 220 20 330M860-410c-30 110 20 200-10 300M-420-410c30 100-10 180 10 270M1260-410c-30 100 10 180-10 270" fill="none"/>
+<path d="M-46-260c-40 4-60 28-60 60 36 0 58-22 60-60zM-46-170c40 4 60 28 60 60-36 0-58-22-60-60zM-40-80c-34 10-46 34-40 64 32-8 46-30 40-64zM856-270c40 4 60 28 60 60-36 0-58-22-60-60zM858-180c-40 4-60 28-60 60 36 0 58-22 60-60zM850-110c30 14 38 38 28 68-30-12-40-36-28-68zM-410-140c-34 10-46 34-40 64 32-8 46-30 40-64zM1250-140c30 14 38 38 28 68-30-12-40-36-28-68z"/>
+<!-- branch -->
+<path d="M-720 700c260-50 460 20 700-10 260-34 480-10 720-40 280-34 560 20 1020-40v72c-440 60-760 8-1010 40-250 30-460 10-720 40-250 30-440-30-710 20z"/>
+<path d="M-500 726c80-10 150-4 230 4M40 730c90-14 170-14 260-10M760 690c90-10 180-6 260 0M1240 692c80 0 160-6 230-14" fill="none" stroke-width="6"/>
+<!-- toucan -->
+<path d="M356 600c-50 60-90 150-96 250l54-16 24 34 44-26 30 22c40-80 50-170 40-250z"/>
+<path d="M314 834c4-70 20-130 50-190M382 842c14-60 20-120 18-180" fill="none" stroke-width="6"/>
+<path d="M470 100c-100 0-160 70-162 170-2 70-36 130-30 220 8 110 90 186 190 180 110-6 172-100 160-220-6-60-20-100-14-160 6-110-50-190-144-190z"/>
+<path d="M450 214c-50 30-66 90-50 140 20 60 90 86 150 60 40-18 60-50 64-90" fill="none"/>
+<path d="M560 156c130-60 290-30 340 80 20 46 20 90 4 130-30-46-80-66-140-66-70 0-130 16-190 16-50-30-60-110-14-160z"/>
+<path d="M548 240c110-24 230-20 330 24 14 20 22 50 26 100M836 178c-20 24-30 50-30 72M600 142c-24 56-26 114-6 172" fill="none" stroke-width="6"/>
+<circle cx="490" cy="214" r="42"/><circle cx="490" cy="214" r="20" fill="#000"/><circle cx="483" cy="206" r="6" stroke="none"/>
+<path d="M310 390c70 0 140 50 150 130 6 60-16 110-56 150-60-20-110-70-124-150-6-50 6-100 30-130z"/>
+<path d="M330 450c20 30 50 40 82 36M322 510c26 34 62 46 104 40M346 574c22 20 46 28 74 24" fill="none" stroke-width="6"/>
+<path d="M436 660c-10 20-10 44 0 62 14 4 20-6 20-20 4 20 24 22 28 0 4 16 20 18 26 2 6-20 0-34-10-46zM530 646c-10 20-10 44 0 62 14 4 20-6 20-20 4 20 24 22 28 0 4 16 20 18 26 2 6-20 0-34-10-46z"/>
+<!-- front leaves -->
+<use href="#frond" transform="translate(-330 1200) rotate(-8) scale(1.1)" stroke-width="7.3"/>
+<use href="#frond" transform="translate(420 1240) rotate(6) scale(1.1)" stroke-width="7.3"/>
+<use href="#frond" transform="translate(1180 1200) rotate(-6) scale(1.1)" stroke-width="7.3"/>
+<use href="#monstera" transform="translate(-560 1010) rotate(-14) scale(0.95)" stroke-width="8.4"/>
+<use href="#monstera" transform="translate(-150 1040) rotate(12) scale(1)" stroke-width="8.0"/>
+<use href="#monstera" transform="translate(150 1060) rotate(-10) scale(0.8)" stroke-width="10.0"/>
+<use href="#blade" transform="translate(620 1140) rotate(-10) scale(0.9)" stroke-width="8.9"/>
+<use href="#monstera" transform="translate(860 1050) rotate(10) scale(0.95)" stroke-width="8.4"/>
+<use href="#monstera" transform="translate(1300 1010) rotate(-12) scale(1)" stroke-width="8.0"/>
+<use href="#monstera" transform="translate(1590 1050) rotate(14) scale(0.9)" stroke-width="8.9"/>
+<use href="#flower" transform="translate(720 730) rotate(12)"/><use href="#flower" transform="translate(130 690) rotate(30) scale(.9)" stroke-width="8.9"/>
+<use href="#flower" transform="translate(-340 720)"/><use href="#flower" transform="translate(1080 670) rotate(20)"/>
+</svg>

@@ -3,20 +3,30 @@
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
 // ---- Things worth tuning -------------------------------------------------
+// The basics of an artist's palette, light to dark along each row of nine, plus the site's orange and a pink.
 export const PAINTS = [
+  ['Titanium white', '#ffffff'],
+  ['Lemon yellow', '#f9ec4f'],
+  ['Cadmium yellow', '#f8cf1c'],
+  ['Yellow ochre', '#c98f2e'],
   ['Orange', '#ea5f2f'],
-  ['Yellow', '#f8cf1c'],
+  ['Cadmium red', '#d3222a'],
+  ['Alizarin crimson', '#8e1734'],
   ['Pink', '#f08db4'],
-  ['Blue', '#1f55c4'],
+  ['Violet', '#5f3290'],
+  ['Cerulean blue', '#2f95c8'],
+  ['Cobalt blue', '#1f55c4'],
+  ['Ultramarine', '#22298f'],
+  ['Viridian', '#13705f'],
   ['Green', '#2f8a57'],
-  ['Black', '#1c1b20'],
-  ['White', '#ffffff'],
+  ['Sap green', '#64802a'],
+  ['Burnt sienna', '#a04a2a'],
+  ['Burnt umber', '#523525'],
+  ['Ivory black', '#1c1b20'],
 ];
-export const SIZES = [
-  ['Small', 11],
-  ['Medium', 24],
-  ['Large', 46],
-]; // brush radius in CSS px
+export const FIRST_PAINT = 'Orange';
+export const SIZES = [3, 5, 8, 11, 17, 24, 34, 46]; // brush radius in CSS px
+export const FIRST_SIZE = 24;
 // Tip shapes. wide and deep are half-measures relative to the brush size.
 // turn: the tip swings to face the stroke. Otherwise it keeps its slant (degrees), so width changes with direction.
 export const TIPS = [
@@ -34,6 +44,9 @@ const GRIP = 1.45; // how thick paint must be before it starts to run
 const PICKUP = 0.1; // how readily the brush takes up wet paint it crosses
 const SMEAR = 0.42; // how far the brush drags wet paint along with it
 const DRYING = 0.00045; // lower stays workable for longer
+const GHOST = 0.7; // how strongly a drawing's outline shows through one coat of paint
+const BURY = [1.4, 3]; // paint this thick starts to hide the outline, then covers it
+const DRAWN = [-700, -400, 2400, 1800]; // the viewBox shared by the starter drawings
 const f1 = (v) => v.toFixed(5);
 // ---------------------------------------------------------------------------
 
@@ -41,8 +54,22 @@ export function mountPaint(root) {
   const $ = (s) => root.querySelector(s);
   const canvas = $('canvas'),
     hint = $('[data-hint]'),
-    undoButton = $('[data-undo]');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    undoButton = $('[data-undo]'),
+    tray = $('[data-tray]'),
+    drawings = $('[data-drawings]'),
+    // Panels that open above the paint box, one at a time.
+    panels = [
+      [$('[data-drawings-toggle]'), drawings],
+      [$('[data-brush-toggle]'), $('[data-brush]')],
+    ],
+    drawingsButton = panels[0][0],
+    brushButton = panels[1][0],
+    starters = [...drawings.querySelectorAll('button')],
+    linesButton = $('[data-lines]'),
+    clearButton = $('[data-clear]'),
+    finishButton = $('[data-finish]'),
+    finished = $('[data-finished]'),
+    finishedLines = $('[data-finished-lines]');
 
   // The controls are plain radio inputs in the markup; read whichever is checked.
   const picked = (name) => +$(`input[name="${name}"]:checked`).value;
@@ -50,7 +77,7 @@ export function mountPaint(root) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
   if (!gl || (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))) {
     hint.textContent = "This browser can't run the paint. Try a recent version of Chrome, Safari, Firefox or Edge.";
-    $('[data-tray]').hidden = true;
+    tray.hidden = true;
   } else start();
 
   function start() {
@@ -157,7 +184,7 @@ export function mountPaint(root) {
       show:
         HEAD +
         `
-    uniform vec2 view; uniform vec3 paper; out vec4 o;
+    uniform sampler2D outline; uniform float lines; uniform vec2 view; uniform vec3 paper; out vec4 o;
     vec3 toKS(vec3 c){ c=pow(c,vec3(2.2)); return pow((1.-c)*(1.-c)/(2.*c),vec3(MIXP)); }
     vec3 toRGB(vec3 k){ k=pow(max(k,0.),vec3(1./MIXP)); return pow(1.+k-sqrt(k*k+2.*k),vec3(1./2.2)); }
     float H(vec2 u){ return min(texture(wet,u).a,5.)+texture(dry,u).a; }
@@ -166,6 +193,11 @@ export function mountPaint(root) {
       vec4 w=texture(wet,u), d=texture(dry,u);
       vec3 under=mix(toKS(paper),d.rgb,step(1e-3,d.a)*smoothstep(0.,.03,d.a));
       vec3 K=mix(under,w.rgb/max(w.a,1e-4),1.-exp(-COVER*w.a));
+      // The outline is printed on the paper. One coat tints it, a thick one hides it.
+      // Dry height is .55 of the wet paint it came from, so the line holds steady as paint dries.
+      float coat=w.a+d.a/.55;
+      float line=lines*(1.-texture(outline,u).r)*mix(1.,${f1(GHOST)},smoothstep(.02,.3,coat))*(1.-smoothstep(${f1(BURY[0])},${f1(BURY[1])},coat));
+      K=mix(K,toKS(vec3(.1)),line);
       vec3 col=toRGB(K);
       vec2 g=vec2(H(u+vec2(e.x,0))-H(u-vec2(e.x,0)),H(u+vec2(0,e.y))-H(u-vec2(0,e.y)));
       vec3 n=normalize(vec3(-g*.42,1.));
@@ -210,6 +242,10 @@ export function mountPaint(root) {
       dry,
       grip,
       history = [];
+    const outline = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, outline);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     const layer = (w, h) => {
       const tex = gl.createTexture(),
         fbo = gl.createFramebuffer();
@@ -254,6 +290,7 @@ export function mountPaint(root) {
       if (set.src) bind('src', set.src.tex, 2);
       if (grip) bind('grip', grip.tex, 3);
       if (set.skin) bind('skin', set.skin.tex, 4);
+      bind('outline', outline, 5);
       if (at.res) gl.uniform2f(at.res, W, H);
       if (at.unit) gl.uniform1f(at.unit, scale);
       for (const [k, v] of Object.entries(set)) {
@@ -282,6 +319,9 @@ export function mountPaint(root) {
       canvas.height = Math.round(ch * dpr);
       // Keep the scale chosen at load, so paint already on the page stays the same size.
       if (!wet) scale = Math.min(dpr, Math.sqrt(MAX_CELLS / (cw * ch)));
+      // An untouched drawing refits the new size. A painted one stays put under its paint.
+      if (page && !painted) place(page);
+      printPage();
       const w = Math.max(1, Math.round(cw * scale)),
         h = Math.max(1, Math.round(ch * scale));
       if (w === W && h === H) {
@@ -318,7 +358,8 @@ export function mountPaint(root) {
       wake();
     }
 
-    const show = () => run('show', null, { view: [canvas.width, canvas.height], paper });
+    const show = (sheet = paper) =>
+      run('show', null, { view: [canvas.width, canvas.height], paper: sheet, lines: lines ? 1 : 0 });
 
     function step() {
       // Speeds are per cell, so scale drying to match and keep drip length the same on every screen.
@@ -330,7 +371,7 @@ export function mountPaint(root) {
     }
 
     function remember() {
-      const s = { wet: layer(W, H), dry: layer(W, H) };
+      const s = { wet: layer(W, H), dry: layer(W, H), page, painted };
       run('copy', s.wet, { src: wet.now, off: [0, 0] });
       run('copy', s.dry, { src: dry.now, off: [0, 0] });
       history.push(s);
@@ -444,12 +485,15 @@ export function mountPaint(root) {
       if (e.button) return;
       canvas.setPointerCapture(e.pointerId);
       if (!brushes.size) remember();
+      painted = true;
+      openPanel(null);
+      refresh();
       if (!touched) {
         touched = true;
         script = [];
         setTimeout(() => hint.classList.add('gone'), 1800);
       }
-      const b = newBrush(picked('paint'), SIZES[picked('size')][1], picked('tip'));
+      const b = newBrush(picked('paint'), SIZES[picked('size')], picked('tip'));
       const box = canvas.getBoundingClientRect();
       b.x = e.clientX - box.left;
       b.y = e.clientY - box.top;
@@ -491,26 +535,286 @@ export function mountPaint(root) {
       run('copy', dry.now, { src: s.dry, off: [0, 0] });
       free(s.wet);
       free(s.dry);
+      painted = s.painted;
+      if (page !== s.page) {
+        page = s.page;
+        printPage();
+      }
+      refresh();
       undoButton.disabled = !history.length;
       show();
       wake();
     }
     undoButton.addEventListener('click', undo);
     addEventListener('keydown', (e) => {
-      if (visible && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      if (visible && !finished.open && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         undo();
       }
     });
-    $('[data-clear]').addEventListener('click', () => {
-      script = [];
-      remember();
+    // Takes the paint off. A drawing stays, ready to color again.
+    function wipe() {
+      painted = false;
       for (const l of [wet.now, dry.now]) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
+    }
+    clearButton.addEventListener('click', () => {
+      script = [];
+      remember();
+      wipe();
+      refresh();
       show();
+    });
+
+    // ---- Starter drawings: an outline printed on the paper, to color in ----
+    let page = null, // the drawing on the sheet and where it sits, or null for blank paper
+      painted = false,
+      lines = true, // whether the drawing's outline is showing
+      choice = 0;
+    // Offer only the controls that would do something.
+    function refresh() {
+      const label = lines ? 'Hide lines' : 'Show lines';
+      for (const b of [linesButton, finishedLines]) {
+        b.hidden = !page;
+        b.textContent = label;
+      }
+      finishButton.disabled = !page && !painted;
+    }
+    // How far the site header hangs over the top of the sheet.
+    const headerDepth = () => {
+      const header = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+      return Math.max(0, header - root.getBoundingClientRect().top);
+    };
+    // Fit the part of the drawing that matters between the site header and the paint box.
+    // The scenery around it runs on to the edges of the sheet.
+    function place(p) {
+      const [x, y, w, h] = p.frame,
+        cw = root.clientWidth,
+        ch = root.clientHeight;
+      const top = headerDepth() + 8;
+      const bottom = ch - tray.getBoundingClientRect().height - 28;
+      p.zoom = Math.min(cw / w, Math.max(bottom - top, ch * 0.4) / h);
+      p.x = cw / 2 - (x + w / 2) * p.zoom;
+      p.y = (top + bottom) / 2 - (y + h / 2) * p.zoom;
+    }
+    function printPage(faded = true) {
+      const sheet = document.createElement('canvas');
+      sheet.width = page ? canvas.width : 1;
+      sheet.height = page ? canvas.height : 1;
+      const c = sheet.getContext('2d');
+      c.fillStyle = '#fff';
+      c.fillRect(0, 0, sheet.width, sheet.height);
+      if (page) {
+        const k = canvas.width / root.clientWidth,
+          [x, y, w, h] = DRAWN;
+        c.setTransform(k * page.zoom, 0, 0, k * page.zoom, k * page.x, k * page.y);
+        c.drawImage(page.img, x, y, w, h);
+        // On very wide sheets, carry the scenery on by mirroring it at each side.
+        for (const side of [x, x + w]) {
+          c.save();
+          c.translate(2 * side, 0);
+          c.scale(-1, 1);
+          c.drawImage(page.img, x, y, w, h);
+          c.restore();
+        }
+        // Fade the lines out behind the site header so its links stay readable.
+        const top = faded ? headerDepth() * k : 0;
+        if (top) {
+          c.resetTransform();
+          const fade = c.createLinearGradient(0, top * 0.7, 0, top * 1.1);
+          fade.addColorStop(0, '#fff');
+          fade.addColorStop(1, '#fff0');
+          c.fillStyle = fade;
+          c.fillRect(0, 0, sheet.width, top * 1.1);
+        }
+      }
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D, outline);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, sheet);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      canvas.setAttribute('aria-label', page ? `${page.alt}, in outline. Drag to paint.` : 'Paper to paint on. Drag to paint.');
+      for (const b of starters) b.setAttribute('aria-pressed', String((b.dataset.src ?? '') === (page?.src ?? '')));
+    }
+    function openPanel(button) {
+      for (const [b, panel] of panels) {
+        panel.hidden = b !== button;
+        b.setAttribute('aria-expanded', String(b === button));
+      }
+      hint.hidden = !!button;
+    }
+    for (const [b, panel] of panels) b.addEventListener('click', () => openPanel(panel.hidden ? b : null));
+    root.addEventListener('keydown', (e) => {
+      const open = panels.find(([, panel]) => !panel.hidden);
+      if (e.key !== 'Escape' || !open) return;
+      openPanel(null);
+      open[0].focus();
+    });
+    // The brush button wears the brush it will paint with.
+    function showBrush() {
+      const tip = $('input[name="tip"]:checked'),
+        size = $('input[name="size"]:checked');
+      $('[data-brush-tip]').replaceChildren(tip.nextElementSibling.firstElementChild.cloneNode(true));
+      $('[data-brush-size]').style.cssText = size.nextElementSibling.style.cssText;
+      brushButton.setAttribute('aria-label', `Brush: ${tip.ariaLabel}, ${size.ariaLabel}`);
+    }
+    panels[1][1].addEventListener('change', showBrush);
+    showBrush(); // browsers can restore an earlier choice on reload
+    for (const b of starters)
+      b.addEventListener('click', async () => {
+        const mine = ++choice,
+          { src, alt, frame, name } = b.dataset;
+        let next = null;
+        if (src) {
+          const img = new Image();
+          img.src = src;
+          try {
+            await img.decode();
+          } catch {
+            if (mine !== choice) return;
+            hint.textContent = "That drawing didn't load. Try it again.";
+            hint.classList.remove('gone');
+            openPanel(null);
+            return;
+          }
+          if (mine !== choice) return; // another one was picked while this loaded
+          next = { img, src, alt, name, frame: frame.split(' ').map(Number) };
+        }
+        script = [];
+        // Undo brings back the old drawing and the paint that was on it.
+        remember();
+        page = next;
+        lines = true;
+        if (page) hint.classList.add('gone');
+        wipe();
+        refresh();
+        if (page) place(page); // after refresh, which can change the paint box's height
+        printPage();
+        show();
+        openPanel(null);
+        drawingsButton.focus({ preventScroll: true });
+      });
+
+    linesButton.addEventListener('click', () => {
+      lines = !lines;
+      refresh();
+      show();
+    });
+
+    // ---- The finished painting: on its own, to save, print or share ----
+    // The picture is made and kept in the browser. Nothing is uploaded.
+    let file = null,
+      fileURL = '',
+      take = 0;
+    const saveLink = $('[data-save]'),
+      printButton = $('[data-print]'),
+      shareButton = $('[data-share]'),
+      copyButton = $('[data-copy]'),
+      status = $('[data-status]'),
+      picture = $('[data-picture]');
+    // Draw the sheet once on white paper, sharp enough to print, then put the screen back.
+    function snapshot() {
+      const { width, height } = canvas,
+        k = Math.max(1, Math.min(2, 4096 / Math.max(root.clientWidth, root.clientHeight)) / (width / root.clientWidth));
+      canvas.width = Math.round(width * k);
+      canvas.height = Math.round(height * k);
+      printPage(false);
+      show([1, 1, 1]);
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      copy.getContext('2d').drawImage(canvas, 0, 0);
+      canvas.width = width;
+      canvas.height = height;
+      printPage();
+      show();
+      return new Promise((done) => copy.toBlob(done, 'image/png'));
+    }
+    async function develop() {
+      const mine = ++take;
+      status.textContent = '';
+      const blob = await snapshot();
+      if (mine !== take || !finished.open) return;
+      if (!blob) {
+        status.textContent = "The picture didn't come out. Go back and try again.";
+        return;
+      }
+      file = new File([blob], page ? `wet-paint-${page.name.toLowerCase()}.png` : 'wet-paint.png', { type: 'image/png' });
+      const old = fileURL;
+      fileURL = URL.createObjectURL(blob);
+      picture.src = saveLink.href = fileURL;
+      picture.alt = page ? `Your painting: ${page.alt}` : 'Your painting';
+      saveLink.download = file.name;
+      if (old) URL.revokeObjectURL(old);
+      // Sharing goes through the device's own menu. Browsers without one can copy the picture instead.
+      const canShare = !!navigator.canShare?.({ files: [file] });
+      shareButton.hidden = !canShare;
+      copyButton.hidden = canShare || !navigator.clipboard?.write || !window.ClipboardItem;
+      await picture.decode().catch(() => {});
+      if (mine === take && finished.open) setPrint();
+    }
+    // Printing swaps the whole page for the picture; the rules are in WetPaint.astro.
+    let printed = null;
+    function setPrint() {
+      clearPrint();
+      const img = picture.cloneNode();
+      img.removeAttribute('data-picture');
+      const turn = document.createElement('style');
+      turn.textContent = `@page { size: ${canvas.width > canvas.height ? 'landscape' : 'portrait'}; margin: 10mm; }`;
+      printed = document.createElement('div');
+      printed.className = 'painting-print';
+      printed.append(turn, img);
+      document.body.append(printed);
+    }
+    function clearPrint() {
+      printed?.remove();
+      printed = null;
+    }
+    finishButton.addEventListener('click', () => {
+      openPanel(null);
+      finished.showModal();
+      develop();
+    });
+    finishedLines.addEventListener('click', () => {
+      lines = !lines;
+      refresh();
+      develop();
+    });
+    finished.addEventListener('close', () => {
+      take++;
+      clearPrint();
+      picture.removeAttribute('src');
+      saveLink.removeAttribute('href');
+      if (fileURL) URL.revokeObjectURL(fileURL);
+      fileURL = '';
+      file = null;
+      show();
+      wake();
+    });
+    $('[data-back]').addEventListener('click', () => finished.close());
+    printButton.addEventListener('click', () => {
+      if (printed) window.print();
+    });
+    shareButton.addEventListener('click', async () => {
+      if (!file) return;
+      try {
+        await navigator.share({ files: [file] });
+      } catch (e) {
+        if (e.name !== 'AbortError') status.textContent = "Sharing didn't work here. Save the picture and send it yourself.";
+      }
+    });
+    copyButton.addEventListener('click', async () => {
+      if (!file) return;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
+        status.textContent = 'Copied. Paste it into a message or post.';
+      } catch {
+        status.textContent = "Copying didn't work here. Save the picture instead.";
+      }
     });
 
     // ---- Opening strokes, so nobody meets a blank page ----
@@ -521,7 +825,11 @@ export function mountPaint(root) {
         m = Math.min(w, h),
         out = [];
       const stroke = (paint, radius, tip, pts, wait) => {
-        const b = newBrush(paint, radius, tip);
+        const b = newBrush(
+          PAINTS.findIndex(([name]) => name === paint),
+          radius,
+          tip,
+        );
         b.seed = out.length * 0.013 + 0.2;
         for (let i = 0; i < wait; i++) out.push(null);
         const n = 34;
@@ -536,7 +844,7 @@ export function mountPaint(root) {
       };
       const r = Math.max(20, m * 0.062);
       stroke(
-        3,
+        'Cobalt blue',
         r,
         0,
         [
@@ -548,7 +856,7 @@ export function mountPaint(root) {
         12,
       );
       stroke(
-        1,
+        'Cadmium yellow',
         r * 0.9,
         1,
         [
@@ -560,7 +868,7 @@ export function mountPaint(root) {
         8,
       );
       stroke(
-        0,
+        'Orange',
         r * 0.75,
         2,
         [
@@ -607,7 +915,8 @@ export function mountPaint(root) {
       }
       show();
       if (script.length || brushes.size) awakeUntil = now + DRY_SECONDS * 1000;
-      if (visible && now < awakeUntil) requestAnimationFrame(tick);
+      // The paint holds still while the finished picture is up.
+      if (visible && !finished.open && now < awakeUntil) requestAnimationFrame(tick);
       else going = false;
     }
     canvas.addEventListener('webglcontextlost', (e) => {
@@ -618,7 +927,9 @@ export function mountPaint(root) {
 
     resize();
     script = opening();
-    if (calm) {
+    painted = true;
+    refresh();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       while (script.length) advance();
       for (let i = 0; i < 300; i++) step();
       show();
