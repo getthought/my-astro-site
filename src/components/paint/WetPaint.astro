@@ -63,29 +63,35 @@ const STARTERS = [
         }
       </fieldset>
     </div>
-    <div class="tray" role="group" aria-label="Paint box" data-tray>
-      <fieldset class="colors">
-        <legend>Color</legend>
-        {
-          PAINTS.map(([name, hex], i) => (
-            <label title={name}>
-              <input type="radio" name="paint" value={i} aria-label={name} checked={name === FIRST_PAINT} />
-              <i style={`background:${hex}`} />
-            </label>
-          ))
-        }
-      </fieldset>
-      <div class="actions">
-        <button type="button" class="brush-now" aria-label="Brush" aria-expanded="false" aria-controls="paint-brush" data-brush-toggle>
-          <span class="tip" data-brush-tip></span>
-          <span class="dot" data-brush-size></span>
-          <svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
-        </button>
-        <button type="button" aria-expanded="false" aria-controls="paint-drawings" data-drawings-toggle>Drawings</button>
-        <button type="button" data-lines hidden>Hide lines</button>
-        <button type="button" data-undo disabled>Undo</button>
-        <button type="button" data-clear>Clear</button>
-        <button type="button" class="main" data-finish disabled>Finish</button>
+    <div class="box" data-box>
+      <button type="button" class="tab" aria-expanded="true" aria-controls="paint-tray" aria-label="Paint controls" data-tab>
+        <span class="loaded" data-loaded></span>
+        <svg viewBox="0 0 16 8" aria-hidden="true"><path d="M2 2l6 4 6-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+      <div class="tray" id="paint-tray" role="group" aria-label="Paint box" data-tray>
+        <fieldset class="colors">
+          <legend>Color</legend>
+          {
+            PAINTS.map(([name, hex], i) => (
+              <label title={name}>
+                <input type="radio" name="paint" value={i} aria-label={name} checked={name === FIRST_PAINT} />
+                <i style={`background:${hex}`} />
+              </label>
+            ))
+          }
+        </fieldset>
+        <div class="actions">
+          <button type="button" class="brush-now" aria-label="Brush" aria-expanded="false" aria-controls="paint-brush" data-brush-toggle>
+            <span class="tip" data-brush-tip></span>
+            <span class="dot" data-brush-size></span>
+            <svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+          </button>
+          <button type="button" aria-expanded="false" aria-controls="paint-drawings" data-drawings-toggle>Drawings</button>
+          <button type="button" data-lines hidden>Hide lines</button>
+          <button type="button" data-undo disabled>Undo</button>
+          <button type="button" data-clear>Clear</button>
+          <button type="button" class="main" data-finish disabled>Finish</button>
+        </div>
       </div>
     </div>
   </div>
@@ -125,8 +131,9 @@ const STARTERS = [
     cursor: crosshair;
   }
   .dock {
+    --rim: 20px;
     position: absolute;
-    inset: auto 12px 20px;
+    inset: auto 12px var(--rim);
     display: grid;
     justify-items: center;
     gap: 16px;
@@ -141,6 +148,63 @@ const STARTERS = [
   }
   .hint:global(.gone) {
     opacity: 0;
+  }
+  /* The tab rides on top of the paint box. Sliding the box down leaves only the tab, on the bottom edge. */
+  .box {
+    --tab: 28px;
+    display: grid;
+    justify-items: center;
+    max-width: 100%;
+    transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .box[hidden] {
+    display: none;
+  }
+  .box:global(.away) {
+    translate: 0 calc(100% - var(--tab) + var(--rim) + 1px); /* 1px: the tray tucks that far under the tab */
+  }
+  .tab {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 72px;
+    height: var(--tab);
+    margin-bottom: -1px;
+    border: 1px solid var(--color-line);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    background: #fff;
+    pointer-events: auto;
+  }
+  .tab:hover {
+    background: #f0f0ed;
+  }
+  /* A bigger target than the tab looks. */
+  .tab::after {
+    content: '';
+    position: absolute;
+    inset: -14px -10px 0;
+  }
+  .tab svg {
+    width: 16px;
+    transition: rotate 0.3s;
+  }
+  .away .tab svg {
+    rotate: 180deg;
+  }
+  /* With the box away, the tab shows the color on the brush. */
+  .loaded {
+    display: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+  }
+  .away .loaded {
+    display: block;
   }
   .tray {
     display: flex;
@@ -232,9 +296,6 @@ const STARTERS = [
   [aria-pressed='true'] .thumb {
     outline: 2px solid var(--color-ink);
     outline-offset: 1px;
-  }
-  .tray[hidden] {
-    display: none;
   }
   fieldset {
     display: flex;
@@ -407,7 +468,7 @@ const STARTERS = [
       padding: 16px 12px;
     }
     .dock {
-      bottom: 12px;
+      --rim: 12px;
       gap: 10px;
     }
     .tray {
@@ -438,6 +499,8 @@ const STARTERS = [
   }
   @media (prefers-reduced-motion: reduce) {
     .hint,
+    .box,
+    .tab svg,
     i {
       transition: none;
     }
