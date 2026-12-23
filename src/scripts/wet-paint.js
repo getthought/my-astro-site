@@ -48,7 +48,12 @@ export function mountPaint(root) {
     tray = $('[data-tray]'),
     drawings = $('[data-drawings]'),
     drawingsButton = $('[data-drawings-toggle]'),
-    starters = [...drawings.querySelectorAll('button')];
+    starters = [...drawings.querySelectorAll('button')],
+    linesButton = $('[data-lines]'),
+    clearButton = $('[data-clear]'),
+    finishButton = $('[data-finish]'),
+    finished = $('[data-finished]'),
+    finishedLines = $('[data-finished-lines]');
 
   // The controls are plain radio inputs in the markup; read whichever is checked.
   const picked = (name) => +$(`input[name="${name}"]:checked`).value;
@@ -163,7 +168,7 @@ export function mountPaint(root) {
       show:
         HEAD +
         `
-    uniform sampler2D outline; uniform vec2 view; uniform vec3 paper; out vec4 o;
+    uniform sampler2D outline; uniform float lines; uniform vec2 view; uniform vec3 paper; out vec4 o;
     vec3 toKS(vec3 c){ c=pow(c,vec3(2.2)); return pow((1.-c)*(1.-c)/(2.*c),vec3(MIXP)); }
     vec3 toRGB(vec3 k){ k=pow(max(k,0.),vec3(1./MIXP)); return pow(1.+k-sqrt(k*k+2.*k),vec3(1./2.2)); }
     float H(vec2 u){ return min(texture(wet,u).a,5.)+texture(dry,u).a; }
@@ -175,7 +180,7 @@ export function mountPaint(root) {
       // The outline is printed on the paper. One coat tints it, a thick one hides it.
       // Dry height is .55 of the wet paint it came from, so the line holds steady as paint dries.
       float coat=w.a+d.a/.55;
-      float line=(1.-texture(outline,u).r)*mix(1.,${f1(GHOST)},smoothstep(.02,.3,coat))*(1.-smoothstep(${f1(BURY[0])},${f1(BURY[1])},coat));
+      float line=lines*(1.-texture(outline,u).r)*mix(1.,${f1(GHOST)},smoothstep(.02,.3,coat))*(1.-smoothstep(${f1(BURY[0])},${f1(BURY[1])},coat));
       K=mix(K,toKS(vec3(.1)),line);
       vec3 col=toRGB(K);
       vec2 g=vec2(H(u+vec2(e.x,0))-H(u-vec2(e.x,0)),H(u+vec2(0,e.y))-H(u-vec2(0,e.y)));
@@ -337,7 +342,8 @@ export function mountPaint(root) {
       wake();
     }
 
-    const show = () => run('show', null, { view: [canvas.width, canvas.height], paper });
+    const show = (sheet = paper) =>
+      run('show', null, { view: [canvas.width, canvas.height], paper: sheet, lines: lines ? 1 : 0 });
 
     function step() {
       // Speeds are per cell, so scale drying to match and keep drip length the same on every screen.
@@ -465,6 +471,7 @@ export function mountPaint(root) {
       if (!brushes.size) remember();
       painted = true;
       openDrawings(false);
+      refresh();
       if (!touched) {
         touched = true;
         setTimeout(() => hint.classList.add('gone'), 1800);
@@ -516,13 +523,14 @@ export function mountPaint(root) {
         page = s.page;
         printPage();
       }
+      refresh();
       undoButton.disabled = !history.length;
       show();
       wake();
     }
     undoButton.addEventListener('click', undo);
     addEventListener('keydown', (e) => {
-      if (visible && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      if (visible && !finished.open && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         undo();
       }
@@ -536,16 +544,27 @@ export function mountPaint(root) {
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
     }
-    $('[data-clear]').addEventListener('click', () => {
+    clearButton.addEventListener('click', () => {
       remember();
       wipe();
+      refresh();
       show();
     });
 
     // ---- Starter drawings: an outline printed on the paper, to color in ----
     let page = null, // the drawing on the sheet and where it sits, or null for blank paper
       painted = false,
+      lines = true, // whether the drawing's outline is showing
       choice = 0;
+    // Offer only the controls that would do something.
+    function refresh() {
+      const label = lines ? 'Hide lines' : 'Show lines';
+      for (const b of [linesButton, finishedLines]) {
+        b.hidden = !page;
+        b.textContent = label;
+      }
+      finishButton.disabled = !page && !painted;
+    }
     // How far the site header hangs over the top of the sheet.
     const headerDepth = () => {
       const header = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
@@ -563,7 +582,7 @@ export function mountPaint(root) {
       p.x = cw / 2 - (x + w / 2) * p.zoom;
       p.y = (top + bottom) / 2 - (y + h / 2) * p.zoom;
     }
-    function printPage() {
+    function printPage(faded = true) {
       const sheet = document.createElement('canvas');
       sheet.width = page ? canvas.width : 1;
       sheet.height = page ? canvas.height : 1;
@@ -584,7 +603,7 @@ export function mountPaint(root) {
           c.restore();
         }
         // Fade the lines out behind the site header so its links stay readable.
-        const top = headerDepth() * k;
+        const top = faded ? headerDepth() * k : 0;
         if (top) {
           c.resetTransform();
           const fade = c.createLinearGradient(0, top * 0.7, 0, top * 1.1);
@@ -617,7 +636,7 @@ export function mountPaint(root) {
     for (const b of starters)
       b.addEventListener('click', async () => {
         const mine = ++choice,
-          { src, alt, frame } = b.dataset;
+          { src, alt, frame, name } = b.dataset;
         let next = null;
         if (src) {
           const img = new Image();
@@ -632,19 +651,139 @@ export function mountPaint(root) {
             return;
           }
           if (mine !== choice) return; // another one was picked while this loaded
-          next = { img, src, alt, frame: frame.split(' ').map(Number) };
+          next = { img, src, alt, name, frame: frame.split(' ').map(Number) };
           place(next);
         }
         // Undo brings back the old drawing and the paint that was on it.
         remember();
         page = next;
+        lines = true;
         if (page) hint.classList.add('gone');
         wipe();
         printPage();
+        refresh();
         show();
         openDrawings(false);
         drawingsButton.focus({ preventScroll: true });
       });
+
+    linesButton.addEventListener('click', () => {
+      lines = !lines;
+      refresh();
+      show();
+    });
+
+    // ---- The finished painting: on its own, to save, print or share ----
+    // The picture is made and kept in the browser. Nothing is uploaded.
+    let file = null,
+      fileURL = '',
+      take = 0;
+    const saveLink = $('[data-save]'),
+      printButton = $('[data-print]'),
+      shareButton = $('[data-share]'),
+      copyButton = $('[data-copy]'),
+      status = $('[data-status]'),
+      picture = $('[data-picture]');
+    // Draw the sheet once on white paper, sharp enough to print, then put the screen back.
+    function snapshot() {
+      const { width, height } = canvas,
+        k = Math.max(1, Math.min(2, 4096 / Math.max(root.clientWidth, root.clientHeight)) / (width / root.clientWidth));
+      canvas.width = Math.round(width * k);
+      canvas.height = Math.round(height * k);
+      printPage(false);
+      show([1, 1, 1]);
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      copy.getContext('2d').drawImage(canvas, 0, 0);
+      canvas.width = width;
+      canvas.height = height;
+      printPage();
+      show();
+      return new Promise((done) => copy.toBlob(done, 'image/png'));
+    }
+    async function develop() {
+      const mine = ++take;
+      status.textContent = '';
+      const blob = await snapshot();
+      if (mine !== take || !finished.open) return;
+      if (!blob) {
+        status.textContent = "The picture didn't come out. Go back and try again.";
+        return;
+      }
+      file = new File([blob], page ? `wet-paint-${page.name.toLowerCase()}.png` : 'wet-paint.png', { type: 'image/png' });
+      const old = fileURL;
+      fileURL = URL.createObjectURL(blob);
+      picture.src = saveLink.href = fileURL;
+      picture.alt = page ? `Your painting: ${page.alt}` : 'Your painting';
+      saveLink.download = file.name;
+      if (old) URL.revokeObjectURL(old);
+      // Sharing goes through the device's own menu. Browsers without one can copy the picture instead.
+      const canShare = !!navigator.canShare?.({ files: [file] });
+      shareButton.hidden = !canShare;
+      copyButton.hidden = canShare || !navigator.clipboard?.write || !window.ClipboardItem;
+      await picture.decode().catch(() => {});
+      if (mine === take && finished.open) setPrint();
+    }
+    // Printing swaps the whole page for the picture; the rules are in WetPaint.astro.
+    let printed = null;
+    function setPrint() {
+      clearPrint();
+      const img = picture.cloneNode();
+      img.removeAttribute('data-picture');
+      const turn = document.createElement('style');
+      turn.textContent = `@page { size: ${canvas.width > canvas.height ? 'landscape' : 'portrait'}; margin: 10mm; }`;
+      printed = document.createElement('div');
+      printed.className = 'painting-print';
+      printed.append(turn, img);
+      document.body.append(printed);
+    }
+    function clearPrint() {
+      printed?.remove();
+      printed = null;
+    }
+    finishButton.addEventListener('click', () => {
+      openDrawings(false);
+      finished.showModal();
+      develop();
+    });
+    finishedLines.addEventListener('click', () => {
+      lines = !lines;
+      refresh();
+      develop();
+    });
+    finished.addEventListener('close', () => {
+      take++;
+      clearPrint();
+      picture.removeAttribute('src');
+      saveLink.removeAttribute('href');
+      if (fileURL) URL.revokeObjectURL(fileURL);
+      fileURL = '';
+      file = null;
+      show();
+      wake();
+    });
+    $('[data-back]').addEventListener('click', () => finished.close());
+    printButton.addEventListener('click', () => {
+      if (printed) window.print();
+    });
+    shareButton.addEventListener('click', async () => {
+      if (!file) return;
+      try {
+        await navigator.share({ files: [file] });
+      } catch (e) {
+        if (e.name !== 'AbortError') status.textContent = "Sharing didn't work here. Save the picture and send it yourself.";
+      }
+    });
+    copyButton.addEventListener('click', async () => {
+      if (!file) return;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
+        status.textContent = 'Copied. Paste it into a message or post.';
+      } catch {
+        status.textContent = "Copying didn't work here. Save the picture instead.";
+      }
+    });
 
     // ---- Loop: runs only while something is wet ----
     // and only while the page is on screen.
@@ -677,7 +816,8 @@ export function mountPaint(root) {
       }
       show();
       if (brushes.size) awakeUntil = now + DRY_SECONDS * 1000;
-      if (visible && now < awakeUntil) requestAnimationFrame(tick);
+      // The paint holds still while the finished picture is up.
+      if (visible && !finished.open && now < awakeUntil) requestAnimationFrame(tick);
       else going = false;
     }
     canvas.addEventListener('webglcontextlost', (e) => {

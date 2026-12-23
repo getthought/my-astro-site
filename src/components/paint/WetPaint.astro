@@ -24,7 +24,7 @@ const STARTERS = [
       <button type="button" aria-pressed="true"><span class="thumb"></span>Blank</button>
       {
         STARTERS.map(({ name, src, alt, frame }) => (
-          <button type="button" aria-pressed="false" data-src={src} data-alt={alt} data-frame={frame}>
+          <button type="button" aria-pressed="false" data-name={name} data-src={src} data-alt={alt} data-frame={frame}>
             <span class="thumb">
               <img src={src} alt="" loading="lazy" />
             </span>
@@ -73,13 +73,27 @@ const STARTERS = [
           ))
         }
       </fieldset>
-      <div>
+      <div class="actions">
         <button type="button" aria-expanded="false" aria-controls="paint-drawings" data-drawings-toggle>Drawings</button>
+        <button type="button" data-lines hidden>Hide lines</button>
         <button type="button" data-undo disabled>Undo</button>
-        <button type="button" data-clear>Clean sheet</button>
+        <button type="button" data-clear>Clear</button>
+        <button type="button" class="main" data-finish disabled>Finish</button>
       </div>
     </div>
   </div>
+  <dialog aria-label="Your finished painting" data-finished>
+    <img alt="" data-picture />
+    <div class="finish-actions">
+      <a class="main" data-save>Save</a>
+      <button type="button" data-print>Print</button>
+      <button type="button" data-share hidden>Share</button>
+      <button type="button" data-copy hidden>Copy</button>
+      <button type="button" data-finished-lines hidden>Hide lines</button>
+      <button type="button" data-back>Keep painting</button>
+    </div>
+    <p role="status" data-status></p>
+  </dialog>
 </div>
 
 <script>
@@ -245,15 +259,100 @@ const STARTERS = [
     border-radius: 8px;
     cursor: pointer;
   }
+  button[hidden] {
+    display: none;
+  }
   button:hover {
     background: rgb(23 23 26 / 0.07);
+  }
+  .main,
+  .main:hover {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .main:hover:not(:disabled) {
+    background: #3a3a40;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 2px;
+  }
+  dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    padding: 24px;
+    background: #e9e9e5;
+    color: var(--color-ink);
+  }
+  dialog[open] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    justify-items: center;
+    gap: 16px;
+  }
+  dialog img {
+    align-self: center;
+    min-height: 0;
+    max-width: 100%;
+    max-height: 100%;
+    background: #fff;
+    box-shadow: 0 2px 16px rgb(23 23 26 / 0.16);
+  }
+  dialog img:not([src]) {
+    visibility: hidden;
+  }
+  .finish-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+  }
+  .finish-actions a {
+    display: grid;
+    place-items: center;
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 8px;
+  }
+  dialog p {
+    min-height: 1.5em;
+    text-align: center;
   }
   button:disabled {
     opacity: 0.45;
     cursor: default;
     background: none;
   }
+  /* Print only the finished painting. */
+  :global(.painting-print) {
+    display: none;
+  }
+  @media print {
+    :global(body:has(> .painting-print) > :not(.painting-print)) {
+      display: none !important;
+    }
+    :global(.painting-print) {
+      display: block;
+    }
+    :global(.painting-print img) {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 2mm);
+      margin: 0 auto;
+    }
+  }
   @media (max-width: 600px) {
+    .actions button {
+      padding: 0 7px;
+      font-size: 0.875rem;
+    }
+    dialog {
+      padding: 16px 12px;
+    }
     .dock {
       bottom: 12px;
       gap: 10px;
