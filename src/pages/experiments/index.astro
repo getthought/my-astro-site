@@ -1,0 +1,16 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Stream from '../../components/pieces/Stream.astro';
+import { getPieces } from '../../lib/pieces';
+
+const pieces = await getPieces('experiments');
+const intro = 'Design and code you can play with, with notes on the idea and how each one was built.';
+---
+
+<Layout title="Experiments" description={intro}>
+  <section class="mx-auto max-w-6xl px-6 py-12 sm:px-8">
+    <h1 class="text-4xl leading-tight sm:text-5xl">Experiments</h1>
+    <p class="mt-4 mb-14 max-w-[52ch] text-lg text-muted">{intro}</p>
+    {pieces.length > 0 ? <Stream pieces={pieces} /> : <p>Nothing here yet.</p>}
+  </section>
+</Layout>

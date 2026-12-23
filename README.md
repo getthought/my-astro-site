@@ -1,46 +1,43 @@
-# Astro Starter Kit: Basics
+# getthought
 
-```sh
-npm create astro@latest -- --template basics
+A creative playground for design and development experiments, with drawing and painting at its heart. Built with Astro and Tailwind, deployed by Cloudflare Workers Builds on every push to `main`.
+
+## Commands
+
+| Command           | What it does                         |
+| :---------------- | :----------------------------------- |
+| `npm install`     | Install dependencies                 |
+| `npm run dev`     | Dev server at `localhost:4321`       |
+| `npm run build`   | Build the site to `./dist/`          |
+| `npm run preview` | Preview the built site               |
+
+Cloudflare runs `npm ci`, so commit `package-lock.json` whenever dependencies change.
+
+## Adding a piece
+
+Paintings and drawings live in `src/content/art/`, experiments in `src/content/experiments/`, one Markdown file each. The file name becomes the URL (`river.md` → `/art/river`). They all share the home page stream.
+
+```md
+---
+title: Pink elephant in the jungle
+caption: Acrylic on canvas, 2026
+summary: One sentence shown under the title.
+image: ../../assets/pieces/pink-elephant.jpg
+imageAlt: A pink elephant half hidden among dark green leaves
+order: 2            # position in the stream, lowest first
+status: ready       # ready, in-progress or coming-soon
+draft: false        # true keeps it off the site
+---
+
+The story behind the piece goes here.
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Put pictures in `src/assets/pieces/`. Astro resizes them into web-sized versions at build time. "Drawing and painting" and "Writing" join the menu once they have something published.
 
-## 🚀 Project Structure
+## The paint toy
 
-Inside of your Astro project, you'll see the following folders and files:
+`src/scripts/wet-paint.js` holds the simulation, with the values worth tuning at the top. `src/components/paint/WetPaint.astro` is the markup and fills whatever box it sits in.
 
-```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-└── package.json
-```
+## Writing
 
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+Posts live in `src/content/writing/`. A post with `draft: true` stays off the site.

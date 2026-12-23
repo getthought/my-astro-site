@@ -1,0 +1,38 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getPosts } from '../../lib/pieces';
+
+const posts = await getPosts();
+const fmt = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+---
+
+<Layout title="Writing" description="Notes on painting, hobbies and whatever else is on the workbench.">
+  <section class="mx-auto max-w-3xl px-6 py-10 sm:px-8">
+    <h1 class="text-5xl">Writing</h1>
+    <p class="mt-4 max-w-[52ch] text-lg text-muted">
+      Notes on painting, hobbies and whatever else is on the workbench.
+    </p>
+
+    {
+      posts.length === 0 ? (
+        <p class="mt-14 text-muted">
+          The first post is still being written. Check back soon.
+        </p>
+      ) : (
+        <ul class="mt-14 space-y-10">
+          {posts.map((post) => (
+            <li>
+              <a href={`/writing/${post.id}`} class="group block">
+                <h2 class="text-2xl group-hover:underline">{post.data.title}</h2>
+                <p class="mt-1 text-sm text-muted">
+                  <time datetime={post.data.date.toISOString()}>{fmt.format(post.data.date)}</time>
+                </p>
+                <p class="mt-2">{post.data.summary}</p>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </section>
+</Layout>

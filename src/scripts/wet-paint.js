@@ -1,0 +1,635 @@
+// Wet paint: a small oil paint simulation in WebGL 2, with no libraries.
+// Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
+// spreads and dries, and the brush stamps colour into it along the pointer's path.
+
+// ---- Things worth tuning -------------------------------------------------
+export const PAINTS = [
+  ['Orange', '#ea5f2f'],
+  ['Yellow', '#f8cf1c'],
+  ['Pink', '#f08db4'],
+  ['Blue', '#1f55c4'],
+  ['Green', '#2f8a57'],
+  ['Black', '#1c1b20'],
+  ['White', '#ffffff'],
+];
+export const SIZES = [
+  ['Small', 11],
+  ['Medium', 24],
+  ['Large', 46],
+]; // brush radius in CSS px
+// Tip shapes. wide and deep are half-measures relative to the brush size.
+// turn: the tip swings to face the stroke. Otherwise it keeps its slant (degrees), so width changes with direction.
+export const TIPS = [
+  ['Round', { wide: 1, deep: 1, power: 2, turn: true, gap: 0.2, bristles: 'M9 17c-2 5 1 9 5 12 4-3 7-7 5-12z' }],
+  ['Flat', { wide: 1.15, deep: 0.3, power: 8, turn: true, gap: 0.1, bristles: 'M7 17v11h14V17z' }],
+  ['Angled', { wide: 1.2, deep: 0.24, power: 8, slant: 45, gap: 0.1, bristles: 'M7 17v12l14-6v-6z' }],
+];
+const DRY_SECONDS = 30; // the page stops animating this long after the last touch
+const STEPS = 4; // simulation steps per 60th of a second
+const MAX_CELLS = 620000; // simulation resolution cap, keeps phones smooth
+const UNDO = 6;
+const BODY = 1.5; // how thick a stroke goes on
+const RUNNY = 0.16; // how fast a drip falls
+const GRIP = 1.45; // how thick paint must be before it starts to run
+const PICKUP = 0.1; // how readily the brush takes up wet paint it crosses
+const SMEAR = 0.42; // how far the brush drags wet paint along with it
+const DRYING = 0.00045; // lower stays workable for longer
+const f1 = (v) => v.toFixed(5);
+// ---------------------------------------------------------------------------
+
+export function mountPaint(root) {
+  const $ = (s) => root.querySelector(s);
+  const canvas = $('canvas'),
+    hint = $('[data-hint]'),
+    undoButton = $('[data-undo]');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // The controls are plain radio inputs in the markup; read whichever is checked.
+  const picked = (name) => +$(`input[name="${name}"]:checked`).value;
+
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+  if (!gl || (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))) {
+    hint.textContent = "This browser can't run the paint. Try a recent version of Chrome, Safari, Firefox or Edge.";
+    $('[data-tray]').hidden = true;
+  } else start();
+
+  function start() {
+    const VERT = `#version 300 es
+  void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position=vec4(p*2.-1.,0,1); }`;
+    // Wet paint: rgb = pigment x thickness, a = thickness.
+    // Dry paint: rgb = pigment of the surface, a = height of the relief.
+    // Pigment is stored as Kubelka-Munk absorption over scattering (K/S), the model paint
+    // makers use, softened by a power so dark paints don't swamp light ones.
+    const HEAD = `#version 300 es
+  precision highp float; precision highp sampler2D;
+  uniform sampler2D wet, dry; uniform vec2 res; uniform float unit;
+  float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+  float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+  const float COVER=5.;
+  #define MIXP .5
+  `;
+    const FRAG = {
+      // Fill a new brush with clean paint.
+      load: HEAD + `uniform vec3 pigment; out vec4 o; void main(){ o=vec4(pigment,1.); }`,
+      // Each bristle takes up a little of the wet paint under it, and slowly gives way to clean paint.
+      pick:
+        HEAD +
+        `
+    uniform sampler2D skin; uniform vec2 at; uniform float radius,seed; uniform vec3 pigment; out vec4 o;
+    void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec2 q=(gl_FragCoord.xy/vec2(textureSize(skin,0))*2.-1.)*1.45;
+      vec4 b=texelFetch(skin,p,0), w=texture(wet,(at+q*radius)/res);
+      float n=noise(gl_FragCoord.xy*.45+seed*40.);
+      b.rgb=mix(b.rgb,w.rgb/max(w.a,1e-3),${f1(PICKUP)}*(.12+2.4*n*n*n)*smoothstep(.08,.8,w.a));
+      b.rgb=mix(b.rgb,pigment,.03);
+      o=b; }`,
+      // Press the brush down once. A stroke is many of these close together.
+      brush:
+        HEAD +
+        `
+    uniform sampler2D skin; uniform vec2 at,dir,axis; uniform vec3 tip; uniform float radius,load,seed,still,travel; out vec4 o;
+    void main(){
+      vec2 p=gl_FragCoord.xy, q=p-at;
+      // axis runs along the wide edge of the tip; tip = half width, half depth, squareness.
+      vec2 t=abs(vec2(dot(q,axis),dot(q,vec2(-axis.y,axis.x))))/(radius*tip.xy);
+      float r=max(t.x,t.y)>1.2?2.:pow(pow(t.x,tip.z)+pow(t.y,tip.z),1./tip.z);
+      vec4 w=texelFetch(wet,ivec2(p),0);
+      if(r>1.15){ o=w; return; }
+      float side=dot(q,vec2(-dir.y,dir.x))/unit, along=dot(p,dir)/unit;
+      float hair=noise(vec2(side*.5+seed*31.,along*.01+seed*7.));
+      float rag=noise(vec2(side*.9,along*.06)+seed*13.);
+      float edge=1.-smoothstep(.78+.14*rag,.98+.12*rag,r);
+      float bristle=mix(smoothstep(1.-load*1.25,1.12-load,hair),1.,clamp(load*1.5-.55,0.,1.))*edge;
+      vec3 paint=texture(skin,q/radius/2.9+.5).rgb;
+      if(still>.5){ float add=.05*edge*step(w.a,9.); o=w+vec4(paint,1.)*add; return; }
+      // Drag what is wet along the stroke, unevenly, so it streaks instead of blurring.
+      vec4 back=texture(wet,(p-dir*travel*1.6)/res);
+      w=mix(w,back,${f1(SMEAR)}*bristle*(.25+.75*hair)*smoothstep(.05,.5,back.a)*smoothstep(.02,.3,w.a));
+      w.rgb=mix(w.rgb,paint*w.a,.17*bristle*(.35+.9*hair));
+      float want=${f1(BODY)}*(.45+.55*load)*(.45+1.1*hair)*bristle;
+      o=w+vec4(paint,1.)*max(.012*bristle*step(w.a,4.),.3*(want-w.a));
+    }`,
+      // Gravity, spreading and drying of the wet layer.
+      flow:
+        HEAD +
+        `
+    uniform float dryRate; uniform sampler2D grip; out vec4 o;
+    vec4 W(ivec2 p){ return (p.x<0||p.y<0||p.x>=int(res.x)||p.y>=int(res.y))?vec4(0):texelFetch(wet,p,0); }
+    float hold(ivec2 p){ return texelFetch(grip,p,0).r; }
+    float fall(ivec2 p,float h){ float e=max(0.,h-hold(p)); return ${f1(RUNNY)}*e*e/(e*e+1.2); }
+    float leak(float h){ return .012*smoothstep(1.5,5.,h); }
+    // Paint creeps sideways into the channels where drips form.
+    float pull(ivec2 from,ivec2 to,float h){ if(to.x<0||to.x>=int(res.x)) return 0.;
+      return leak(h)+.3*clamp(hold(from)-hold(to),0.,.24)*smoothstep(1.5,3.5,h); }
+    void main(){
+      ivec2 p=ivec2(gl_FragCoord.xy);
+      vec4 c=W(p), up=W(p+ivec2(0,1)), l=W(p+ivec2(-1,0)), r=W(p+ivec2(1,0)), dn=W(p+ivec2(0,-1));
+      ivec2 L=p+ivec2(-1,0), R=p+ivec2(1,0);
+      vec4 s=c*(1.-fall(p,c.a)-2.*leak(c.a)-pull(p,L,c.a)-pull(p,R,c.a));
+      s+=up*(fall(p+ivec2(0,1),up.a)+leak(up.a))+l*pull(L,p,l.a)+r*pull(R,p,r.a)+dn*leak(dn.a);
+      // Where two wet colors touch, pigment creeps across even though the paint stays put.
+      #define SEEP(n) if(c.a>.05&&n.a>.05) s.rgb+=.0016*min(min(c.a,n.a),1.5)*(n.rgb/n.a-c.rgb/c.a);
+      SEEP(up) SEEP(dn) SEEP(l) SEEP(r)
+      float loss=min(s.a,dryRate*(.35+.65*smoothstep(0.,1.5,s.a)));
+      s*=s.a>1e-4?(s.a-loss)/s.a:0.;
+      o=s;
+    }`,
+      // What the wet layer lost becomes part of the dry one, with no visible jump.
+      set:
+        HEAD +
+        `
+    uniform float dryRate; out vec4 o;
+    void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 w=texelFetch(wet,p,0), d=texelFetch(dry,p,0);
+      float dh=min(w.a,dryRate*(.35+.65*smoothstep(0.,1.5,w.a)));
+      if(dh>0.) d.rgb=mix(d.rgb,w.rgb/max(w.a,1e-4),1.-exp(-COVER*dh));
+      d.a=min(d.a+dh*.55,6.); o=d; }`,
+      // How well each spot of paper holds paint. Low spots become the drips.
+      grain:
+        HEAD +
+        `out vec4 o; void main(){ vec2 u=gl_FragCoord.xy/unit;
+      float n=noise(vec2(u.x*.075,u.y*.004+3.)), m=noise(vec2(u.x*.3,u.y*.012));
+      o=vec4(${f1(GRIP)}+2.6*smoothstep(.12,.85,n)+.3*m); }`,
+      copy:
+        HEAD +
+        `uniform sampler2D src; uniform vec2 off; out vec4 o;
+    void main(){ ivec2 p=ivec2(gl_FragCoord.xy+off), s=textureSize(src,0);
+      o=(p.x<0||p.y<0||p.x>=s.x||p.y>=s.y)?vec4(0):texelFetch(src,p,0); }`,
+      show:
+        HEAD +
+        `
+    uniform vec2 view; uniform vec3 paper; out vec4 o;
+    vec3 toKS(vec3 c){ c=pow(c,vec3(2.2)); return pow((1.-c)*(1.-c)/(2.*c),vec3(MIXP)); }
+    vec3 toRGB(vec3 k){ k=pow(max(k,0.),vec3(1./MIXP)); return pow(1.+k-sqrt(k*k+2.*k),vec3(1./2.2)); }
+    float H(vec2 u){ return min(texture(wet,u).a,5.)+texture(dry,u).a; }
+    void main(){
+      vec2 u=gl_FragCoord.xy/view, e=1./res;
+      vec4 w=texture(wet,u), d=texture(dry,u);
+      vec3 under=mix(toKS(paper),d.rgb,step(1e-3,d.a)*smoothstep(0.,.03,d.a));
+      vec3 K=mix(under,w.rgb/max(w.a,1e-4),1.-exp(-COVER*w.a));
+      vec3 col=toRGB(K);
+      vec2 g=vec2(H(u+vec2(e.x,0))-H(u-vec2(e.x,0)),H(u+vec2(0,e.y))-H(u-vec2(0,e.y)));
+      vec3 n=normalize(vec3(-g*.42,1.));
+      vec3 light=normalize(vec3(-.45,.65,.75));
+      float dif=dot(n,light)/light.z;
+      col*=mix(1.,clamp(dif,.55,1.25),.55);
+      float wetness=smoothstep(.15,1.2,w.a);
+      float spec=pow(max(dot(n,normalize(light+vec3(0,0,1))),0.),mix(18.,70.,wetness));
+      float flat0=pow(normalize(light+vec3(0,0,1)).z,mix(18.,70.,wetness));
+      col+=max(0.,spec-flat0)*mix(.05,.75,wetness);
+      o=vec4(col,1.);
+    }`,
+    };
+    const prog = {};
+    for (const [name, src] of Object.entries(FRAG)) {
+      const p = gl.createProgram();
+      for (const [type, text] of [
+        [gl.VERTEX_SHADER, VERT],
+        [gl.FRAGMENT_SHADER, src],
+      ]) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, text);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(name, gl.getShaderInfoLog(s));
+        gl.attachShader(p, s);
+      }
+      gl.linkProgram(p);
+      const at = {},
+        n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) {
+        const u = gl.getActiveUniform(p, i).name;
+        at[u] = gl.getUniformLocation(p, u);
+      }
+      prog[name] = { p, at };
+    }
+    gl.bindVertexArray(gl.createVertexArray());
+
+    let W = 0,
+      H = 0,
+      scale = 1,
+      wet,
+      dry,
+      grip,
+      history = [];
+    const layer = (w, h) => {
+      const tex = gl.createTexture(),
+        fbo = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      for (const [k, v] of [
+        [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+        [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      ])
+        gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      return { tex, fbo, w, h };
+    };
+    const free = (l) => {
+      gl.deleteTexture(l.tex);
+      gl.deleteFramebuffer(l.fbo);
+    };
+    const pair = (w, h) => ({ now: layer(w, h), next: layer(w, h) });
+    const swap = (q) => {
+      [q.now, q.next] = [q.next, q.now];
+    };
+
+    const run = (name, target, set = {}) => {
+      const { p, at } = prog[name];
+      gl.useProgram(p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
+      gl.viewport(0, 0, target ? target.w : canvas.width, target ? target.h : canvas.height);
+      const bind = (u, tex, slot) => {
+        if (at[u]) {
+          gl.activeTexture(gl.TEXTURE0 + slot);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.uniform1i(at[u], slot);
+        }
+      };
+      bind('wet', wet.now.tex, 0);
+      bind('dry', dry.now.tex, 1);
+      if (set.src) bind('src', set.src.tex, 2);
+      if (grip) bind('grip', grip.tex, 3);
+      if (set.skin) bind('skin', set.skin.tex, 4);
+      if (at.res) gl.uniform2f(at.res, W, H);
+      if (at.unit) gl.uniform1f(at.unit, scale);
+      for (const [k, v] of Object.entries(set)) {
+        if (k === 'src' || k === 'skin' || !at[k]) continue;
+        if (typeof v === 'number') gl.uniform1f(at[k], v);
+        else gl['uniform' + v.length + 'fv'](at[k], v);
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const pigments = PAINTS.map(([, hex]) =>
+      rgb(hex).map((v) => {
+        const c = Math.min(0.985, Math.max(v, 0.06)) ** 2.2;
+        return ((1 - c) ** 2 / (2 * c)) ** 0.5;
+      }),
+    );
+    const paper = rgb('#f7f7f5');
+
+    function resize() {
+      const cw = root.clientWidth,
+        ch = root.clientHeight,
+        dpr = Math.min(devicePixelRatio || 1, 2);
+      if (!cw || !ch) return;
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
+      // Keep the scale chosen at load, so paint already on the page stays the same size.
+      if (!wet) scale = Math.min(dpr, Math.sqrt(MAX_CELLS / (cw * ch)));
+      const w = Math.max(1, Math.round(cw * scale)),
+        h = Math.max(1, Math.round(ch * scale));
+      if (w === W && h === H) {
+        show();
+        return;
+      }
+      const old = wet && { wet, dry, H };
+      W = w;
+      H = h;
+      wet = pair(w, h);
+      dry = pair(w, h);
+      if (grip) free(grip);
+      grip = null;
+      const g = layer(w, h);
+      run('grain', g);
+      grip = g;
+      if (old) {
+        for (const [from, to] of [
+          [old.wet, wet],
+          [old.dry, dry],
+        ]) {
+          run('copy', to.now, { src: from.now, off: [0, old.H - H] }); // anchored to the top
+          free(from.now);
+          free(from.next);
+        }
+        history.forEach((s) => {
+          free(s.wet);
+          free(s.dry);
+        });
+        history = [];
+        undoButton.disabled = true;
+      }
+      show();
+      wake();
+    }
+
+    const show = () => run('show', null, { view: [canvas.width, canvas.height], paper });
+
+    function step() {
+      // Speeds are per cell, so scale drying to match and keep drip length the same on every screen.
+      const dryRate = DRYING / scale;
+      run('set', dry.next, { dryRate });
+      run('flow', wet.next, { dryRate });
+      swap(dry);
+      swap(wet);
+    }
+
+    function remember() {
+      const s = { wet: layer(W, H), dry: layer(W, H) };
+      run('copy', s.wet, { src: wet.now, off: [0, 0] });
+      run('copy', s.dry, { src: dry.now, off: [0, 0] });
+      history.push(s);
+      if (history.length > UNDO) {
+        const o = history.shift();
+        free(o.wet);
+        free(o.dry);
+      }
+      undoButton.disabled = false;
+    }
+
+    function press(b, x, y, dir, travel, still) {
+      const r = b.radius * scale,
+        pigment = pigments[b.paint],
+        { wide, deep, power, turn, slant } = b.tip,
+        reach = r * 1.45;
+      const a = (slant * Math.PI) / 180,
+        axis = turn ? [-dir[1], dir[0]] : [Math.cos(a), Math.sin(a)];
+      if (!still) {
+        run('pick', b.skin.next, { skin: b.skin.now, at: [x, y], radius: r, seed: b.seed, pigment });
+        swap(b.skin);
+      }
+      const x0 = Math.max(0, Math.floor(x - reach)),
+        y0 = Math.max(0, Math.floor(y - reach));
+      const w = Math.min(W, Math.ceil(x + reach)) - x0,
+        h = Math.min(H, Math.ceil(y + reach)) - y0;
+      if (w <= 0 || h <= 0) return;
+      // Only touch the pixels under the brush, then copy them back.
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x0, y0, w, h);
+      run('brush', wet.next, {
+        skin: b.skin.now,
+        at: [x, y],
+        dir,
+        axis,
+        tip: [wide, deep, power],
+        radius: r,
+        load: b.load,
+        seed: b.seed,
+        still: still ? 1 : 0,
+        travel,
+      });
+      gl.disable(gl.SCISSOR_TEST);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, wet.now.tex);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x0, y0, w, h);
+    }
+    function dab(b, x, y, still) {
+      if (!b.skin) {
+        b.skin = pair(48, 48);
+        run('load', b.skin.now, { pigment: pigments[b.paint] });
+      }
+      const to = [x * scale, H - y * scale];
+      if (still) {
+        press(b, ...to, b.dir, 0, true);
+        b.at = to;
+        b.set = true;
+        return;
+      }
+      if (!b.at) {
+        b.at = to;
+        if (b.tip === TIPS[0][1]) {
+          press(b, ...to, b.dir, 0);
+          b.set = true;
+        }
+        return;
+      }
+      const gap = Math.max(1, b.radius * scale * b.tip.gap);
+      let dx = to[0] - b.at[0],
+        dy = to[1] - b.at[1],
+        dist = Math.hypot(dx, dy);
+      // A flat or angled tip lands once it knows which way the stroke is heading.
+      if (!b.set) {
+        if (dist < 5 * scale) return;
+        b.dir = [dx / dist, dy / dist];
+        b.set = true;
+      }
+      while (dist >= gap) {
+        // Ease the angle so the bristles swing round corners.
+        let ux = b.dir[0] * 0.6 + (dx / dist) * 0.4,
+          uy = b.dir[1] * 0.6 + (dy / dist) * 0.4,
+          m = Math.hypot(ux, uy);
+        b.dir = m > 0.2 ? [ux / m, uy / m] : [dx / dist, dy / dist];
+        b.at = [b.at[0] + (dx / dist) * gap, b.at[1] + (dy / dist) * gap];
+        b.load = Math.max(0.36, b.load - gap / scale / (520 + b.radius * 38)); // the brush runs low as you go
+        press(b, ...b.at, b.dir, gap);
+        dx = to[0] - b.at[0];
+        dy = to[1] - b.at[1];
+        dist = Math.hypot(dx, dy);
+      }
+    }
+    const newBrush = (paint, radius, tip) => ({
+      paint,
+      radius,
+      tip: TIPS[tip][1],
+      set: false,
+      load: 1,
+      seed: Math.random(),
+      at: null,
+      dir: [0, -1],
+      skin: null,
+      x: 0,
+      y: 0,
+      moved: false,
+    });
+
+    // ---- Input ----
+    const brushes = new Map();
+    let touched = false;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      canvas.setPointerCapture(e.pointerId);
+      if (!brushes.size) remember();
+      if (!touched) {
+        touched = true;
+        script = [];
+        setTimeout(() => hint.classList.add('gone'), 1800);
+      }
+      const b = newBrush(picked('paint'), SIZES[picked('size')][1], picked('tip'));
+      const box = canvas.getBoundingClientRect();
+      b.x = e.clientX - box.left;
+      b.y = e.clientY - box.top;
+      brushes.set(e.pointerId, b);
+      dab(b, b.x, b.y);
+      wake();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const b = brushes.get(e.pointerId);
+      if (!b) return;
+      const all = e.getCoalescedEvents?.() ?? [];
+      const box = canvas.getBoundingClientRect();
+      for (const m of all.length ? all : [e]) {
+        const x = m.clientX - box.left,
+          y = m.clientY - box.top;
+        if (Math.hypot(x - b.x, y - b.y) < 2) continue;
+        b.x = x;
+        b.y = y;
+        b.moved = true;
+        dab(b, b.x, b.y);
+      }
+      wake();
+    });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      canvas.addEventListener(t, (e) => {
+        const b = brushes.get(e.pointerId);
+        if (!b) return;
+        brushes.delete(e.pointerId);
+        if (b.skin) {
+          free(b.skin.now);
+          free(b.skin.next);
+        }
+      });
+
+    function undo() {
+      const s = history.pop();
+      if (!s) return;
+      run('copy', wet.now, { src: s.wet, off: [0, 0] });
+      run('copy', dry.now, { src: s.dry, off: [0, 0] });
+      free(s.wet);
+      free(s.dry);
+      undoButton.disabled = !history.length;
+      show();
+      wake();
+    }
+    undoButton.addEventListener('click', undo);
+    addEventListener('keydown', (e) => {
+      if (visible && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undo();
+      }
+    });
+    $('[data-clear]').addEventListener('click', () => {
+      script = [];
+      remember();
+      for (const l of [wet.now, dry.now]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      show();
+    });
+
+    // ---- Opening strokes, so nobody meets a blank page ----
+    let script = [];
+    function opening() {
+      const w = root.clientWidth,
+        h = root.clientHeight,
+        m = Math.min(w, h),
+        out = [];
+      const stroke = (paint, radius, tip, pts, wait) => {
+        const b = newBrush(paint, radius, tip);
+        b.seed = out.length * 0.013 + 0.2;
+        for (let i = 0; i < wait; i++) out.push(null);
+        const n = 34;
+        for (let i = 0; i <= n; i++) {
+          const t = i / n,
+            s = t * t * (3 - 2 * t),
+            k = 1 - s;
+          const f = (j) =>
+            k * k * k * pts[0][j] + 3 * k * k * s * pts[1][j] + 3 * k * s * s * pts[2][j] + s * s * s * pts[3][j];
+          out.push([b, f(0), f(1)]);
+        }
+      };
+      const r = Math.max(20, m * 0.062);
+      stroke(
+        3,
+        r,
+        0,
+        [
+          [w * 0.14, h * 0.36],
+          [w * 0.34, h * 0.1],
+          [w * 0.52, h * 0.52],
+          [w * 0.8, h * 0.24],
+        ],
+        12,
+      );
+      stroke(
+        1,
+        r * 0.9,
+        1,
+        [
+          [w * 0.24, h * 0.5],
+          [w * 0.44, h * 0.3],
+          [w * 0.58, h * 0.6],
+          [w * 0.9, h * 0.38],
+        ],
+        8,
+      );
+      stroke(
+        0,
+        r * 0.75,
+        2,
+        [
+          [w * 0.42, h * 0.2],
+          [w * 0.52, h * 0.24],
+          [w * 0.62, h * 0.3],
+          [w * 0.7, h * 0.54],
+        ],
+        8,
+      );
+      return out;
+    }
+
+    // ---- Loop: runs only while something is wet ----
+    // and only while the page is on screen.
+    let last = 0,
+      visible = true,
+      awakeUntil = 0,
+      going = false,
+      debt = 0;
+    function wake() {
+      awakeUntil = performance.now() + DRY_SECONDS * 1000;
+      if (!going) {
+        going = true;
+        last = performance.now();
+        requestAnimationFrame(tick);
+      }
+    }
+    function advance() {
+      const next = script.shift();
+      if (next) dab(...next);
+      for (const b of brushes.values()) {
+        if (!b.moved) dab(b, b.x, b.y, true);
+        b.moved = false;
+      }
+      for (let i = 0; i < STEPS; i++) step();
+    }
+    function tick(now) {
+      debt = Math.min(debt + (now - last) * 0.06, 2);
+      last = now; // same speed at 60 and 120 Hz
+      while (debt >= 1) {
+        advance();
+        debt--;
+      }
+      show();
+      if (script.length || brushes.size) awakeUntil = now + DRY_SECONDS * 1000;
+      if (visible && now < awakeUntil) requestAnimationFrame(tick);
+      else going = false;
+    }
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      hint.textContent = 'The paint stopped. Reload the page to start again.';
+      hint.classList.remove('gone');
+    });
+
+    resize();
+    script = opening();
+    if (calm) {
+      while (script.length) advance();
+      for (let i = 0; i < 300; i++) step();
+      show();
+    }
+    wake();
+    new ResizeObserver(resize).observe(root);
+    new IntersectionObserver(([entry]) => {
+      const was = visible;
+      visible = entry.isIntersecting;
+      if (visible && !was) wake();
+    }).observe(root);
+    root.paint = { advance, show }; // for stepping it by hand from the console
+  }
+}

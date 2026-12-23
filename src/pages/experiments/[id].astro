@@ -1,0 +1,10 @@
+---
+import PiecePage from '../../components/pieces/PiecePage.astro';
+import { getPieces } from '../../lib/pieces';
+
+export async function getStaticPaths() {
+  return (await getPieces('experiments')).map((piece) => ({ params: { id: piece.id }, props: { piece } }));
+}
+---
+
+<PiecePage piece={Astro.props.piece} />

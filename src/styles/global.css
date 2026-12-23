@@ -1,1 +1,58 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo";
+
+/* A deliberately plain base: paper, ink and the logo orange. The work brings the colour. */
+@theme {
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+
+  --color-paper: #f7f7f5;
+  --color-ink: #17171a;
+  --color-muted: #5d5d63;
+  --color-line: #dcdcd8;
+  --color-orange: #ea5f2f;
+  --color-focus: #2456d6;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2 {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+.notes > * + * {
+  margin-top: 1.1em;
+}
+.notes a {
+  text-decoration: underline;
+  text-decoration-color: var(--color-orange);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.notes h2 {
+  margin-top: 2em;
+  font-size: 1.4rem;
+}
+.notes ul {
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.notes li + li {
+  margin-top: 0.6em;
+}
+.notes li::marker {
+  color: var(--color-orange);
+}

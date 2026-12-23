@@ -5,31 +5,41 @@ import Footer from '../components/common/Footer.astro';
 
 interface Props {
   title?: string;
+  description?: string;
+  // Let the page run underneath the header.
+  overlayHeader?: boolean;
 }
 
-const { title = 'My Astro Site' } = Astro.props;
+const {
+  title,
+  description = 'A playground for painting, design and code by Gabe.',
+  overlayHeader = false,
+} = Astro.props;
+const fullTitle = title ? `${title} · getthought` : 'getthought';
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
-	<link rel="icon" href="/favicon.ico" sizes="any" />
-	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-	<link rel="manifest" href="/site.webmanifest" />
-    <title>{title}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <title>{fullTitle}</title>
   </head>
 
-  <body class="min-h-screen bg-slate-950 text-white">
-    <div class="flex min-h-screen flex-col">
-      <Header />
-
-      <main class="flex-1">
+  <body class="min-h-screen">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:px-3 focus:py-2">
+      Skip to content
+    </a>
+    <div class="relative flex min-h-screen flex-col">
+      <Header overlay={overlayHeader} />
+      <main id="main" class="flex-1">
         <slot />
       </main>
-
       <Footer />
     </div>
   </body>

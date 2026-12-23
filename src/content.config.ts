@@ -1,0 +1,42 @@
+import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { z } from 'astro/zod';
+
+// Shared by paintings, drawings and experiments, so they can sit in one stream.
+const piece = ({ image }: { image: () => z.ZodTypeAny }) =>
+  z.object({
+    title: z.string(),
+    // Shown under the title, e.g. "Acrylic on canvas, 2026".
+    caption: z.string(),
+    summary: z.string(),
+    image: image(),
+    imageAlt: z.string(),
+    status: z.enum(['ready', 'in-progress', 'coming-soon']).default('ready'),
+    // Position in the home page stream, lowest first.
+    order: z.number().default(50),
+    // Name of a playable demo to run at the top of the page.
+    demo: z.enum(['wet-paint']).optional(),
+    draft: z.boolean().default(false),
+  });
+
+const art = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/art' }),
+  schema: piece,
+});
+
+const experiments = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/experiments' }),
+  schema: piece,
+});
+
+const writing = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/writing' }),
+  schema: z.object({
+    title: z.string(),
+    date: z.coerce.date(),
+    summary: z.string(),
+    draft: z.boolean().default(false),
+  }),
+});
+
+export const collections = { art, experiments, writing };

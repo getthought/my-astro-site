@@ -1,37 +1,24 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import ProjectCard from '../components/portfolio/ProjectCard.astro';
-import { projects } from '../data/projects';
+import Stream from '../components/pieces/Stream.astro';
+import WetPaint from '../components/paint/WetPaint.astro';
+import { getStream } from '../lib/pieces';
+
+const pieces = await getStream();
 ---
 
-<Layout title="Home">
-  <section class="mx-auto max-w-7xl px-8 py-24">
-    <p class="text-sm font-semibold uppercase tracking-[0.3em] text-blue-400">
-      Portfolio + Product Lab
-    </p>
-
-    <h1 class="mt-6 max-w-4xl text-6xl font-bold tracking-tight">
-      Designing clean interfaces and building useful web tools.
-    </h1>
-
-    <p class="mt-8 max-w-2xl text-xl text-slate-300">
-      A personal site for selected work, experiments, and dashboard-style web applications.
-    </p>
+<Layout overlayHeader>
+  {/* Short enough that the next section shows, so there is always somewhere to scroll from on a phone. */}
+  <section class="h-[calc(100svh-8.5rem)] min-h-[30rem] border-b border-line" aria-label="Wet paint, a painting toy">
+    <WetPaint />
   </section>
 
-  <section class="mx-auto max-w-7xl px-8 pb-24">
-    <h2 class="text-3xl font-bold">Featured Projects</h2>
-
-	<div class="mt-8 grid gap-6 md:grid-cols-3">
-	{projects.map((project) => (
-		<ProjectCard
-		title={project.title}
-		description={project.description}
-		href={project.href}
-		tags={project.tags}
-		/>
-	))}
-	</div>
-
+  <section class="mx-auto max-w-6xl px-6 pt-8 sm:px-8">
+    <h1 class="max-w-[22ch] text-3xl leading-[1.1] sm:text-5xl">A playground for painting, design and code</h1>
+    <p class="mt-4 mb-16 max-w-[52ch] text-lg text-muted">
+      I'm Gabe. I draw, paint and build things for the browser. Finished pieces and half-finished ideas
+      sit side by side here.
+    </p>
+    <Stream pieces={pieces} />
   </section>
 </Layout>

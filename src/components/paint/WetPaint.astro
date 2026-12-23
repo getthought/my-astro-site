@@ -1,0 +1,205 @@
+---
+// The wet paint toy. It fills whatever box it is put in.
+import { PAINTS, SIZES, TIPS } from '../../scripts/wet-paint.js';
+---
+
+<div class="paint" data-wet-paint>
+  <canvas role="img" aria-label="Paper to paint on. Drag to paint."></canvas>
+  <div class="dock">
+    <p class="hint" data-hint>Drag to paint. Hold still and it drips.</p>
+    <div class="tray" role="group" aria-label="Paint box" data-tray>
+      <fieldset>
+        <legend>Color</legend>
+        {
+          PAINTS.map(([name, hex], i) => (
+            <label title={name}>
+              <input type="radio" name="paint" value={i} aria-label={name} checked={i === 0} />
+              <i style={`background:${hex}`} />
+            </label>
+          ))
+        }
+      </fieldset>
+      <fieldset class="tips">
+        <legend>Brush type</legend>
+        {
+          TIPS.map(([name, tip], i) => (
+            <label title={name}>
+              <input type="radio" name="tip" value={i} aria-label={name} checked={i === 0} />
+              <i>
+                <svg viewBox="0 0 28 32" aria-hidden="true">
+                  <path d="M12 1h4l1 9h-6z" fill="#c9a36b" />
+                  <path d="M9 10h10l1 7H8z" fill="#9a9ca3" />
+                  <path d={tip.bristles} fill="currentColor" />
+                </svg>
+              </i>
+            </label>
+          ))
+        }
+      </fieldset>
+      <fieldset class="sizes">
+        <legend>Brush size</legend>
+        {
+          SIZES.map(([name, radius], i) => (
+            <label title={name}>
+              <input type="radio" name="size" value={i} aria-label={name} checked={i === 1} />
+              <i style={`--s:${Math.round(6 + radius * 0.42)}px`} />
+            </label>
+          ))
+        }
+      </fieldset>
+      <div>
+        <button type="button" data-undo disabled>Undo</button>
+        <button type="button" data-clear>Clean sheet</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { mountPaint } from '../../scripts/wet-paint.js';
+  document.querySelectorAll('[data-wet-paint]').forEach(mountPaint);
+</script>
+
+<style>
+  .paint {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .dock {
+    position: absolute;
+    inset: auto 12px 20px;
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+    pointer-events: none;
+  }
+  .hint {
+    padding: 6px 14px;
+    border-radius: 8px;
+    background: var(--color-paper);
+    text-align: center;
+    transition: opacity 0.4s;
+  }
+  .hint:global(.gone) {
+    opacity: 0;
+  }
+  .tray {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 14px;
+    padding: 8px 14px;
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    background: #fff;
+    pointer-events: auto;
+  }
+  .tray[hidden] {
+    display: none;
+  }
+  fieldset {
+    display: flex;
+  }
+  legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  i {
+    display: block;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+    transition: scale 0.15s;
+  }
+  input:checked + i {
+    scale: 1.12;
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+  .tips i {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+  .tips input:checked + i {
+    scale: 1;
+    outline-offset: 1px;
+  }
+  .tips svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .sizes i {
+    width: var(--s);
+    height: var(--s);
+    background: var(--color-ink);
+  }
+  input:focus-visible + i {
+    outline: 3px solid var(--color-focus);
+  }
+  button {
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+    background: none;
+  }
+  @media (max-width: 600px) {
+    .dock {
+      bottom: 12px;
+      gap: 10px;
+    }
+    .tray {
+      padding: 6px 8px;
+      gap: 0 8px;
+    }
+    label {
+      width: 40px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hint,
+    i {
+      transition: none;
+    }
+  }
+</style>
