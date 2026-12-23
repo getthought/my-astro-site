@@ -1,6 +1,6 @@
 ---
 // The wet paint toy. It fills whatever box it is put in.
-import { PAINTS, SIZES, TIPS } from '../../scripts/wet-paint.js';
+import { FIRST_PAINT, FIRST_SIZE, PAINTS, SIZES, TIPS } from '../../scripts/wet-paint.js';
 import cat from '../../assets/starters/cat.svg?url';
 import fox from '../../assets/starters/fox.svg?url';
 import toucan from '../../assets/starters/toucan.svg?url';
@@ -20,7 +20,7 @@ const STARTERS = [
   <canvas role="img" aria-label="Paper to paint on. Drag to paint."></canvas>
   <div class="dock">
     <p class="hint" data-hint>Drag to paint, or pick a drawing to color in.</p>
-    <div class="drawings" id="paint-drawings" role="group" aria-label="Drawings to color in" data-drawings hidden>
+    <div class="panel drawings" id="paint-drawings" role="group" aria-label="Drawings to color in" data-drawings hidden>
       <button type="button" aria-pressed="true"><span class="thumb"></span>Blank</button>
       {
         STARTERS.map(({ name, src, alt, frame }) => (
@@ -33,18 +33,7 @@ const STARTERS = [
         ))
       }
     </div>
-    <div class="tray" role="group" aria-label="Paint box" data-tray>
-      <fieldset>
-        <legend>Color</legend>
-        {
-          PAINTS.map(([name, hex], i) => (
-            <label title={name}>
-              <input type="radio" name="paint" value={i} aria-label={name} checked={i === 0} />
-              <i style={`background:${hex}`} />
-            </label>
-          ))
-        }
-      </fieldset>
+    <div class="panel brush" id="paint-brush" role="group" aria-label="Brush" data-brush hidden>
       <fieldset class="tips">
         <legend>Brush type</legend>
         {
@@ -65,15 +54,33 @@ const STARTERS = [
       <fieldset class="sizes">
         <legend>Brush size</legend>
         {
-          SIZES.map(([name, radius], i) => (
+          SIZES.map((radius, i) => (
+            <label title={`Size ${i + 1}`}>
+              <input type="radio" name="size" value={i} aria-label={`size ${i + 1} of ${SIZES.length}`} checked={radius === FIRST_SIZE} />
+              <i style={`--s:${Math.round(3 + radius * 0.6)}px`} />
+            </label>
+          ))
+        }
+      </fieldset>
+    </div>
+    <div class="tray" role="group" aria-label="Paint box" data-tray>
+      <fieldset class="colors">
+        <legend>Color</legend>
+        {
+          PAINTS.map(([name, hex], i) => (
             <label title={name}>
-              <input type="radio" name="size" value={i} aria-label={name} checked={i === 1} />
-              <i style={`--s:${Math.round(6 + radius * 0.42)}px`} />
+              <input type="radio" name="paint" value={i} aria-label={name} checked={name === FIRST_PAINT} />
+              <i style={`background:${hex}`} />
             </label>
           ))
         }
       </fieldset>
       <div class="actions">
+        <button type="button" class="brush-now" aria-label="Brush" aria-expanded="false" aria-controls="paint-brush" data-brush-toggle>
+          <span class="tip" data-brush-tip></span>
+          <span class="dot" data-brush-size></span>
+          <svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+        </button>
         <button type="button" aria-expanded="false" aria-controls="paint-drawings" data-drawings-toggle>Drawings</button>
         <button type="button" data-lines hidden>Hide lines</button>
         <button type="button" data-undo disabled>Undo</button>
@@ -150,18 +157,54 @@ const STARTERS = [
   .hint[hidden] {
     display: none;
   }
-  .drawings {
-    display: grid;
-    grid-template-columns: repeat(5, 112px);
-    gap: 4px;
+  .panel {
     padding: 8px;
     border: 1px solid var(--color-line);
     border-radius: 14px;
     background: #fff;
     pointer-events: auto;
   }
-  .drawings[hidden] {
+  .panel[hidden] {
     display: none;
+  }
+  .drawings {
+    display: grid;
+    grid-template-columns: repeat(5, 112px);
+    gap: 4px;
+  }
+  .brush {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+  }
+  .colors {
+    display: grid;
+    grid-template-columns: repeat(9, 38px);
+  }
+  .colors label {
+    width: auto;
+    height: 38px;
+  }
+  .colors i {
+    width: 26px;
+    height: 26px;
+  }
+  .brush-now {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tip {
+    width: 28px;
+  }
+  .dot {
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  .caret {
+    width: 10px;
   }
   .drawings button {
     display: grid;
@@ -240,7 +283,8 @@ const STARTERS = [
     scale: 1;
     outline-offset: 1px;
   }
-  .tips svg {
+  .tips svg,
+  .tip :global(svg) {
     display: block;
     width: 100%;
     height: 100%;
@@ -350,6 +394,15 @@ const STARTERS = [
       padding: 0 7px;
       font-size: 0.875rem;
     }
+    /* With a drawing up there is one button too many for a row, so make two even ones. */
+    .actions:has([data-lines]:not([hidden])) {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      width: 100%;
+    }
+    .brush-now {
+      justify-content: center;
+    }
     dialog {
       padding: 16px 12px;
     }
@@ -363,6 +416,14 @@ const STARTERS = [
     }
     label {
       width: 40px;
+    }
+    .colors {
+      grid-template-columns: repeat(9, minmax(0, 38px));
+      width: 100%;
+      justify-content: center;
+    }
+    .sizes label {
+      width: min(40px, calc((100vw - 44px) / 8));
     }
     .drawings {
       grid-template-columns: repeat(5, 1fr);

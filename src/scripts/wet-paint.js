@@ -3,20 +3,30 @@
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
 // ---- Things worth tuning -------------------------------------------------
+// The basics of an artist's palette, light to dark along each row of nine, plus the site's orange and a pink.
 export const PAINTS = [
+  ['Titanium white', '#ffffff'],
+  ['Lemon yellow', '#f9ec4f'],
+  ['Cadmium yellow', '#f8cf1c'],
+  ['Yellow ochre', '#c98f2e'],
   ['Orange', '#ea5f2f'],
-  ['Yellow', '#f8cf1c'],
+  ['Cadmium red', '#d3222a'],
+  ['Alizarin crimson', '#8e1734'],
   ['Pink', '#f08db4'],
-  ['Blue', '#1f55c4'],
+  ['Violet', '#5f3290'],
+  ['Cerulean blue', '#2f95c8'],
+  ['Cobalt blue', '#1f55c4'],
+  ['Ultramarine', '#22298f'],
+  ['Viridian', '#13705f'],
   ['Green', '#2f8a57'],
-  ['Black', '#1c1b20'],
-  ['White', '#ffffff'],
+  ['Sap green', '#64802a'],
+  ['Burnt sienna', '#a04a2a'],
+  ['Burnt umber', '#523525'],
+  ['Ivory black', '#1c1b20'],
 ];
-export const SIZES = [
-  ['Small', 11],
-  ['Medium', 24],
-  ['Large', 46],
-]; // brush radius in CSS px
+export const FIRST_PAINT = 'Orange';
+export const SIZES = [3, 5, 8, 11, 17, 24, 34, 46]; // brush radius in CSS px
+export const FIRST_SIZE = 24;
 // Tip shapes. wide and deep are half-measures relative to the brush size.
 // turn: the tip swings to face the stroke. Otherwise it keeps its slant (degrees), so width changes with direction.
 export const TIPS = [
@@ -47,7 +57,13 @@ export function mountPaint(root) {
     undoButton = $('[data-undo]'),
     tray = $('[data-tray]'),
     drawings = $('[data-drawings]'),
-    drawingsButton = $('[data-drawings-toggle]'),
+    // Panels that open above the paint box, one at a time.
+    panels = [
+      [$('[data-drawings-toggle]'), drawings],
+      [$('[data-brush-toggle]'), $('[data-brush]')],
+    ],
+    drawingsButton = panels[0][0],
+    brushButton = panels[1][0],
     starters = [...drawings.querySelectorAll('button')],
     linesButton = $('[data-lines]'),
     clearButton = $('[data-clear]'),
@@ -470,13 +486,14 @@ export function mountPaint(root) {
       canvas.setPointerCapture(e.pointerId);
       if (!brushes.size) remember();
       painted = true;
-      openDrawings(false);
+      openPanel(null);
       refresh();
       if (!touched) {
         touched = true;
+        script = [];
         setTimeout(() => hint.classList.add('gone'), 1800);
       }
-      const b = newBrush(picked('paint'), SIZES[picked('size')][1], picked('tip'));
+      const b = newBrush(picked('paint'), SIZES[picked('size')], picked('tip'));
       const box = canvas.getBoundingClientRect();
       b.x = e.clientX - box.left;
       b.y = e.clientY - box.top;
@@ -545,6 +562,7 @@ export function mountPaint(root) {
       }
     }
     clearButton.addEventListener('click', () => {
+      script = [];
       remember();
       wipe();
       refresh();
@@ -622,17 +640,30 @@ export function mountPaint(root) {
       canvas.setAttribute('aria-label', page ? `${page.alt}, in outline. Drag to paint.` : 'Paper to paint on. Drag to paint.');
       for (const b of starters) b.setAttribute('aria-pressed', String((b.dataset.src ?? '') === (page?.src ?? '')));
     }
-    function openDrawings(open) {
-      drawings.hidden = !open;
-      drawingsButton.setAttribute('aria-expanded', String(open));
-      hint.hidden = open;
+    function openPanel(button) {
+      for (const [b, panel] of panels) {
+        panel.hidden = b !== button;
+        b.setAttribute('aria-expanded', String(b === button));
+      }
+      hint.hidden = !!button;
     }
-    drawingsButton.addEventListener('click', () => openDrawings(drawings.hidden));
+    for (const [b, panel] of panels) b.addEventListener('click', () => openPanel(panel.hidden ? b : null));
     root.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || drawings.hidden) return;
-      openDrawings(false);
-      drawingsButton.focus();
+      const open = panels.find(([, panel]) => !panel.hidden);
+      if (e.key !== 'Escape' || !open) return;
+      openPanel(null);
+      open[0].focus();
     });
+    // The brush button wears the brush it will paint with.
+    function showBrush() {
+      const tip = $('input[name="tip"]:checked'),
+        size = $('input[name="size"]:checked');
+      $('[data-brush-tip]').replaceChildren(tip.nextElementSibling.firstElementChild.cloneNode(true));
+      $('[data-brush-size]').style.cssText = size.nextElementSibling.style.cssText;
+      brushButton.setAttribute('aria-label', `Brush: ${tip.ariaLabel}, ${size.ariaLabel}`);
+    }
+    panels[1][1].addEventListener('change', showBrush);
+    showBrush(); // browsers can restore an earlier choice on reload
     for (const b of starters)
       b.addEventListener('click', async () => {
         const mine = ++choice,
@@ -647,23 +678,24 @@ export function mountPaint(root) {
             if (mine !== choice) return;
             hint.textContent = "That drawing didn't load. Try it again.";
             hint.classList.remove('gone');
-            openDrawings(false);
+            openPanel(null);
             return;
           }
           if (mine !== choice) return; // another one was picked while this loaded
           next = { img, src, alt, name, frame: frame.split(' ').map(Number) };
-          place(next);
         }
+        script = [];
         // Undo brings back the old drawing and the paint that was on it.
         remember();
         page = next;
         lines = true;
         if (page) hint.classList.add('gone');
         wipe();
-        printPage();
         refresh();
+        if (page) place(page); // after refresh, which can change the paint box's height
+        printPage();
         show();
-        openDrawings(false);
+        openPanel(null);
         drawingsButton.focus({ preventScroll: true });
       });
 
@@ -743,7 +775,7 @@ export function mountPaint(root) {
       printed = null;
     }
     finishButton.addEventListener('click', () => {
-      openDrawings(false);
+      openPanel(null);
       finished.showModal();
       develop();
     });
@@ -785,6 +817,71 @@ export function mountPaint(root) {
       }
     });
 
+    // ---- Opening strokes, so nobody meets a blank page ----
+    let script = [];
+    function opening() {
+      const w = root.clientWidth,
+        h = root.clientHeight,
+        m = Math.min(w, h),
+        out = [];
+      const stroke = (paint, radius, tip, pts, wait) => {
+        const b = newBrush(
+          PAINTS.findIndex(([name]) => name === paint),
+          radius,
+          tip,
+        );
+        b.seed = out.length * 0.013 + 0.2;
+        for (let i = 0; i < wait; i++) out.push(null);
+        const n = 34;
+        for (let i = 0; i <= n; i++) {
+          const t = i / n,
+            s = t * t * (3 - 2 * t),
+            k = 1 - s;
+          const f = (j) =>
+            k * k * k * pts[0][j] + 3 * k * k * s * pts[1][j] + 3 * k * s * s * pts[2][j] + s * s * s * pts[3][j];
+          out.push([b, f(0), f(1)]);
+        }
+      };
+      const r = Math.max(20, m * 0.062);
+      stroke(
+        'Cobalt blue',
+        r,
+        0,
+        [
+          [w * 0.14, h * 0.36],
+          [w * 0.34, h * 0.1],
+          [w * 0.52, h * 0.52],
+          [w * 0.8, h * 0.24],
+        ],
+        12,
+      );
+      stroke(
+        'Cadmium yellow',
+        r * 0.9,
+        1,
+        [
+          [w * 0.24, h * 0.5],
+          [w * 0.44, h * 0.3],
+          [w * 0.58, h * 0.6],
+          [w * 0.9, h * 0.38],
+        ],
+        8,
+      );
+      stroke(
+        'Orange',
+        r * 0.75,
+        2,
+        [
+          [w * 0.42, h * 0.2],
+          [w * 0.52, h * 0.24],
+          [w * 0.62, h * 0.3],
+          [w * 0.7, h * 0.54],
+        ],
+        8,
+      );
+      return out;
+    }
+
     // ---- Loop: runs only while something is wet ----
     // and only while the page is on screen.
     let last = 0,
@@ -801,6 +898,8 @@ export function mountPaint(root) {
       }
     }
     function advance() {
+      const next = script.shift();
+      if (next) dab(...next);
       for (const b of brushes.values()) {
         if (!b.moved) dab(b, b.x, b.y, true);
         b.moved = false;
@@ -815,7 +914,7 @@ export function mountPaint(root) {
         debt--;
       }
       show();
-      if (brushes.size) awakeUntil = now + DRY_SECONDS * 1000;
+      if (script.length || brushes.size) awakeUntil = now + DRY_SECONDS * 1000;
       // The paint holds still while the finished picture is up.
       if (visible && !finished.open && now < awakeUntil) requestAnimationFrame(tick);
       else going = false;
@@ -827,6 +926,14 @@ export function mountPaint(root) {
     });
 
     resize();
+    script = opening();
+    painted = true;
+    refresh();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      while (script.length) advance();
+      for (let i = 0; i < 300; i++) step();
+      show();
+    }
     wake();
     new ResizeObserver(resize).observe(root);
     new IntersectionObserver(([entry]) => {
