@@ -34,6 +34,9 @@ const GRIP = 1.45; // how thick paint must be before it starts to run
 const PICKUP = 0.1; // how readily the brush takes up wet paint it crosses
 const SMEAR = 0.42; // how far the brush drags wet paint along with it
 const DRYING = 0.00045; // lower stays workable for longer
+const GHOST = 0.7; // how strongly a drawing's outline shows through one coat of paint
+const BURY = [1.4, 3]; // paint this thick starts to hide the outline, then covers it
+const DRAWN = [-700, -400, 2400, 1800]; // the viewBox shared by the starter drawings
 const f1 = (v) => v.toFixed(5);
 // ---------------------------------------------------------------------------
 
@@ -41,8 +44,11 @@ export function mountPaint(root) {
   const $ = (s) => root.querySelector(s);
   const canvas = $('canvas'),
     hint = $('[data-hint]'),
-    undoButton = $('[data-undo]');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    undoButton = $('[data-undo]'),
+    tray = $('[data-tray]'),
+    drawings = $('[data-drawings]'),
+    drawingsButton = $('[data-drawings-toggle]'),
+    starters = [...drawings.querySelectorAll('button')];
 
   // The controls are plain radio inputs in the markup; read whichever is checked.
   const picked = (name) => +$(`input[name="${name}"]:checked`).value;
@@ -50,7 +56,7 @@ export function mountPaint(root) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
   if (!gl || (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))) {
     hint.textContent = "This browser can't run the paint. Try a recent version of Chrome, Safari, Firefox or Edge.";
-    $('[data-tray]').hidden = true;
+    tray.hidden = true;
   } else start();
 
   function start() {
@@ -157,7 +163,7 @@ export function mountPaint(root) {
       show:
         HEAD +
         `
-    uniform vec2 view; uniform vec3 paper; out vec4 o;
+    uniform sampler2D outline; uniform vec2 view; uniform vec3 paper; out vec4 o;
     vec3 toKS(vec3 c){ c=pow(c,vec3(2.2)); return pow((1.-c)*(1.-c)/(2.*c),vec3(MIXP)); }
     vec3 toRGB(vec3 k){ k=pow(max(k,0.),vec3(1./MIXP)); return pow(1.+k-sqrt(k*k+2.*k),vec3(1./2.2)); }
     float H(vec2 u){ return min(texture(wet,u).a,5.)+texture(dry,u).a; }
@@ -166,6 +172,11 @@ export function mountPaint(root) {
       vec4 w=texture(wet,u), d=texture(dry,u);
       vec3 under=mix(toKS(paper),d.rgb,step(1e-3,d.a)*smoothstep(0.,.03,d.a));
       vec3 K=mix(under,w.rgb/max(w.a,1e-4),1.-exp(-COVER*w.a));
+      // The outline is printed on the paper. One coat tints it, a thick one hides it.
+      // Dry height is .55 of the wet paint it came from, so the line holds steady as paint dries.
+      float coat=w.a+d.a/.55;
+      float line=(1.-texture(outline,u).r)*mix(1.,${f1(GHOST)},smoothstep(.02,.3,coat))*(1.-smoothstep(${f1(BURY[0])},${f1(BURY[1])},coat));
+      K=mix(K,toKS(vec3(.1)),line);
       vec3 col=toRGB(K);
       vec2 g=vec2(H(u+vec2(e.x,0))-H(u-vec2(e.x,0)),H(u+vec2(0,e.y))-H(u-vec2(0,e.y)));
       vec3 n=normalize(vec3(-g*.42,1.));
@@ -210,6 +221,10 @@ export function mountPaint(root) {
       dry,
       grip,
       history = [];
+    const outline = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, outline);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     const layer = (w, h) => {
       const tex = gl.createTexture(),
         fbo = gl.createFramebuffer();
@@ -254,6 +269,7 @@ export function mountPaint(root) {
       if (set.src) bind('src', set.src.tex, 2);
       if (grip) bind('grip', grip.tex, 3);
       if (set.skin) bind('skin', set.skin.tex, 4);
+      bind('outline', outline, 5);
       if (at.res) gl.uniform2f(at.res, W, H);
       if (at.unit) gl.uniform1f(at.unit, scale);
       for (const [k, v] of Object.entries(set)) {
@@ -282,6 +298,9 @@ export function mountPaint(root) {
       canvas.height = Math.round(ch * dpr);
       // Keep the scale chosen at load, so paint already on the page stays the same size.
       if (!wet) scale = Math.min(dpr, Math.sqrt(MAX_CELLS / (cw * ch)));
+      // An untouched drawing refits the new size. A painted one stays put under its paint.
+      if (page && !painted) place(page);
+      printPage();
       const w = Math.max(1, Math.round(cw * scale)),
         h = Math.max(1, Math.round(ch * scale));
       if (w === W && h === H) {
@@ -330,7 +349,7 @@ export function mountPaint(root) {
     }
 
     function remember() {
-      const s = { wet: layer(W, H), dry: layer(W, H) };
+      const s = { wet: layer(W, H), dry: layer(W, H), page, painted };
       run('copy', s.wet, { src: wet.now, off: [0, 0] });
       run('copy', s.dry, { src: dry.now, off: [0, 0] });
       history.push(s);
@@ -444,9 +463,10 @@ export function mountPaint(root) {
       if (e.button) return;
       canvas.setPointerCapture(e.pointerId);
       if (!brushes.size) remember();
+      painted = true;
+      openDrawings(false);
       if (!touched) {
         touched = true;
-        script = [];
         setTimeout(() => hint.classList.add('gone'), 1800);
       }
       const b = newBrush(picked('paint'), SIZES[picked('size')][1], picked('tip'));
@@ -491,6 +511,11 @@ export function mountPaint(root) {
       run('copy', dry.now, { src: s.dry, off: [0, 0] });
       free(s.wet);
       free(s.dry);
+      painted = s.painted;
+      if (page !== s.page) {
+        page = s.page;
+        printPage();
+      }
       undoButton.disabled = !history.length;
       show();
       wake();
@@ -502,77 +527,124 @@ export function mountPaint(root) {
         undo();
       }
     });
-    $('[data-clear]').addEventListener('click', () => {
-      script = [];
-      remember();
+    // Takes the paint off. A drawing stays, ready to color again.
+    function wipe() {
+      painted = false;
       for (const l of [wet.now, dry.now]) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
+    }
+    $('[data-clear]').addEventListener('click', () => {
+      remember();
+      wipe();
       show();
     });
 
-    // ---- Opening strokes, so nobody meets a blank page ----
-    let script = [];
-    function opening() {
-      const w = root.clientWidth,
-        h = root.clientHeight,
-        m = Math.min(w, h),
-        out = [];
-      const stroke = (paint, radius, tip, pts, wait) => {
-        const b = newBrush(paint, radius, tip);
-        b.seed = out.length * 0.013 + 0.2;
-        for (let i = 0; i < wait; i++) out.push(null);
-        const n = 34;
-        for (let i = 0; i <= n; i++) {
-          const t = i / n,
-            s = t * t * (3 - 2 * t),
-            k = 1 - s;
-          const f = (j) =>
-            k * k * k * pts[0][j] + 3 * k * k * s * pts[1][j] + 3 * k * s * s * pts[2][j] + s * s * s * pts[3][j];
-          out.push([b, f(0), f(1)]);
-        }
-      };
-      const r = Math.max(20, m * 0.062);
-      stroke(
-        3,
-        r,
-        0,
-        [
-          [w * 0.14, h * 0.36],
-          [w * 0.34, h * 0.1],
-          [w * 0.52, h * 0.52],
-          [w * 0.8, h * 0.24],
-        ],
-        12,
-      );
-      stroke(
-        1,
-        r * 0.9,
-        1,
-        [
-          [w * 0.24, h * 0.5],
-          [w * 0.44, h * 0.3],
-          [w * 0.58, h * 0.6],
-          [w * 0.9, h * 0.38],
-        ],
-        8,
-      );
-      stroke(
-        0,
-        r * 0.75,
-        2,
-        [
-          [w * 0.42, h * 0.2],
-          [w * 0.52, h * 0.24],
-          [w * 0.62, h * 0.3],
-          [w * 0.7, h * 0.54],
-        ],
-        8,
-      );
-      return out;
+    // ---- Starter drawings: an outline printed on the paper, to color in ----
+    let page = null, // the drawing on the sheet and where it sits, or null for blank paper
+      painted = false,
+      choice = 0;
+    // How far the site header hangs over the top of the sheet.
+    const headerDepth = () => {
+      const header = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+      return Math.max(0, header - root.getBoundingClientRect().top);
+    };
+    // Fit the part of the drawing that matters between the site header and the paint box.
+    // The scenery around it runs on to the edges of the sheet.
+    function place(p) {
+      const [x, y, w, h] = p.frame,
+        cw = root.clientWidth,
+        ch = root.clientHeight;
+      const top = headerDepth() + 8;
+      const bottom = ch - tray.getBoundingClientRect().height - 28;
+      p.zoom = Math.min(cw / w, Math.max(bottom - top, ch * 0.4) / h);
+      p.x = cw / 2 - (x + w / 2) * p.zoom;
+      p.y = (top + bottom) / 2 - (y + h / 2) * p.zoom;
     }
+    function printPage() {
+      const sheet = document.createElement('canvas');
+      sheet.width = page ? canvas.width : 1;
+      sheet.height = page ? canvas.height : 1;
+      const c = sheet.getContext('2d');
+      c.fillStyle = '#fff';
+      c.fillRect(0, 0, sheet.width, sheet.height);
+      if (page) {
+        const k = canvas.width / root.clientWidth,
+          [x, y, w, h] = DRAWN;
+        c.setTransform(k * page.zoom, 0, 0, k * page.zoom, k * page.x, k * page.y);
+        c.drawImage(page.img, x, y, w, h);
+        // On very wide sheets, carry the scenery on by mirroring it at each side.
+        for (const side of [x, x + w]) {
+          c.save();
+          c.translate(2 * side, 0);
+          c.scale(-1, 1);
+          c.drawImage(page.img, x, y, w, h);
+          c.restore();
+        }
+        // Fade the lines out behind the site header so its links stay readable.
+        const top = headerDepth() * k;
+        if (top) {
+          c.resetTransform();
+          const fade = c.createLinearGradient(0, top * 0.7, 0, top * 1.1);
+          fade.addColorStop(0, '#fff');
+          fade.addColorStop(1, '#fff0');
+          c.fillStyle = fade;
+          c.fillRect(0, 0, sheet.width, top * 1.1);
+        }
+      }
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D, outline);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, sheet);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      canvas.setAttribute('aria-label', page ? `${page.alt}, in outline. Drag to paint.` : 'Paper to paint on. Drag to paint.');
+      for (const b of starters) b.setAttribute('aria-pressed', String((b.dataset.src ?? '') === (page?.src ?? '')));
+    }
+    function openDrawings(open) {
+      drawings.hidden = !open;
+      drawingsButton.setAttribute('aria-expanded', String(open));
+      hint.hidden = open;
+    }
+    drawingsButton.addEventListener('click', () => openDrawings(drawings.hidden));
+    root.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || drawings.hidden) return;
+      openDrawings(false);
+      drawingsButton.focus();
+    });
+    for (const b of starters)
+      b.addEventListener('click', async () => {
+        const mine = ++choice,
+          { src, alt, frame } = b.dataset;
+        let next = null;
+        if (src) {
+          const img = new Image();
+          img.src = src;
+          try {
+            await img.decode();
+          } catch {
+            if (mine !== choice) return;
+            hint.textContent = "That drawing didn't load. Try it again.";
+            hint.classList.remove('gone');
+            openDrawings(false);
+            return;
+          }
+          if (mine !== choice) return; // another one was picked while this loaded
+          next = { img, src, alt, frame: frame.split(' ').map(Number) };
+          place(next);
+        }
+        // Undo brings back the old drawing and the paint that was on it.
+        remember();
+        page = next;
+        if (page) hint.classList.add('gone');
+        wipe();
+        printPage();
+        show();
+        openDrawings(false);
+        drawingsButton.focus({ preventScroll: true });
+      });
 
     // ---- Loop: runs only while something is wet ----
     // and only while the page is on screen.
@@ -590,8 +662,6 @@ export function mountPaint(root) {
       }
     }
     function advance() {
-      const next = script.shift();
-      if (next) dab(...next);
       for (const b of brushes.values()) {
         if (!b.moved) dab(b, b.x, b.y, true);
         b.moved = false;
@@ -606,7 +676,7 @@ export function mountPaint(root) {
         debt--;
       }
       show();
-      if (script.length || brushes.size) awakeUntil = now + DRY_SECONDS * 1000;
+      if (brushes.size) awakeUntil = now + DRY_SECONDS * 1000;
       if (visible && now < awakeUntil) requestAnimationFrame(tick);
       else going = false;
     }
@@ -617,12 +687,6 @@ export function mountPaint(root) {
     });
 
     resize();
-    script = opening();
-    if (calm) {
-      while (script.length) advance();
-      for (let i = 0; i < 300; i++) step();
-      show();
-    }
     wake();
     new ResizeObserver(resize).observe(root);
     new IntersectionObserver(([entry]) => {

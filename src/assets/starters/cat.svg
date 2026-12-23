@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-700 -400 2400 1800" width="2400" height="1800" fill="#fff" stroke="#000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+  <g id="win"><path d="M-30-44h60v88h-60z"/><path d="M0-44v88M-30 0h60M-40 44h80" stroke-width="6"/></g>
+  <path id="star" d="M0-26l8 18 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z" stroke-width="6"/>
+  <g id="pot"><path d="M-46-70h92v26h-92zM-36-44h72l-8 64h-56z"/></g>
+  <path id="tiles" d="M0 0c0 50 80 50 80 0 0 50 80 50 80 0 0 50 80 50 80 0 0 50 80 50 80 0 0 50 80 50 80 0 0 50 80 50 80 0" fill="none" stroke-width="6"/>
+</defs>
+<circle cx="700" cy="150" r="150"/>
+<g stroke-width="6"><circle cx="650" cy="110" r="28"/><circle cx="760" cy="80" r="16"/><circle cx="770" cy="190" r="34"/><circle cx="670" cy="220" r="14"/></g>
+<use href="#star" x="160" y="-60"/><use href="#star" x="370" y="-10"/><use href="#star" x="60" y="60"/><use href="#star" x="480" y="-150"/><use href="#star" x="920" y="-80"/><use href="#star" x="-160" y="20"/><use href="#star" x="-420" y="-20"/><use href="#star" x="1120" y="40"/><use href="#star" x="1400" y="-20"/><use href="#star" x="250" y="-220"/>
+<!-- far houses -->
+<path d="M-720 1400V330h150v-80h80v80h110V1400zM-120 1400V340L0 230l120 110V1400zM900 1400V300h70v-70h70v70h120V1400zM1420 1400V330l130-110 170 140V1400z"/>
+<path d="M-380 1400V430L-250 300l130 130V1400zM120 1400V400h60v-90h70v90h130V1400zM1160 1400V430L1290 310l130 120V1400zM700 1400V460l100-90 100 90V1400z"/>
+<use href="#win" x="-620" y="430"/><use href="#win" x="-500" y="430"/><use href="#win" x="-250" y="480"/><use href="#win" x="66" y="400"/><use href="#win" x="190" y="490"/><use href="#win" x="310" y="490"/><use href="#win" x="800" y="520"/><use href="#win" x="970" y="400"/><use href="#win" x="1090" y="400"/><use href="#win" x="1290" y="490"/><use href="#win" x="1550" y="430"/>
+<!-- chimney with pots -->
+<g transform="translate(-190)">
+<path d="M60 760V520h150v240z"/><path d="M44 480h182v44H44z"/><path d="M76 480v-54h44v54zM150 480v-54h44v54z"/>
+<path d="M60 590h150M60 660h150M110 524v66M165 590v70M100 660v60" stroke-width="6"/>
+<path d="M98 400c-30-30 26-50 0-90-20-34 20-56 6-90M172 400c-26-26 20-46 0-80" fill="none" stroke-width="6"/>
+</g>
+<!-- roof -->
+<path d="M-720 740h2440h60V1500H-720z"/><path d="M-720 700h2440v56H-720z"/>
+<path d="M-560 700v56M-360 700v56M-160 700v56M40 700v56M240 700v56M440 700v56M640 700v56M840 700v56M1040 700v56M1240 700v56M1440 700v56" stroke-width="6"/>
+<use href="#tiles" x="-720" y="756"/><use href="#tiles" x="-240" y="756"/><use href="#tiles" x="240" y="756"/><use href="#tiles" x="720" y="756"/><use href="#tiles" x="1200" y="756"/><use href="#tiles" x="1680" y="756"/>
+<use href="#tiles" x="-760" y="836"/><use href="#tiles" x="-280" y="836"/><use href="#tiles" x="200" y="836"/><use href="#tiles" x="680" y="836"/><use href="#tiles" x="1160" y="836"/><use href="#tiles" x="1640" y="836"/><use href="#tiles" x="1640" y="836"/>
+<use href="#tiles" x="-720" y="916"/><use href="#tiles" x="-240" y="916"/><use href="#tiles" x="240" y="916"/><use href="#tiles" x="720" y="916"/><use href="#tiles" x="1200" y="916"/><use href="#tiles" x="1680" y="916"/>
+<use href="#tiles" x="-760" y="996"/><use href="#tiles" x="-280" y="996"/><use href="#tiles" x="200" y="996"/><use href="#tiles" x="680" y="996"/><use href="#tiles" x="1160" y="996"/><use href="#tiles" x="1640" y="996"/><use href="#tiles" x="1640" y="996"/>
+<use href="#tiles" x="-720" y="1076"/><use href="#tiles" x="-240" y="1076"/><use href="#tiles" x="240" y="1076"/><use href="#tiles" x="720" y="1076"/><use href="#tiles" x="1200" y="1076"/><use href="#tiles" x="1680" y="1076"/>
+<use href="#tiles" x="-760" y="1156"/><use href="#tiles" x="-280" y="1156"/><use href="#tiles" x="200" y="1156"/><use href="#tiles" x="680" y="1156"/><use href="#tiles" x="1160" y="1156"/><use href="#tiles" x="1640" y="1156"/><use href="#tiles" x="1640" y="1156"/>
+<use href="#tiles" x="-720" y="1236"/><use href="#tiles" x="-240" y="1236"/><use href="#tiles" x="240" y="1236"/><use href="#tiles" x="720" y="1236"/><use href="#tiles" x="1200" y="1236"/><use href="#tiles" x="1680" y="1236"/>
+<use href="#tiles" x="-760" y="1316"/><use href="#tiles" x="-280" y="1316"/><use href="#tiles" x="200" y="1316"/><use href="#tiles" x="680" y="1316"/><use href="#tiles" x="1160" y="1316"/><use href="#tiles" x="1640" y="1316"/><use href="#tiles" x="1640" y="1316"/>
+<!-- cat -->
+<path d="M790 610c70 20 90 80 80 150-8 60-40 90-30 130 6 26 40 26 48 0 12-6 34 0 34 20-8 60-110 80-134 4-20-64 20-110 24-160 2-40-20-60-60-64z"/>
+<path d="M380 700c-20-120 30-220 150-250 150-36 290 30 316 150 10 50 0 80-20 100z"/>
+<path d="M640 700c-30-90 20-170 100-170 60 0 100 50 98 110 0 30-6 46-16 60z"/>
+<path d="M640 700c0-30 26-44 60-44h70c30 0 40 44 0 44z"/>
+<path d="M520 470c20 20 26 44 20 70M580 452c20 20 26 44 20 70M640 450c16 16 22 32 20 52" fill="none"/>
+<path d="M300 660c-30 0-40 16-40 40h150c0-28-14-44-40-44zM430 650c-30 0-46 20-44 50h160c0-32-20-50-50-50z"/>
+<path d="M300 700v-16M340 700v-16M430 700v-16M480 700v-16" stroke-width="6"/>
+<path d="M240 420c-16-60-14-120 6-170 50 20 84 50 104 90zM520 420c16-60 14-120-6-170-50 20-84 50-104 90z"/>
+<path d="M264 360c-6-24-6-46 0-66 24 14 40 30 50 48zM496 360c6-24 6-46 0-66-24 14-40 30-50 48z" stroke-width="6"/>
+<path d="M380 330c-100-6-166 60-166 150 0 100 70 160 166 160s166-60 166-160c0-90-66-156-166-150z"/>
+<path d="M380 334v50M344 340l6 38M416 340l-6 38M222 520l44-6M224 556l44-16M538 520l-44-6M536 556l-44-16" fill="none"/>
+<ellipse cx="312" cy="468" rx="32" ry="30"/><ellipse cx="448" cy="468" rx="32" ry="30"/>
+<ellipse cx="314" cy="468" rx="10" ry="24" fill="#000"/><ellipse cx="446" cy="468" rx="10" ry="24" fill="#000"/>
+<path d="M362 530h36c0 14-10 22-18 24-8-2-18-10-18-24z" fill="#000"/>
+<path d="M380 554v16c-10 22-40 22-48 4M380 570c10 22 40 22 48 4" fill="none"/>
+<path d="M290 550l-110-14M290 566l-104 20M470 550l110-14M470 566l104 20" stroke-width="5"/>
+</svg>

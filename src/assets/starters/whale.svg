@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-700 -400 2400 1800" width="2400" height="1800" fill="#fff" stroke="#000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+  <g id="fish"><path d="M52 0L92-30c6 20 6 40 0 60z"/><path d="M-62 0C-34-46 26-46 60 0 26 46-34 46-62 0z"/><path d="M-22-30c14 20 14 40 0 60M6-34c14 22 14 46 0 68" fill="none" stroke-width="6"/><circle cx="-38" cy="-6" r="5" fill="#000"/></g>
+  <path id="weed" d="M-18 0c-30-60 20-100-6-160-22-52 14-90 4-140 40 40 20 90 40 140 24 62-24 100 2 160z"/>
+  <path id="gull" d="M-44 0c14-22 34-22 44 0 10-22 30-22 44 0" fill="none"/>
+</defs>
+<!-- above the water -->
+<circle cx="800" cy="-60" r="70"/>
+<path d="M-460-120c-40 0-46-52-6-58 6-46 74-52 88-12 40-18 76 16 58 50 30 6 24 34-4 34h-126z"/>
+<path d="M1180-90c-40 0-46-52-6-58 6-46 74-52 88-12 40-18 76 16 58 50 30 6 24 34-4 34h-126z"/>
+<use href="#gull" x="560" y="-90"/><use href="#gull" x="470" y="-40"/><use href="#gull" x="-120" y="-60"/>
+<path d="M250 60V-190M250-180c70 50 104 120 112 196H266zM234-140c-50 44-78 94-88 156h88z"/>
+<path d="M120 46h270c-16 50-46 80-80 100H190c-36-20-60-52-70-100z"/>
+<path d="M136 82h238" fill="none" stroke-width="6"/>
+<path d="M-720 120c40-40 80-40 120 0s80 40 120 0 80-40 120 0 80 40 120 0 80-40 120 0 80 40 120 0 80-40 120 0 80 40 120 0 80-40 120 0 80 40 120 0 80-40 120 0 80 40 120 0 80-40 120 0 80 40 120 0 80-40 120 0 80 40 120 0 80-40 120 0 80 40 120 0 80-40 120 0 80 40 120 0 80-40 120 0h60V1500H-720z"/>
+<path d="M-560 190c40-26 70-26 110 0M-40 200c40-26 70-26 110 0M560 184c40-26 70-26 110 0M1100 200c40-26 70-26 110 0" fill="none" stroke-width="6"/>
+<!-- sea bed -->
+<path d="M-720 850c200-70 380-60 540-10 220-60 440-50 640-10 220-50 420-50 600 0 220-60 440-60 660 10h60V1500H-720z"/>
+<use href="#weed" transform="translate(-60 850) scale(1 1.1)" stroke-width="8.0"/><use href="#weed" transform="translate(-10 860) scale(-.8 .7)" stroke-width="10.0"/>
+<use href="#weed" transform="translate(960 850) scale(1 1.15)" stroke-width="8.0"/><use href="#weed" transform="translate(1015 860) scale(-.8 .8)" stroke-width="10.0"/>
+<use href="#weed" transform="translate(-520 850) scale(1.1 1.3)" stroke-width="7.3"/><use href="#weed" transform="translate(-450 860) scale(-1 .9)" stroke-width="8.0"/>
+<use href="#weed" transform="translate(1440 850) scale(1.1 1.3)" stroke-width="7.3"/><use href="#weed" transform="translate(1510 860) scale(-1 .9)" stroke-width="8.0"/>
+<!-- whale -->
+<path d="M90 500C90 370 210 294 366 300 516 306 600 390 680 420 730 436 762 400 770 342 718 336 678 306 666 258 726 250 776 270 802 312 826 266 876 242 934 248 926 302 888 334 838 344 850 440 830 520 770 590 700 680 590 744 456 744 230 738 90 644 90 500z"/>
+<path d="M92 524c70 40 170 50 262 30 40-10 66-24 84-40M438 514c60 90 200 110 338 69" fill="none"/>
+<path d="M150 552c4 34 24 66 54 90M214 566c4 40 26 76 60 106M280 570c6 44 28 80 66 110M346 562c10 48 38 84 82 112M412 540c18 60 56 98 108 116" fill="none" stroke-width="6"/>
+<path d="M430 590c-10 76 24 146 104 180 34-56 20-130-30-190-24-22-60-20-74 10z"/>
+<circle cx="336" cy="474" r="17" fill="#000"/><circle cx="330" cy="468" r="5" stroke="none"/>
+<path d="M304 442c18-16 44-18 64-4M372 508c10-2 20-8 26-16" fill="none" stroke-width="6"/>
+<g stroke-width="6"><circle cx="560" cy="430" r="14"/><circle cx="610" cy="462" r="9"/><circle cx="520" cy="396" r="9"/><circle cx="470" cy="366" r="12"/></g>
+<!-- bubbles, fish, shells -->
+<circle cx="60" cy="390" r="20"/><circle cx="24" cy="330" r="13"/><circle cx="70" cy="286" r="9"/><circle cx="900" cy="600" r="16"/><circle cx="930" cy="550" r="10"/>
+<use href="#fish" transform="translate(110 740) scale(.9)" stroke-width="8.9"/><use href="#fish" transform="translate(760 735) scale(.8)" stroke-width="10.0"/>
+<use href="#fish" transform="translate(-260 420) scale(1.2)" stroke-width="6.7"/><use href="#fish" transform="translate(-400 580)"/><use href="#fish" transform="translate(-200 660) scale(.8)" stroke-width="10.0"/>
+<use href="#fish" transform="translate(1200 400) scale(-1.2 1.2)" stroke-width="6.7"/><use href="#fish" transform="translate(1340 560) scale(-1 1)" stroke-width="8.0"/><use href="#fish" transform="translate(1140 640) scale(-.8 .8)" stroke-width="10.0"/>
+<path d="M10 -50L17 -16L51 -5L20 11L21 47L-4 23L-38 35L-23 2L-45 -25L-9 -21z" transform="translate(240 920)"/><circle cx="240" cy="920" r="8" stroke-width="6"/>
+<path d="M600 930c-40-20-56-60-36-96 24-20 88-20 112 0 20 36 4 76-36 96zM608 926c-14-30-20-60-20-98M620 926v-104M632 926c14-30 20-60 20-98" transform="translate(130 -10)"/>
+<path d="M880 1010c60-20 120-20 180 0M-200 1000c60-20 120-20 180 0M380 990c60-20 120-20 180 0M-560 1000c60-20 120-20 180 0M1300 1000c60-20 120-20 180 0" fill="none" stroke-width="6"/>
+</svg>

@@ -17,6 +17,7 @@ Most drawing tools on the web lay down flat color. This one behaves more like a 
 - **Two layers.** One holds wet paint and one holds dry. Wet paint sags, creeps and slowly moves into the dry layer.
 - **Real mixing.** Colors combine by how pigments absorb and scatter light, using the Kubelka-Munk model from the paint industry. That's why blue and yellow make green instead of gray.
 - **A dirty brush.** Each bristle picks up a little of the wet paint it crosses, drags it along, and gradually runs clean again.
+- **Drawings to color in.** Pick a fox, whale, toucan or cat and its outline is printed on the paper. One coat of paint lets the line show through, and thick paint covers it.
 - **Three tips.** The round brush keeps an even width, the flat one turns to follow the stroke, and the angled one holds a 45° slant, so its line swells and thins.
 
 It runs on the graphics card with WebGL 2 and no libraries.

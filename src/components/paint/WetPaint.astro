@@ -1,12 +1,38 @@
 ---
 // The wet paint toy. It fills whatever box it is put in.
 import { PAINTS, SIZES, TIPS } from '../../scripts/wet-paint.js';
+import cat from '../../assets/starters/cat.svg?url';
+import fox from '../../assets/starters/fox.svg?url';
+import toucan from '../../assets/starters/toucan.svg?url';
+import whale from '../../assets/starters/whale.svg?url';
+
+// Every drawing shares one viewBox, with scenery well past the animal to fill wide and tall screens.
+// frame: the x, y, width and height that must stay in view.
+const STARTERS = [
+  { name: 'Fox', src: fox, alt: 'A fox in snowy mountains', frame: '60 60 880 820' },
+  { name: 'Whale', src: whale, alt: 'A whale under a sailboat', frame: '60 -130 880 1010' },
+  { name: 'Toucan', src: toucan, alt: 'A toucan in the jungle', frame: '60 40 880 840' },
+  { name: 'Cat', src: cat, alt: 'A cat on a rooftop at night', frame: '60 -20 880 900' },
+];
 ---
 
 <div class="paint" data-wet-paint>
   <canvas role="img" aria-label="Paper to paint on. Drag to paint."></canvas>
   <div class="dock">
-    <p class="hint" data-hint>Drag to paint. Hold still and it drips.</p>
+    <p class="hint" data-hint>Drag to paint, or pick a drawing to color in.</p>
+    <div class="drawings" id="paint-drawings" role="group" aria-label="Drawings to color in" data-drawings hidden>
+      <button type="button" aria-pressed="true"><span class="thumb"></span>Blank</button>
+      {
+        STARTERS.map(({ name, src, alt, frame }) => (
+          <button type="button" aria-pressed="false" data-src={src} data-alt={alt} data-frame={frame}>
+            <span class="thumb">
+              <img src={src} alt="" loading="lazy" />
+            </span>
+            {name}
+          </button>
+        ))
+      }
+    </div>
     <div class="tray" role="group" aria-label="Paint box" data-tray>
       <fieldset>
         <legend>Color</legend>
@@ -48,6 +74,7 @@ import { PAINTS, SIZES, TIPS } from '../../scripts/wet-paint.js';
         }
       </fieldset>
       <div>
+        <button type="button" aria-expanded="false" aria-controls="paint-drawings" data-drawings-toggle>Drawings</button>
         <button type="button" data-undo disabled>Undo</button>
         <button type="button" data-clear>Clean sheet</button>
       </div>
@@ -105,6 +132,49 @@ import { PAINTS, SIZES, TIPS } from '../../scripts/wet-paint.js';
     border-radius: 14px;
     background: #fff;
     pointer-events: auto;
+  }
+  .hint[hidden] {
+    display: none;
+  }
+  .drawings {
+    display: grid;
+    grid-template-columns: repeat(5, 112px);
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    background: #fff;
+    pointer-events: auto;
+  }
+  .drawings[hidden] {
+    display: none;
+  }
+  .drawings button {
+    display: grid;
+    gap: 4px;
+    height: auto;
+    padding: 6px;
+  }
+  .thumb {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  /* Crop to the middle 1000 x 1000 of the 2400 x 1800 drawing. */
+  .thumb img {
+    position: absolute;
+    top: -38%;
+    left: -70%;
+    width: 240%;
+    max-width: none;
+    mix-blend-mode: multiply;
+  }
+  [aria-pressed='true'] .thumb {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 1px;
   }
   .tray[hidden] {
     display: none;
@@ -194,6 +264,16 @@ import { PAINTS, SIZES, TIPS } from '../../scripts/wet-paint.js';
     }
     label {
       width: 40px;
+    }
+    .drawings {
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0;
+      width: 100%;
+      padding: 4px;
+    }
+    .drawings button {
+      padding: 6px 4px;
+      font-size: 0.875rem;
     }
   }
   @media (prefers-reduced-motion: reduce) {
