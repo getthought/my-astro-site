@@ -77,7 +77,7 @@ export function mountPaint(root) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
   if (!gl || (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))) {
     hint.textContent = "This browser can't run the paint. Try a recent version of Chrome, Safari, Firefox or Edge.";
-    tray.hidden = true;
+    $('[data-box]').hidden = true;
   } else start();
 
   function start() {
@@ -645,7 +645,7 @@ export function mountPaint(root) {
         panel.hidden = b !== button;
         b.setAttribute('aria-expanded', String(b === button));
       }
-      hint.hidden = !!button;
+      hint.hidden = !!button || tray.inert;
     }
     for (const [b, panel] of panels) b.addEventListener('click', () => openPanel(panel.hidden ? b : null));
     root.addEventListener('keydown', (e) => {
@@ -653,6 +653,16 @@ export function mountPaint(root) {
       if (e.key !== 'Escape' || !open) return;
       openPanel(null);
       open[0].focus();
+    });
+    // Slide the paint box off the bottom edge, or back.
+    const tab = $('[data-tab]');
+    tab.addEventListener('click', () => {
+      const away = !tray.inert;
+      tray.inert = away;
+      $('[data-box]').classList.toggle('away', away);
+      tab.setAttribute('aria-expanded', String(!away));
+      $('[data-loaded]').style.background = PAINTS[picked('paint')][1];
+      openPanel(null);
     });
     // The brush button wears the brush it will paint with.
     function showBrush() {
