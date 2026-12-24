@@ -4,7 +4,7 @@ caption: Color tool
 summary: Click a painting and pull its main colors into swatches you can copy.
 image: ../../assets/pieces/palette-toy.jpg
 imageAlt: Rows of short, flat dabs of paint in seven colors
-order: 2
+order: 3
 status: coming-soon
 ---
 

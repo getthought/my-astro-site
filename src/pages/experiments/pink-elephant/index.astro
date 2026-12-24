@@ -1,0 +1,72 @@
+---
+// Runs edge to edge with no site header or footer. The build notes are at /experiments/pink-elephant/notes.
+import { getEntry } from 'astro:content';
+import '@fontsource-variable/archivo';
+
+const piece = await getEntry('experiments', 'pink-elephant');
+if (!piece) throw new Error('src/content/experiments/pink-elephant.md is missing');
+const { title, summary } = piece.data;
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content={summary}>
+<meta name="theme-color" content="#05080a">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/pink-elephant/art/manifest.json" as="fetch" crossorigin="anonymous">
+<title>{`${title} · getthought`}</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="application" aria-label="A dark jungle. Hold the space bar to walk deeper, use the left and right arrow keys to wander, and up and down to raise or lower the light."></canvas>
+<div class="say" id="intro">
+  <h1 id="title">There is a pink elephant in here</h1>
+  <p id="how">Press and hold to go deeper. Move to either side to wander. Pink paint means you are getting close.</p>
+</div>
+<div class="say off" id="found" role="status">
+  <h2 id="prize">You found the elephant</h2>
+  <p id="met"></p>
+  <div class="row"><button id="on" type="button">Keep exploring</button><button id="again" class="quiet" type="button">Let it hide again</button><button id="save" class="quiet" type="button">Save a picture</button></div>
+</div>
+<a class="home" href="/" aria-label="getthought, home"><img src="/gt-bug-logo.svg" alt=""></a>
+<div class="tools"><a href="/experiments/pink-elephant/notes">Notes</a><button id="tilt" class="quiet" type="button" hidden>Use tilt</button><button id="sound" class="quiet" type="button">Turn sound off</button></div>
+<div id="photo" role="dialog" aria-label="Your picture" hidden><img alt="Your elephant scene"><p>Right-click or press and hold the picture to save it.</p><button type="button">Close</button></div>
+<p id="note" role="status" hidden></p>
+<script>
+  import '../../../scripts/pink-elephant.js';
+</script>
+</body>
+</html>
+
+<style is:global>
+:root{color-scheme:dark;--ink:#f6ece4;--pink:#ff7f9f;--night:#05080a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--night);color:var(--ink);font:450 17px/1.45 "Archivo Variable",system-ui,sans-serif;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:none;outline:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+canvas:focus-visible{box-shadow:inset 0 0 0 3px var(--pink)}
+.say{position:fixed;left:0;right:0;bottom:0;padding:90px 20px 28px;display:grid;justify-items:center;gap:14px;text-align:center;pointer-events:none;background:linear-gradient(#05080a00,#05080ad9 65%);transition:opacity .7s}
+.say.off{opacity:0;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
+h1,h2{margin:0;font-weight:650;font-size:clamp(24px,3.4vw,38px);line-height:1.1;text-wrap:balance}
+p{margin:0;max-width:52ch;text-wrap:balance}
+button{pointer-events:auto;min-height:48px;padding:0 22px;border:0;border-radius:8px;background:var(--pink);color:#2a0712;font:650 17px "Archivo Variable",system-ui,sans-serif;cursor:pointer}
+button:hover{background:#ff9bb4}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#note{position:fixed;top:20px;left:50%;translate:-50% 0;padding:10px 18px;border-radius:8px;background:#05080ae6;font-size:19px;text-align:center;width:max-content;max-width:calc(100% - 32px)}
+#note[hidden]{display:none}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.say .row button[hidden]{display:none}
+.quiet{background:#1a2226;color:var(--ink)}.quiet:hover{background:#2a353a}
+.tools{position:fixed;top:14px;right:14px;left:84px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;pointer-events:none}
+.home{position:fixed;top:10px;left:16px;display:block;padding:4px;border-radius:8px}.home img{display:block;height:44px;width:auto}
+.tools a{pointer-events:auto;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;background:#05080ab8;color:var(--ink);font-weight:650;font-size:15px;text-decoration:none}.tools a:hover{background:#1a2226}
+.home:focus-visible,.tools a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.tools button{min-height:44px;padding:0 14px;font-size:15px;background:#05080ab8}.tools button:hover{background:#1a2226}
+#photo{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:20px;background:#05080af2;text-align:center}
+#photo[hidden],.tools [hidden]{display:none}#photo img{max-width:100%;max-height:72vh;border-radius:6px}
+@media(max-width:600px){#note{top:70px}}
+</style>
