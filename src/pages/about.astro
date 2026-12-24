@@ -1,20 +1,49 @@
 ---
+import { Image } from 'astro:assets';
+import portrait from '../assets/gabe-portrait.jpg';
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="About" description="Who's behind getthought.">
-  <section class="mx-auto max-w-3xl px-6 py-10 sm:px-8">
+<Layout
+  title="About"
+  description="I'm Gabe, a web designer and developer from the SF Bay Area who draws, paints and mixes art with technology for fun."
+>
+  <section class="mx-auto max-w-5xl px-6 py-10 sm:px-8">
     <h1 class="text-5xl">About</h1>
 
-    <div class="notes mt-8 max-w-[60ch] text-lg leading-relaxed">
-      <p>
-        I'm a UI/UX designer and front-end developer focused on creating modern, intuitive experiences
-        for financial institutions and web applications.
-      </p>
-      <p>
-        This site is where I play: drawing and painting, small design experiments, and code that
-        makes them move. Most of it starts as a question about how something should look or feel.
-      </p>
+    <div class="mt-8 grid gap-8 md:grid-cols-[minmax(0,1fr)_18rem] md:gap-14">
+      <Image
+        src={portrait}
+        alt="Watercolor and ink portrait of Gabe, smiling, with a beard and a light blue collared shirt"
+        widths={[288, 600]}
+        sizes="18rem"
+        loading="eager"
+        class="w-56 md:order-last md:w-full"
+      />
+      <div class="notes max-w-[60ch] text-lg leading-relaxed">
+        <p>
+          My name is Gabe. I'm from the SF Bay Area, and I've always needed a creative outlet. I have
+          always loved to draw, and more recently to paint.
+        </p>
+        <p>
+          I've messed around with all kinds of mediums, especially after watching YouTube or Instagram
+          videos of people making incredible art with just the right pens, markers, brushes and paper.
+          But alas, I often find myself being more of an art supply collector than the artist I long
+          to be.
+        </p>
+        <p>
+          Professionally, I've been designing and building websites since Yahoo was a single-page text
+          directory. These days that means UI/UX design and front-end development. As the technology
+          progressed, designing web pages and graphics filled some of that creative void, but there is
+          still nothing like the feel of pencil on paper or brush on canvas. So my long-standing goal remains: make
+          more art!
+        </p>
+        <p>
+          That's why this website exists. It's a nudge to create real art, and then to use it to explore
+          technology by marrying the art I make with fun tech projects to see what's possible.
+          getthought.com is my art/tech playground.
+        </p>
+      </div>
     </div>
   </section>
 </Layout>
