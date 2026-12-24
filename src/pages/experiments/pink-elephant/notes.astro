@@ -1,0 +1,9 @@
+---
+import { getEntry } from 'astro:content';
+import PiecePage from '../../../components/pieces/PiecePage.astro';
+
+const piece = await getEntry('experiments', 'pink-elephant');
+if (!piece) throw new Error('src/content/experiments/pink-elephant.md is missing');
+---
+
+<PiecePage piece={piece} />
