@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
+import PaintMixer from '../paint/PaintMixer.astro';
 import WetPaint from '../paint/WetPaint.astro';
 import { statusLabel, type Piece } from '../../lib/pieces';
 
@@ -21,6 +22,7 @@ const d = piece.data;
       </div>
     )
   }
+  {d.demo === 'paint-mixer' && <PaintMixer />}
   <article class="mx-auto max-w-6xl px-6 py-12 sm:px-8">
     <h1 class="text-4xl leading-tight sm:text-5xl">{d.title}</h1>
     <p class="mt-2 text-muted">

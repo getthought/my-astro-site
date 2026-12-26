@@ -1,0 +1,367 @@
+---
+// The paint mixer: a row of paints, a board to mix on, and the recipes the visitor keeps.
+import { PAINTS, STARTER_SET } from '../../scripts/paints.js';
+
+const tubes = STARTER_SET.map((name) => ({ name, hex: PAINTS.find(([paint]) => paint === name)![1] }));
+---
+
+<div class="mixer" data-paint-mixer>
+  <div class="table" data-table>
+    <div class="paints" role="group" aria-label="Paints. Each press loads one part onto the knife.">
+      {
+        tubes.map(({ name }) => (
+          <button type="button" class="tube" data-tube>
+            <canvas aria-hidden="true" />
+            <span>{name}</span>
+          </button>
+        ))
+      }
+    </div>
+    <canvas
+      class="board"
+      tabindex="0"
+      role="application"
+      aria-label="Mixing board. Press Enter to put down the paint on the knife. With an empty knife, Enter mixes the last pile."
+      data-board></canvas>
+    <div class="knife" aria-hidden="true" data-knife>
+      <svg viewBox="0 0 150 190">
+        <defs>
+          <linearGradient id="mixer-steel" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#8d9197" />
+            <stop offset="0.48" stop-color="#d9dce0" />
+            <stop offset="0.52" stop-color="#f4f5f7" />
+            <stop offset="1" stop-color="#a9adb3" />
+          </linearGradient>
+          <linearGradient id="mixer-wood" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#6d3a1d" />
+            <stop offset="0.6" stop-color="#b06a38" />
+            <stop offset="1" stop-color="#8a4f28" />
+          </linearGradient>
+        </defs>
+        <path d="M2 2C22 6 44 22 56 44c5 9 6 18 2 21s-13 1-21-5C18 46 6 24 2 2z" fill="url(#mixer-steel)" stroke="#6f7379" stroke-width="0.8" />
+        <path d="M54 61c10 3 12 12 21 21" fill="none" stroke="#7d8187" stroke-width="5" stroke-linecap="round" />
+        <path d="M71 86l12-11 7 8-12 11z" fill="#c9a24a" />
+        <path d="M79 94l11-11c12 9 44 52 54 72 6 13-6 24-17 16-16-12-41-58-48-77z" fill="url(#mixer-wood)" />
+      </svg>
+      <canvas class="blob" data-blob hidden></canvas>
+      <span class="label" data-label hidden></span>
+    </div>
+  </div>
+
+  <div class="readout">
+    <span class="swatch" data-swatch></span>
+    <div class="recipe">
+      <p aria-live="polite" data-say>Click a paint to load the knife. Each click is one part.</p>
+      <div class="dots" aria-hidden="true" data-dots></div>
+    </div>
+    <div class="actions">
+      <button type="button" data-undo disabled>Undo</button>
+      <button type="button" data-wipe disabled>Wipe board</button>
+      <button type="button" class="main" data-save disabled>Save recipe</button>
+    </div>
+  </div>
+  <p class="status" role="status" data-status></p>
+
+  <section class="recipes" aria-labelledby="mixer-recipes" data-recipes hidden>
+    <h2 id="mixer-recipes">Your recipes</h2>
+    <ul data-list></ul>
+  </section>
+  <template data-card>
+    <li>
+      <span class="color" data-color></span>
+      <div>
+        <p data-name></p>
+        <div class="dots" aria-hidden="true" data-parts></div>
+        <div class="card-actions">
+          <button type="button" data-again>Mix again</button>
+          <button type="button" data-share>Share</button>
+          <button type="button" data-remove>Remove</button>
+        </div>
+      </div>
+    </li>
+  </template>
+</div>
+
+<script>
+  import { mountMixer } from '../../scripts/paint-mixer.js';
+  document.querySelectorAll('[data-paint-mixer]').forEach(mountMixer);
+</script>
+
+<style>
+  /* A toned gray palette: it shows both white and black paint, and doesn't tint how a mix looks. */
+  .table {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: calc(100svh - 15rem);
+    min-height: 26rem;
+    overflow: hidden;
+    background: #bebdb9;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .paints {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 7rem));
+    justify-content: center;
+    padding: 12px 12px 0;
+  }
+  .tube {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    padding: 4px 2px 8px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-align: center;
+    touch-action: none;
+    cursor: pointer;
+  }
+  .tube canvas {
+    width: 76px;
+    height: 60px;
+    max-width: 100%;
+    object-fit: contain;
+    transition: scale 0.15s;
+  }
+  .tube:active canvas {
+    scale: 0.94;
+  }
+  .tube:global(.on) span {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .board {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    touch-action: none;
+    cursor: crosshair;
+    -webkit-touch-callout: none;
+  }
+  .board:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: -3px;
+  }
+  /* The knife takes the place of the mouse pointer. */
+  @media (hover: hover) and (pointer: fine) {
+    .tube,
+    .board {
+      cursor: none;
+    }
+  }
+  .knife {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 150px;
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+  .knife:global(.glide) {
+    transition: translate 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .knife svg {
+    display: block;
+    width: 150px;
+    filter: drop-shadow(3px 5px 3px rgb(23 23 26 / 0.28));
+  }
+  .blob {
+    position: absolute;
+    top: -20px;
+    left: -22px;
+    width: 96px;
+    height: 96px;
+  }
+  .label {
+    position: absolute;
+    top: -64px;
+    left: 18px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: #fff;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    translate: -50% 0;
+  }
+  .knife:global(.high) .label {
+    top: 96px;
+    translate: -90% 0;
+  }
+  .blob[hidden],
+  .label[hidden],
+  .recipes[hidden] {
+    display: none;
+  }
+
+  .readout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 16px;
+    min-height: 88px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--color-line);
+    background: #fff;
+  }
+  .swatch {
+    width: 64px;
+    height: 64px;
+    border: 2px dashed #a5a5a1;
+    border-radius: 8px;
+  }
+  .swatch:global(.ready) {
+    border: 0;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+  }
+  .recipe p {
+    font-size: 1.125rem;
+    line-height: 1.35;
+    text-wrap: pretty;
+  }
+  .recipe p::first-letter {
+    text-transform: uppercase;
+  }
+  .dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .dots:not(:empty) {
+    margin-top: 6px;
+  }
+  .dots :global(i) {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.25);
+  }
+  .actions,
+  .card-actions {
+    display: flex;
+    gap: 2px;
+  }
+  .actions button,
+  .card-actions button {
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .actions button:hover,
+  .card-actions button:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .actions .main {
+    padding: 0 18px;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .actions .main:hover {
+    background: #3a3a40;
+  }
+  .actions button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .actions button:disabled:not(.main) {
+    background: none;
+  }
+  .status {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 0 32px;
+    overflow-wrap: anywhere;
+  }
+  .status:not(:empty) {
+    padding-top: 12px;
+  }
+
+  .recipes {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 28px 32px 0;
+  }
+  .recipes h2 {
+    font-size: 1.5rem;
+  }
+  .recipes ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: 28px 32px;
+    margin-top: 16px;
+  }
+  .recipes li {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .color {
+    min-height: 112px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+  }
+  .recipes li p {
+    line-height: 1.35;
+  }
+  .recipes li p::first-letter {
+    text-transform: uppercase;
+  }
+  .card-actions {
+    margin: 4px 0 0 -10px;
+  }
+  .card-actions button {
+    padding: 0 10px;
+  }
+
+  @media (max-width: 720px) {
+    .table {
+      height: calc(100svh - 17rem);
+    }
+    .paints {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      padding: 8px 8px 0;
+    }
+    .tube {
+      padding: 2px 0 6px;
+      font-size: 0.8125rem;
+    }
+    .tube canvas {
+      width: 62px;
+      height: 46px;
+    }
+    .readout {
+      grid-template-columns: auto minmax(0, 1fr);
+      padding: 12px 16px;
+    }
+    .swatch {
+      width: 52px;
+      height: 52px;
+    }
+    .recipe {
+      min-height: 4.75rem;
+    }
+    .recipe p {
+      font-size: 1rem;
+    }
+    .actions {
+      grid-column: 1 / -1;
+      justify-content: space-between;
+    }
+    .recipes,
+    .status {
+      padding-inline: 24px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .knife:global(.glide),
+    .tube canvas {
+      transition: none;
+    }
+  }
+</style>

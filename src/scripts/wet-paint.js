@@ -2,28 +2,9 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
+import { PAINTS } from './paints.js';
+
 // ---- Things worth tuning -------------------------------------------------
-// The basics of an artist's palette, light to dark along each row of nine, plus the site's orange and a pink.
-export const PAINTS = [
-  ['Titanium white', '#ffffff'],
-  ['Lemon yellow', '#f9ec4f'],
-  ['Cadmium yellow', '#f8cf1c'],
-  ['Yellow ochre', '#c98f2e'],
-  ['Orange', '#ea5f2f'],
-  ['Cadmium red', '#d3222a'],
-  ['Alizarin crimson', '#8e1734'],
-  ['Pink', '#f08db4'],
-  ['Violet', '#5f3290'],
-  ['Cerulean blue', '#2f95c8'],
-  ['Cobalt blue', '#1f55c4'],
-  ['Ultramarine', '#22298f'],
-  ['Viridian', '#13705f'],
-  ['Green', '#2f8a57'],
-  ['Sap green', '#64802a'],
-  ['Burnt sienna', '#a04a2a'],
-  ['Burnt umber', '#523525'],
-  ['Ivory black', '#1c1b20'],
-];
 export const FIRST_PAINT = 'Orange';
 export const SIZES = [3, 5, 8, 11, 17, 24, 34, 46]; // brush radius in CSS px
 export const FIRST_SIZE = 24;

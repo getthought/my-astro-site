@@ -15,7 +15,7 @@ const piece = ({ image }: { image: () => z.ZodTypeAny }) =>
     // Position in the home page stream, lowest first.
     order: z.number().default(50),
     // Name of a playable demo to run at the top of the page.
-    demo: z.enum(['wet-paint']).optional(),
+    demo: z.enum(['wet-paint', 'paint-mixer']).optional(),
     // Has its own full-screen page in src/pages, with these notes at /notes underneath it.
     fullscreen: z.boolean().default(false),
     draft: z.boolean().default(false),
