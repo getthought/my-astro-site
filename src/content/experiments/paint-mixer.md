@@ -7,7 +7,7 @@ imageAlt: Six swirls of half-mixed paint on gray, from blue and yellow turning g
 order: 2
 demo: paint-mixer
 app: design
-searchTitle: "Paint mixer: mix real pigments and match any color"
+searchTitle: "Paint mixer: a color matching game with realistic paint"
 ---
 
 ## The idea
