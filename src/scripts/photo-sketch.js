@@ -9,8 +9,11 @@ const FOLLOW = 0.38; // once started, a line carries on while its edge is at lea
 const SHORT = 16; // lines with fewer points than this are dropped
 const PENCIL = [0.42, 0.8]; // how dark the faintest and firmest lines are
 
-/** Resolves to { sheet, colors }: a canvas of dark lines on white, and hex colors, most common first. */
-export async function sketchPhoto(file) {
+/**
+ * Resolves to { sheet, colors }: a canvas of dark lines on white, and hex colors, most common first.
+ * portrait: there is a face in the middle. It gets finer lines, and the room behind it gets fewer.
+ */
+export async function sketchPhoto(file, { portrait = false } = {}) {
   const url = URL.createObjectURL(file);
   try {
     const photo = new Image();
@@ -20,7 +23,7 @@ export async function sketchPhoto(file) {
     const w = Math.max(1, Math.round(photo.naturalWidth * shrink)),
       h = Math.max(1, Math.round(photo.naturalHeight * shrink));
     const { data } = read(photo, w, h);
-    return { sheet: draw(findLines(data, w, h), w, h), colors: mainColors(photo) };
+    return { sheet: draw(findLines(data, w, h, portrait), w, h), colors: mainColors(photo) };
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -39,7 +42,7 @@ function read(photo, w, h) {
 }
 
 // Edges in lightness or color become lines, as an eye would trace them: thin, joined up, and firmer where the edge is stronger.
-function findLines(data, w, h) {
+function findLines(data, w, h, portrait) {
   const size = w * h;
   let layers = [new Float32Array(size), new Float32Array(size), new Float32Array(size)];
   for (let i = 0; i < size; i++) {
@@ -72,6 +75,8 @@ function findLines(data, w, h) {
   const around = blur(strength, w, h, 40);
   const typical = around.reduce((sum, v) => sum + v, 0) / size;
   for (let i = 0; i < size; i++) strength[i] /= around[i] * 0.6 + typical * 0.4 + 1e-6;
+  const face = portrait ? sitter(w, h) : null;
+  if (face) for (let i = 0; i < size; i++) strength[i] *= 0.3 + 1.2 * face[i];
 
   // Keep only the crest of each edge.
   const crest = new Float32Array(size);
@@ -131,12 +136,26 @@ function findLines(data, w, h) {
     const one = follow(i),
       other = follow(i);
     const path = [...one.reverse(), i, ...other];
-    if (path.length < SHORT) continue;
+    const short = SHORT * (face ? 1.5 - 0.95 * face[i] : 1);
+    if (path.length < short) continue;
     const force = path.reduce((sum, p) => sum + crest[p], 0) / path.length / start;
-    if (force * path.length < SHORT * 1.1) continue;
+    if (force * path.length < short * 1.1) continue;
     lines.push({ force: Math.min(1, Math.max(0, (force - 0.5) / 1.3)), points: path.map((p) => [p % w, Math.floor(p / w)]) });
   }
   return lines;
+}
+
+// Where a head and shoulders usually are, from 1 in the middle of the face to 0 in the room behind.
+function sitter(w, h) {
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const down = y / h - 0.46,
+        across = Math.abs(x / w - 0.5) / (0.3 + Math.max(0, down) * 0.55),
+        far = Math.hypot(across, down > 0 ? down * 1.2 : down / 0.42);
+      out[y * w + x] = Math.min(1, Math.max(0, (1.3 - far) / 0.6));
+    }
+  return out;
 }
 
 // Calm texture without softening edges: each spot moves toward neighbors that already look like it.
