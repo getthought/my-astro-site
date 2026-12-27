@@ -27,13 +27,14 @@ function around(list) {
 /** Bind the drawing in WetPaint.astro. Coordinates are CSS pixels from the top left of the page. */
 export function heldTool(svg) {
   const $ = (name) => svg.querySelector(`[data-${name}]`);
-  const lean = $('lean'),
+  const leans = svg.querySelectorAll('[data-lean]'),
+    handles = svg.querySelectorAll('[data-handle]'),
+    shadow = $('body-shadow'),
     head = $('head'),
     loaded = $('loaded-paint'),
     hairs = $('hairs'),
     ferrule = $('ferrule'),
-    neck = $('neck'),
-    handle = $('handle');
+    neck = $('neck');
 
   return {
     /** axis: the direction of the tip's wide edge on screen. */
@@ -41,7 +42,7 @@ export function heldTool(svg) {
       const degrees = touch ? LEAN_TOUCH : LEAN,
         a = (degrees * Math.PI) / 180;
       svg.style.translate = `${x}px ${y}px`;
-      lean.setAttribute('transform', `rotate(${degrees})`);
+      for (const part of leans) part.setAttribute('transform', `rotate(${degrees})`);
       // From here on, x runs up the handle and y across it.
       const along = axis[0] * Math.cos(a) + axis[1] * Math.sin(a),
         across = axis[1] * Math.cos(a) - axis[0] * Math.sin(a);
@@ -104,7 +105,11 @@ export function heldTool(svg) {
       neck.setAttribute('d', `M${reach - 2} 0H${cuffEnd + 2}`);
       neck.setAttribute('stroke-width', 2.4 + r * 0.1);
       // The handle is 100 long and 2 wide before scaling.
-      handle.setAttribute('transform', `translate(${cuffEnd} 0) scale(${tip.knife ? 0.85 + r * 0.008 : 1.2 + r * 0.012} ${tip.knife ? grip * 1.5 : grip})`);
+      const long = tip.knife ? 0.85 + r * 0.008 : 1.2 + r * 0.012,
+        thick = tip.knife ? grip * 1.5 : grip;
+      for (const part of handles) part.setAttribute('transform', `translate(${cuffEnd} 0) scale(${long} ${thick})`);
+      const end = tip.knife ? 1.2 + r * 0.05 : grip;
+      shadow.setAttribute('points', points(around([...edge, ...back, [cuffEnd, -end], [cuffEnd, end]])));
       svg.classList.add('held');
     },
     hide() {
