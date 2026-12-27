@@ -6,7 +6,7 @@ const posts = await getPosts();
 const fmt = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 ---
 
-<Layout title="Writing" description="Notes on painting, hobbies and whatever else is on the workbench.">
+<Layout title="Writing" description="Notes on painting, hobbies and whatever else is on the workbench." noindex={posts.length === 0}>
   <section class="mx-auto max-w-3xl px-6 py-10 sm:px-8">
     <h1 class="text-5xl">Writing</h1>
     <p class="mt-4 max-w-[52ch] text-lg text-muted">
@@ -22,7 +22,7 @@ const fmt = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', d
         <ul class="mt-14 space-y-10">
           {posts.map((post) => (
             <li>
-              <a href={`/writing/${post.id}`} class="group block">
+              <a href={`/writing/${post.id}/`} class="group block">
                 <h2 class="text-2xl group-hover:underline">{post.data.title}</h2>
                 <p class="mt-1 text-sm text-muted">
                   <time datetime={post.data.date.toISOString()}>{fmt.format(post.data.date)}</time>

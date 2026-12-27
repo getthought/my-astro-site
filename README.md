@@ -15,7 +15,7 @@ Cloudflare runs `npm ci`, so commit `package-lock.json` whenever dependencies ch
 
 ## Adding a piece
 
-Paintings and drawings live in `src/content/art/`, experiments in `src/content/experiments/`, one Markdown file each. The file name becomes the URL (`river.md` → `/art/river`). They all share the home page stream.
+Paintings and drawings live in `src/content/art/`, experiments in `src/content/experiments/`, one Markdown file each. The file name becomes the URL (`river.md` → `/art/river/`). They all share the home page stream.
 
 ```md
 ---
@@ -27,6 +27,8 @@ imageAlt: A pink elephant half hidden among dark green leaves
 order: 2            # position in the stream, lowest first
 status: ready       # ready, in-progress or coming-soon
 draft: false        # true keeps it off the site
+searchTitle:        # optional, a fuller title for search results and share previews
+app: game           # playable experiments only: game or design
 ---
 
 The story behind the piece goes here.

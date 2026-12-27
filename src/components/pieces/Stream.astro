@@ -14,7 +14,7 @@ const { pieces } = Astro.props;
   {
     pieces.map(({ id, collection, data }) => (
       <li class="row-span-2 mb-14 grid grid-rows-subgrid">
-        <a href={`/${collection}/${id}`} class="group row-span-2 grid grid-rows-subgrid">
+        <a href={`/${collection}/${id}/`} class="group row-span-2 grid grid-rows-subgrid">
           <Image
             src={data.image}
             alt={data.imageAlt}

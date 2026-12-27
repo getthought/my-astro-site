@@ -6,6 +6,8 @@ image: ../../assets/pieces/paint-mixer.jpg
 imageAlt: Six swirls of half-mixed paint on gray, from blue and yellow turning green to red and white turning pink
 order: 2
 demo: paint-mixer
+app: design
+searchTitle: "Paint mixer: mix real pigments and match any color"
 ---
 
 ## The idea
@@ -28,6 +30,6 @@ You learn to mix paint by mixing paint. Color charts tell you the answer, so thi
 - **Matching by eye.** The score compares colors in OKLab, a color space built around how different two colors look. A hint tries one more part of each paint and names the one that helps most.
 - **Undertones.** Scraped thin uses the same pigment model for a film of paint with a white card showing through.
 - **Painters' palettes.** [Zorn's four](https://www.naturalpigments.com/artist-materials/zorn-palette-four-colors), [Vermeer's](https://www.nationalgallery.org.uk/research/the-meaning-of-making/vermeer-and-technique/vermeers-palette) and [Rembrandt's](https://www.naturalpigments.com/artist-materials/rembrandt-van-rijn-color-palette) paints, and those found in one of [Monet's late Water Lilies](https://www.nationalgallery.org.uk/research/research-resources/technical-bulletin/monets-palette-in-the-twentieth-century-water-lilies-and-irises). Each is a selection, not everything they owned.
-- **Yours to keep.** Recipes and pictures stay in your browser. Share makes a link that lays out the same paints for someone else, and Paint with it takes a color to the [wet paint](/experiments/wet-paint) toy.
+- **Yours to keep.** Recipes and pictures stay in your browser. Share makes a link that lays out the same paints for someone else, and Paint with it takes a color to the [wet paint](/experiments/wet-paint/) toy.
 
 These are screen versions of real paints, so treat a recipe as a starting point. Tubes vary by brand.

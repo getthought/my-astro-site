@@ -6,6 +6,8 @@ image: ../../assets/pieces/pink-elephant.jpg
 imageAlt: A pink elephant facing you among dark painted jungle leaves, splashed with pink and yellow paint
 order: 0
 fullscreen: true
+app: game
+searchTitle: "Find the pink elephant: a painted jungle game"
 ---
 
 ## The idea
