@@ -98,7 +98,7 @@ const STARTERS = [
         {
           TIPS.map(([name, tip], i) => (
             <label title={name}>
-              <input type="radio" name="tip" value={i} aria-label={name} checked={i === 0} />
+              <input type="radio" autocomplete="off" name="tip" value={i} aria-label={name} checked={i === 0} />
               <i>
                 <svg viewBox="0 0 28 32" aria-hidden="true">
                   {tip.knife ? (
@@ -125,7 +125,7 @@ const STARTERS = [
         {
           SIZES.map((radius, i) => (
             <label title={`Size ${i + 1}`}>
-              <input type="radio" name="size" value={i} aria-label={`size ${i + 1} of ${SIZES.length}`} checked={radius === FIRST_SIZE} />
+              <input type="radio" autocomplete="off" name="size" value={i} aria-label={`size ${i + 1} of ${SIZES.length}`} checked={radius === FIRST_SIZE} />
               <i style={`--s:${Math.round(3 + radius * 0.6)}px`} />
             </label>
           ))
@@ -143,7 +143,7 @@ const STARTERS = [
           {
             PAINTS.map(([name, hex], i) => (
               <label title={name}>
-                <input type="radio" name="paint" value={i} aria-label={name} checked={name === FIRST_PAINT} />
+                <input type="radio" autocomplete="off" name="paint" value={i} aria-label={name} checked={name === FIRST_PAINT} />
                 <i style={`background:${hex}`} />
               </label>
             ))

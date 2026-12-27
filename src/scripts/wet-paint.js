@@ -77,7 +77,16 @@ export function mountPaint(root) {
     finishedLines = $('[data-finished-lines]');
 
   // The controls are plain radio inputs in the markup; read whichever is checked.
-  const picked = (name) => +$(`input[name="${name}"]:checked`).value;
+  // If the browser meddles with the choices, say by restoring one that is no longer there, fall back to the first one.
+  const chosen = (name) => {
+    let input = $(`input[name="${name}"]:checked`);
+    if (!input) {
+      input = $(`input[name="${name}"][checked]`);
+      input.checked = true;
+    }
+    return input;
+  };
+  const picked = (name) => +chosen(name).value;
 
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
   if (!gl || (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))) {
@@ -816,8 +825,8 @@ export function mountPaint(root) {
 
     // The brush button wears the brush it will paint with.
     function showBrush() {
-      const tip = $('input[name="tip"]:checked'),
-        size = $('input[name="size"]:checked');
+      const tip = chosen('tip'),
+        size = chosen('size');
       $('[data-brush-tip]').replaceChildren(tip.nextElementSibling.firstElementChild.cloneNode(true));
       $('[data-brush-size]').style.cssText = size.nextElementSibling.style.cssText;
       brushButton.setAttribute('aria-label', `Brush: ${tip.ariaLabel}, ${size.ariaLabel}`);
