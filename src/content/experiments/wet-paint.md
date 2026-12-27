@@ -17,9 +17,12 @@ Most drawing tools on the web lay down flat color. This one behaves more like a 
 - **Two layers.** One holds wet paint and one holds dry. Wet paint sags, creeps and slowly moves into the dry layer.
 - **Real mixing.** Colors combine by how pigments absorb and scatter light, using the Kubelka-Munk model from the paint industry. That's why blue and yellow make green instead of gray.
 - **A dirty brush.** Each bristle picks up a little of the wet paint it crosses, drags it along, and gradually runs clean again.
-- **Drawings to color in.** Pick a fox, whale, toucan or cat and its outline is printed on the paper. One coat of paint lets the line show through, and thick paint covers it. You can hide the lines at any point.
+- **Drawings to color in.** Pick a simple animal or something more involved, like a koi pond, a canal or a vase of flowers, and its outline is printed on the paper. One coat of paint lets the line show through, and thick paint covers it. You can hide the lines at any point.
+- **Your own photo.** It becomes a light sketch to paint over, and its main colors join the paint box. The lines follow edges in lightness and color, after fine texture has been smoothed away. This happens in your browser and the photo is never uploaded.
+- **Dry.** One button dries everything at once, so the next color sits on top instead of mixing in.
 - **Something to keep.** Finish shows the painting on its own, ready to save, print or share. The picture is made in your browser and never uploaded.
 - **Three tips.** The round brush keeps an even width, the flat one turns to follow the stroke, and the angled one holds a 45° slant, so its line swells and thins. Each comes in eight sizes, down to one fine enough for the corners of a drawing.
+- **A palette knife.** No bristles, just a blade: it lays smooth, thick slabs with a ridge at each side, scrapes wet paint along and breaks up as it empties.
 - **An artist's palette.** Eighteen paints cover the usual basics, from titanium white and yellow ochre to burnt umber and ivory black.
 - **Your own colors.** Anything you save in the [paint mixer](/experiments/paint-mixer) shows up here as a square in the paint box.
 
