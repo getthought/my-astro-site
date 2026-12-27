@@ -9,13 +9,13 @@ const { overlay = false } = Astro.props;
 
 // Sections join the menu once they have something in them.
 const links = [
-  { href: '/experiments', label: 'Experiments', show: true },
-  { href: '/art', label: 'Drawing and painting', show: (await getPieces('art')).length > 0 },
-  { href: '/writing', label: 'Writing', show: (await getPosts()).length > 0 },
-  { href: '/about', label: 'About', show: true },
+  { href: '/experiments/', label: 'Experiments', show: true },
+  { href: '/art/', label: 'Drawing and painting', show: (await getPieces('art')).length > 0 },
+  { href: '/writing/', label: 'Writing', show: (await getPosts()).length > 0 },
+  { href: '/about/', label: 'About', show: true },
 ].filter((link) => link.show);
 const path = Astro.url.pathname;
-const isCurrent = (href: string) => path === href || path.startsWith(`${href}/`);
+const isCurrent = (href: string) => path.startsWith(href);
 ---
 
 <header

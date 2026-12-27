@@ -2,20 +2,14 @@
 import '../styles/global.css';
 import Header from '../components/common/Header.astro';
 import Footer from '../components/common/Footer.astro';
+import Seo, { type Props as SeoProps } from '../components/common/Seo.astro';
 
-interface Props {
-  title?: string;
-  description?: string;
+interface Props extends SeoProps {
   // Let the page run underneath the header.
   overlayHeader?: boolean;
 }
 
-const {
-  title,
-  description = 'A playground for painting, design and code by Gabe.',
-  overlayHeader = false,
-} = Astro.props;
-const fullTitle = title ? `${title} · getthought` : 'getthought';
+const { overlayHeader = false, ...seo } = Astro.props;
 ---
 
 <!doctype html>
@@ -23,12 +17,11 @@ const fullTitle = title ? `${title} · getthought` : 'getthought';
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={description} />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <title>{fullTitle}</title>
+    <Seo {...seo} />
   </head>
 
   <body class="min-h-screen">

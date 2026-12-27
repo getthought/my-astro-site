@@ -5,6 +5,7 @@ import Layout from '../../layouts/Layout.astro';
 import PaintMixer from '../paint/PaintMixer.astro';
 import WetPaint from '../paint/WetPaint.astro';
 import { statusLabel, type Piece } from '../../lib/pieces';
+import { pieceData } from '../../lib/seo';
 
 interface Props {
   piece: Piece;
@@ -14,7 +15,15 @@ const { Content } = await render(piece);
 const d = piece.data;
 ---
 
-<Layout title={d.title} description={d.summary}>
+<Layout
+  title={d.fullscreen ? `How it was made: ${d.title}` : (d.searchTitle ?? d.title)}
+  description={d.fullscreen ? `The idea behind "${d.title}" and how it was built. ${d.caption} by Gabe.` : d.summary}
+  image={d.image}
+  imageAlt={d.imageAlt}
+  cropImage={piece.collection !== 'art'}
+  type={d.fullscreen ? 'article' : 'website'}
+  structuredData={(site, image) => (d.fullscreen ? [] : [pieceData(piece, site, image)])}
+>
   {
     d.demo === 'wet-paint' && (
       <div class="h-[calc(100svh-11rem)] min-h-[32rem] border-y border-line">
@@ -42,7 +51,7 @@ const d = piece.data;
     }
     {
       d.fullscreen && (
-        <a href={`/${piece.collection}/${piece.id}`} class="mt-6 inline-block bg-ink px-6 py-3 text-lg text-paper hover:bg-orange hover:text-ink">
+        <a href={`/${piece.collection}/${piece.id}/`} class="mt-6 inline-block bg-ink px-6 py-3 text-lg text-paper hover:bg-orange hover:text-ink">
           Play it full screen
         </a>
       )

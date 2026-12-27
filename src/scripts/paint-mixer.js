@@ -629,7 +629,7 @@ export function mountMixer(root) {
   }
 
   function linkToPaint(link, code) {
-    link.href = `${painting?.from ?? '/experiments/wet-paint'}#paint=${code}`;
+    link.href = `${painting?.from ?? '/experiments/wet-paint/'}#paint=${code}`;
     if (painting) link.textContent = 'Use it in your painting';
   }
 

@@ -1,9 +1,9 @@
-import { defineCollection } from 'astro:content';
+import { defineCollection, type SchemaContext } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
 // Shared by paintings, drawings and experiments, so they can sit in one stream.
-const piece = ({ image }: { image: () => z.ZodTypeAny }) =>
+const piece = ({ image }: SchemaContext) =>
   z.object({
     title: z.string(),
     // Shown under the title, e.g. "Acrylic on canvas, 2026".
@@ -18,6 +18,10 @@ const piece = ({ image }: { image: () => z.ZodTypeAny }) =>
     demo: z.enum(['wet-paint', 'paint-mixer']).optional(),
     // Has its own full-screen page in src/pages, with these notes at /notes underneath it.
     fullscreen: z.boolean().default(false),
+    // What a playable experiment is, for search engines.
+    app: z.enum(['game', 'design']).optional(),
+    // A fuller title for search results and share previews. The page itself shows `title`.
+    searchTitle: z.string().optional(),
     draft: z.boolean().default(false),
   });
 

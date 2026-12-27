@@ -3,11 +3,16 @@ import Layout from '../layouts/Layout.astro';
 import Stream from '../components/pieces/Stream.astro';
 import WetPaint from '../components/paint/WetPaint.astro';
 import { getStream } from '../lib/pieces';
+import { personData, websiteData } from '../lib/seo';
 
 const pieces = await getStream();
 ---
 
-<Layout overlayHeader>
+<Layout
+  overlayHeader
+  wholeTitle="getthought: a playground for painting, design and code"
+  structuredData={(site) => [websiteData(site), personData(site)]}
+>
   {/* Short enough that the next section shows, so there is always somewhere to scroll from on a phone. */}
   <section class="h-[calc(100svh-8.5rem)] min-h-[30rem] border-b border-line" aria-label="Wet paint, a painting toy">
     <WetPaint />

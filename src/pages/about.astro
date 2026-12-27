@@ -2,11 +2,13 @@
 import { Image } from 'astro:assets';
 import portrait from '../assets/gabe-portrait.png';
 import Layout from '../layouts/Layout.astro';
+import { personData, websiteData } from '../lib/seo';
 ---
 
 <Layout
-  title="About"
+  title="About Gabe"
   description="I'm Gabe, a web designer and developer from the SF Bay Area who draws, paints and mixes art with technology for fun."
+  structuredData={(site) => [{ '@type': 'ProfilePage', mainEntity: personData(site) }, websiteData(site)]}
 >
   <section class="mx-auto max-w-5xl px-6 py-10 sm:px-8">
     <h1 class="text-5xl">About</h1>

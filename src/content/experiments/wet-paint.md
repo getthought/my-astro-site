@@ -6,6 +6,8 @@ image: ../../assets/pieces/wet-paint.jpg
 imageAlt: Overlapping strokes of blue, yellow and orange paint, mixing to brown and green where they cross
 order: 1
 demo: wet-paint
+app: design
+searchTitle: "Wet paint: thick, realistic paint in your browser"
 ---
 
 ## The idea
@@ -25,7 +27,7 @@ Most drawing tools on the web lay down flat color. This one behaves more like a 
 - **Three tips.** The round brush keeps an even width, the flat one turns to follow the stroke, and the angled one holds a 45° slant, so its line swells and thins. Each comes in eight sizes, down to one fine enough for the corners of a drawing.
 - **A palette knife.** No bristles, just a blade: it lays smooth, thick slabs with a ridge at each side, scrapes wet paint along and breaks up as it empties.
 - **An artist's palette.** Eighteen paints cover the usual basics, from titanium white and yellow ochre to burnt umber and ivory black.
-- **Your own colors.** Anything you save in the [paint mixer](/experiments/paint-mixer) shows up here as a square in the paint box.
+- **Your own colors.** Anything you save in the [paint mixer](/experiments/paint-mixer/) shows up here as a square in the paint box.
 - **A painting that waits for you.** Go and mix a color, or reload, and your painting is still here when you come back. It is kept in your browser, for that tab only.
 
 It runs on the graphics card with WebGL 2 and no libraries.
