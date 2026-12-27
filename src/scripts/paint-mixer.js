@@ -3,7 +3,8 @@
 import { Board } from './paint-board.js';
 import { lightBoard } from './board-view.js';
 import { mountPicker } from './color-match.js';
-import { PAINT_TAB, onMixes, readMixes, writeMixes } from './mixes.js';
+import { keptPainting } from './kept-painting.js';
+import { onMixes, readMixes, writeMixes } from './mixes.js';
 import { PALETTES } from './paints.js';
 import { TUBES, closest, compare, describe, filmRgb, fromCode, mixHex, nextPart, toCode, toParts, traces, tubeNamed } from './pigment.js';
 
@@ -618,20 +619,18 @@ export function mountMixer(root) {
     linkToPaint(savedLine.querySelector('a'), mix.code);
   }
 
+  // A visitor in the middle of a painting gets a way back to it.
+  const painting = keptPainting();
+  if (painting) {
+    const back = $('[data-back]');
+    back.href = painting.from;
+    back.querySelector('img').src = painting.thumb;
+    back.hidden = false;
+  }
+
   function linkToPaint(link, code) {
-    link.href = `/experiments/wet-paint#paint=${code}`;
-    link.onclick = (event) => {
-      // If a painting sent them here, go back to it instead of starting a new one.
-      if (!opener || opener.closed) return;
-      try {
-        if (opener.name !== PAINT_TAB) return;
-        opener.location.hash = `paint=${code}`;
-        open('', PAINT_TAB);
-        event.preventDefault();
-      } catch {
-        // The other tab has moved to another site, so follow the link as usual.
-      }
-    };
+    link.href = `${painting?.from ?? '/experiments/wet-paint'}#paint=${code}`;
+    if (painting) link.textContent = 'Use it in your painting';
   }
 
   /** Lay a recipe's paints down side by side, ready to mix. */

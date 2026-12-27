@@ -7,6 +7,11 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
 ---
 
 <div class="mixer" data-paint-mixer>
+  <a class="back" data-back hidden>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2L4 8l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    <img alt="" width="48" height="36" />
+    Back to your painting
+  </a>
   <div class="table" data-table>
     <div class="bar" data-ui>
       <label class="palette">
@@ -153,12 +158,38 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
 </script>
 
 <style>
+  .back {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 56px;
+    padding: 0 24px;
+    font-weight: 600;
+  }
+  .back[hidden] {
+    display: none;
+  }
+  .back:hover {
+    background: #f0f0ed;
+  }
+  .back svg {
+    width: 16px;
+  }
+  .back img {
+    width: 48px;
+    height: 36px;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  .back:not([hidden]) + .table {
+    --back: 3.5rem;
+  }
   /* A toned gray palette: it shows both white and black paint, and doesn't tint how a mix looks. */
   .table {
     position: relative;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
-    height: calc(100svh - 14rem);
+    height: calc(100svh - 14rem - var(--back, 0rem));
     min-height: 26rem;
     overflow: hidden;
     background: #bebdb9;
@@ -723,7 +754,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
 
   @media (max-width: 720px) {
     .table {
-      height: calc(100svh - 15.5rem);
+      height: calc(100svh - 15.5rem - var(--back, 0rem));
       min-height: 28rem;
     }
     .bar {
