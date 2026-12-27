@@ -19,6 +19,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
         <select data-palette></select>
       </label>
       <p class="palette-note" data-palette-note></p>
+      <button type="button" class="match-button" data-own-edit hidden>Edit<span class="wide">&nbsp;paints</span></button>
       <button type="button" class="match-button" aria-expanded="false" aria-controls="mixer-match" data-match>Match a color</button>
     </div>
     <div class="paints" role="group" aria-label="Paints. Each press loads one part onto the knife." data-tubes></div>
@@ -104,6 +105,27 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
       <span class="label" data-label hidden></span>
     </div>
   </div>
+
+  <dialog class="own" aria-labelledby="mixer-own" data-own>
+    <div class="own-top">
+      <h2 id="mixer-own">Pick your paints</h2>
+      <p>Choose 2 to 10 for your palette.</p>
+    </div>
+    <div class="own-list" data-own-list></div>
+    <template data-own-card>
+      <label>
+        <input type="checkbox" />
+        <canvas aria-hidden="true"></canvas>
+        <span data-own-name></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" /><path d="M6.5 12.5l3.7 3.7 7.3-8" /></svg>
+      </label>
+    </template>
+    <div class="own-foot">
+      <p role="status" data-own-count></p>
+      <button type="button" data-own-cancel>Cancel</button>
+      <button type="button" class="main" data-own-done>Use these paints</button>
+    </div>
+  </dialog>
 
   <div class="readout">
     <span class="swatch" data-swatch></span>
@@ -197,10 +219,9 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     -webkit-user-select: none;
   }
   .bar {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    display: flex;
     align-items: center;
-    gap: 4px 16px;
+    gap: 16px;
     padding: 10px 24px 0;
   }
   .palette {
@@ -221,6 +242,9 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   .palette select {
     padding-right: 8px;
   }
+  .match-button {
+    flex: none;
+  }
   .match-button:hover,
   .match-actions button:hover,
   .file:hover span {
@@ -233,6 +257,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     outline-offset: 2px;
   }
   .palette-note {
+    flex: 1;
     font-size: 0.9375rem;
     line-height: 1.3;
   }
@@ -455,6 +480,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     top: 96px;
     translate: -90% 0;
   }
+  .match-button[hidden],
   .blob[hidden],
   .label[hidden],
   .match[hidden],
@@ -465,6 +491,131 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   .tests[hidden],
   .recipes[hidden] {
     display: none;
+  }
+
+  .own {
+    width: min(50rem, calc(100% - 48px));
+    max-width: none;
+    max-height: calc(100dvh - 48px);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    color: inherit;
+    background: #fff;
+    box-shadow: 0 8px 40px rgb(23 23 26 / 0.3);
+  }
+  .own[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .own::backdrop {
+    background: rgb(23 23 26 / 0.45);
+  }
+  .own-top {
+    padding: 18px 24px 14px;
+  }
+  .own-top h2 {
+    font-size: 1.5rem;
+  }
+  .own-list {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    min-height: 0;
+    padding: 12px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #bebdb9;
+  }
+  .own-list label {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    padding: 6px 2px 8px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+  }
+  .own-list label:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .own-list label:has(:checked) {
+    background: #fff;
+  }
+  .own-list label:has(:disabled) {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .own-list label:has(:focus-visible) {
+    outline: 3px solid var(--color-focus);
+  }
+  .own-list input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+  .own-list canvas {
+    width: 76px;
+    max-width: 100%;
+    height: 60px;
+    object-fit: contain;
+  }
+  .own-list svg {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 22px;
+    fill: var(--color-ink);
+    visibility: hidden;
+  }
+  .own-list svg path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .own-list :checked ~ svg {
+    visibility: visible;
+  }
+  .own-foot {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 24px;
+  }
+  .own-foot p {
+    flex: 1;
+    line-height: 1.3;
+  }
+  .own-foot button {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 8px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .own-foot button:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .own-foot .main {
+    padding: 0 18px;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .own-foot .main:hover {
+    background: #3a3a40;
+  }
+  .own-foot .main:disabled {
+    background: var(--color-ink);
+    opacity: 0.45;
+    cursor: default;
   }
 
   .readout {
@@ -758,8 +909,47 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
       min-height: 28rem;
     }
     .bar {
-      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
       padding: 8px 12px 0;
+    }
+    .palette {
+      flex: 1;
+      min-width: 0;
+    }
+    .wide {
+      display: none;
+    }
+    /* The whole screen, so every paint fits with little or no scrolling. */
+    .own {
+      width: 100%;
+      height: 100dvh;
+      max-height: none;
+      border-radius: 0;
+    }
+    .own-top {
+      padding: 12px 16px 10px;
+    }
+    .own-list {
+      flex: 1;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2px;
+      padding: 6px 8px;
+    }
+    .own-list label {
+      padding: 4px 2px 6px;
+      font-size: 0.8125rem;
+    }
+    .own-list canvas {
+      width: 56px;
+      height: 42px;
+    }
+    .own-list svg {
+      top: 4px;
+      right: 4px;
+      width: 20px;
+    }
+    .own-foot {
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
     }
     .palette span {
       display: none;

@@ -5,6 +5,7 @@ import { lightBoard } from './board-view.js';
 import { mountPicker } from './color-match.js';
 import { keptPainting } from './kept-painting.js';
 import { onMixes, readMixes, writeMixes } from './mixes.js';
+import { mountOwnPalette, readOwn, writeOwn } from './own-palette.js';
 import { PALETTES } from './paints.js';
 import { TUBES, closest, compare, describe, filmRgb, fromCode, mixHex, nextPart, toCode, toParts, traces, tubeNamed } from './pigment.js';
 
@@ -41,6 +42,7 @@ export function mountMixer(root) {
     tubeCard = $('[data-tube-card]'),
     palettes = $('[data-palette]'),
     paletteNote = $('[data-palette-note]'),
+    editButton = $('[data-own-edit]'),
     knife = $('[data-knife]'),
     blob = $('[data-blob]'),
     smear = $('[data-smear]'),
@@ -73,8 +75,9 @@ export function mountMixer(root) {
   let board = null;
   let color = -1, // index of the paint on the knife
     loads = 0;
-  let palette, // the paints on offer, as { name, paints: indexes into TUBES }
+  let palette, // the paints on offer, as { id, note, paints: indexes into TUBES }
     tubes = [];
+  let own = readOwn(); // the visitor's own palette, as { paints: names, chosen }
   let pile = null; // what the readout is showing
   let target = null; // the color to match, as [r, g, b]
   let hint = '';
@@ -162,11 +165,11 @@ export function mountMixer(root) {
   }
 
   /** Swap the paints on offer. Paint already on the board stays there. */
-  function setPalette(id) {
-    const chosen = PALETTES.find((one) => one.id === id) ?? PALETTES[0];
+  function setPalette(chosen) {
     palette = { ...chosen, paints: chosen.paints.map(tubeNamed) };
-    palettes.value = chosen.id;
+    listPalettes();
     paletteNote.textContent = chosen.note;
+    editButton.hidden = chosen.id !== 'own';
     if (loads && !palette.paints.includes(color)) emptyKnife();
     tubes = palette.paints.map((k) => {
       const tube = tubeCard.content.cloneNode(true).firstElementChild;
@@ -180,7 +183,41 @@ export function mountMixer(root) {
     hint = '';
     showLoad();
   }
-  palettes.addEventListener('change', () => setPalette(palettes.value));
+
+  const ownPalette = () => ({ id: 'own', note: 'The paints you picked, kept in this browser.', paints: own.paints });
+
+  function listPalettes() {
+    const options = PALETTES.map(({ id, name }) => new Option(name, id));
+    if (palette.id === 'recipe') options.push(new Option('This recipe’s paints', 'recipe'));
+    options.push(new Option(own ? 'Your palette' : 'Pick your own paints…', 'own'));
+    palettes.replaceChildren(...options);
+    palettes.value = palette.id;
+  }
+
+  const pickOwn = mountOwnPalette(
+    $('[data-own]'),
+    (dish, name) => dab(dish, only(tubeNamed(name), 1.1), 76, 60, tubeNamed(name) * 1.7 + 0.4),
+    (paints) => {
+      own = { paints, chosen: true };
+      writeOwn(own);
+      setPalette(ownPalette());
+    },
+  );
+  editButton.addEventListener('click', () => pickOwn(own.paints));
+
+  palettes.addEventListener('change', () => {
+    const id = palettes.value;
+    if (id === 'own' && !own) {
+      palettes.value = palette.id; // stays put unless the visitor picks some paints
+      pickOwn();
+      return;
+    }
+    if (own) {
+      own.chosen = id === 'own';
+      writeOwn(own);
+    }
+    setPalette(id === 'own' ? ownPalette() : PALETTES.find((one) => one.id === id));
+  });
 
   function emptyKnife() {
     loads = 0;
@@ -492,7 +529,8 @@ export function mountMixer(root) {
   let tested = '';
   function showTints() {
     if (!pile?.settled) return;
-    const white = palette.paints[0]; // every palette starts with its white
+    // The palette's own white, or titanium if the visitor picked none.
+    const white = palette.paints.find((k) => TUBES[k].name.endsWith(' white')) ?? tubeNamed('Titanium white');
     // Saving a tint relabels it, so the list is part of the key.
     const key = [pile.hex, toCode(pile.parts), white, ...saved.map(({ code }) => code)].join(' ');
     if (key === tested) return;
@@ -643,7 +681,12 @@ export function mountMixer(root) {
     emptyKnife();
     // Put out a palette that has these paints, if the current one doesn't.
     const holds = (names) => parts.every((n, k) => !n || names.includes(TUBES[k].name));
-    if (!holds(palette.paints.map((k) => TUBES[k].name))) setPalette(PALETTES.find((one) => holds(one.paints))?.id ?? palette.id);
+    if (!holds(palette.paints.map((k) => TUBES[k].name))) {
+      const offered = own ? [...PALETTES, ownPalette()] : PALETTES;
+      // A recipe from someone's own palette may fit none of them, so put out just its paints.
+      const needed = TUBES.filter((_, k) => parts[k]).map(({ name }) => name);
+      setPalette(offered.find((one) => holds(one.paints)) ?? { id: 'recipe', note: 'Only the paints this recipe uses.', paints: needed });
+    }
     const order = parts.map((n, k) => [n, k]).filter(([n]) => n).sort((a, b) => b[0] - a[0]);
     const cx = board.width / 2,
       cy = board.height / 2;
@@ -718,8 +761,7 @@ export function mountMixer(root) {
     refresh();
   });
 
-  palettes.replaceChildren(...PALETTES.map(({ id, name }) => new Option(name, id)));
-  setPalette(PALETTES[0].id);
+  setPalette(own?.chosen ? ownPalette() : PALETTES[0]);
   drawList();
 
   const openLink = () => {

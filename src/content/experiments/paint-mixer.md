@@ -21,6 +21,7 @@ You learn to mix paint by mixing paint. Color charts tell you the answer, so thi
 - **Four paints only.** Switch to Anders Zorn's palette. It has no blue, so see what ivory black does with white and yellow ochre.
 - **A black of your own.** Mix ultramarine and burnt umber, then open Tints to see which way it leans.
 - **Forget to wipe.** The knife carries a little of the last mix into the next one, as a real one does. The rag is in the corner.
+- **Your own palette.** Choose Pick your own paints in the palette menu and take any 2 to 10 of the 28. Your browser remembers them.
 
 ## How it works
 
