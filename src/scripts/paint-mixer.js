@@ -9,7 +9,7 @@ import { TUBES, closest, compare, describe, filmRgb, fromCode, mixHex, nextPart,
 
 // ---- Things worth tuning -------------------------------------------------
 const MOST_LOADS = 8; // parts the knife can carry
-const MIXED = 0.16; // how even a pile must be to count as mixed; 0 is perfectly even
+const MIXED = 0.1; // how even a pile must be to count as mixed; 0 is perfectly even
 const SPECK = 1.25; // finest speck of paint, CSS px
 const MAX_SPECKS = 260000; // keeps phones smooth
 const UNDO = 8;
