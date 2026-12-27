@@ -1,0 +1,262 @@
+---
+// A guide to Anders Zorn's four paints. Every color here is worked out by the paint mixer's own pigment model.
+import { Image } from 'astro:assets';
+import mixes from '../../../assets/pieces/zorn-palette.jpg';
+import Layout from '../../../layouts/Layout.astro';
+import { personData } from '../../../lib/seo';
+import { PAINTS, PALETTES } from '../../../scripts/paints.js';
+import { closest, describe, fromCode, mixHex, toCode, tubeNamed, TUBES } from '../../../scripts/pigment.js';
+
+const title = 'Try the Zorn palette online';
+const description =
+  'Mix the four Zorn palette colors online: white, yellow ochre, vermilion and ivory black. Recipes for skin tones, olive greens and a gray that looks blue.';
+const imageAlt =
+  'Six swirls of half-mixed paint on gray: white with black, yellow ochre with black, ochre with red, a skin tone, a brown and a pink';
+
+const zorn = PALETTES.find(({ id }) => id === 'zorn')!.paints.map(tubeNamed);
+
+/** Amounts in the order the palette lists them: white, ochre, vermilion, black. */
+function recipe(name: string, amounts: number[]) {
+  const code = zorn.map((k, i) => (amounts[i] ? `${TUBES[k].id}.${amounts[i]}` : '')).filter(Boolean).join(',');
+  const parts = fromCode(code)!;
+  return { name, hex: mixHex(parts), parts: describe(parts), link: `/experiments/paint-mixer/#mix=${toCode(parts)}` };
+}
+
+const everything = recipe('All four', [1, 1, 1, 1]);
+const tubes = [
+  ['White', 'Zorn used lead white. Titanium white is the usual choice today.'],
+  ['Yellow ochre', 'The only yellow, and a quiet one. It sets the limit on how bright a yellow or green can get.'],
+  ['Vermilion', 'The one strong color. Cadmium red light often stands in for it now.'],
+  ['Ivory black', 'It leans slightly blue, so it does the work a blue would.'],
+].map(([name, note], i) => ({ name, note, hex: TUBES[zorn[i]].hex }));
+
+const groups = [
+  {
+    title: 'Skin tones',
+    text: 'White, ochre and a little red make lighter skin. More ochre and red, with some black, make it deeper. Black also turns any of these toward shadow.',
+    recipes: [recipe('Light', [12, 3, 1, 0]), recipe('Warm', [4, 2, 1, 0]), recipe('In shadow', [4, 2, 1, 1]), recipe('Deep', [1, 3, 2, 2])],
+  },
+  {
+    title: 'Grays that pass for blue',
+    text: 'Mix only black and white. Next to all that ochre and red, the gray starts to look blue.',
+    recipes: [recipe('Pale', [4, 0, 0, 1]), recipe('Middle', [1, 0, 0, 1]), recipe('Dark', [1, 0, 0, 4])],
+  },
+  {
+    title: 'Olive greens',
+    text: 'Yellow ochre and black make green, because the black leans blue. It is an earthy green, closer to olives than to grass.',
+    recipes: [recipe('Light olive', [4, 4, 0, 1]), recipe('Olive', [1, 2, 0, 2]), recipe('Dark olive', [1, 3, 0, 6])],
+  },
+  {
+    title: 'Oranges, browns and pinks',
+    text: 'Vermilion makes orange with ochre, brown with black and pink with white.',
+    recipes: [recipe('Burnt orange', [0, 2, 1, 0]), recipe('Brown', [0, 2, 1, 1]), recipe('Red brown', [0, 0, 1, 1]), recipe('Pink', [4, 0, 1, 0])],
+  },
+];
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const limits = [
+  ['Blue', 'Cobalt blue'],
+  ['Green', 'Green'],
+  ['Violet', 'Violet'],
+  ['Bright yellow', 'Lemon yellow'],
+].map(([name, paint]) => {
+  const wanted = PAINTS.find(([one]) => one === paint)![1];
+  const { parts } = closest(rgb(wanted), zorn);
+  return { name, wanted, hex: mixHex(parts), parts: describe(parts), link: `/experiments/paint-mixer/#mix=${toCode(parts)}` };
+});
+const gray = recipe('Gray', [1, 0, 0, 1]).hex;
+---
+
+<Layout
+  title="Zorn palette mixer: try the four colors online"
+  description={description}
+  image={mixes}
+  imageAlt={imageAlt}
+  type="article"
+  structuredData={(site, image) => [
+    {
+      '@type': 'Article',
+      headline: title,
+      description,
+      image,
+      author: personData(site),
+      mainEntityOfPage: new URL(Astro.url.pathname, site).href,
+      about: ['Zorn palette', 'Anders Zorn', 'Paint mixing'],
+    },
+  ]}
+>
+  <article class="zorn mx-auto max-w-5xl px-6 py-10 sm:px-8">
+    <h1 class="text-4xl leading-tight sm:text-5xl">{title}</h1>
+    <p class="mt-4 max-w-[60ch] text-lg leading-relaxed">
+      The Zorn palette is four paints: white, yellow ochre, vermilion and ivory black. It has no blue, but it can still
+      give you skin tones, olive greens and a gray that looks blue. It is named after the Swedish painter Anders Zorn
+      (1860–1920).
+    </p>
+    <p class="notes mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Pick any color below to open it in the <a href="/experiments/paint-mixer/">paint mixer</a>, with the paints on the
+      board ready to mix.
+    </p>
+    <a href={everything.link} class="mt-6 inline-block bg-ink px-6 py-3 text-lg text-paper hover:bg-orange hover:text-ink">
+      Start with all four paints
+    </a>
+    <Image src={mixes} alt={imageAlt} widths={[640, 1000, 1920]} sizes="(min-width: 64rem) 60rem, 90vw" loading="eager" class="mt-10 h-auto w-full" />
+
+    <h2>The four paints</h2>
+    <ul class="swatches">
+      {
+        tubes.map(({ name, note, hex }) => (
+          <li>
+            <span class="swatch" style={`background:${hex}`} />
+            <h3>{name}</h3>
+            <p>{note}</p>
+          </li>
+        ))
+      }
+    </ul>
+
+    <h2>What you can mix</h2>
+    {
+      groups.map((group) => (
+        <section>
+          <h3 class="group-title">{group.title}</h3>
+          <p class="max-w-[60ch]">{group.text}</p>
+          <ul class="swatches">
+            {group.recipes.map(({ name, hex, parts, link }) => (
+              <li>
+                <a href={link}>
+                  <span class="swatch" style={`background:${hex}`} />
+                  <strong>{name}</strong>
+                  <span class="parts">{parts}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+
+    <h2>Why does the gray look blue?</h2>
+    <p class="max-w-[60ch]">
+      Ivory black is slightly blue to begin with, and white brings that out. Your eye does the rest: a neutral color
+      looks cooler when warm colors surround it. The small squares here are the same gray.
+    </p>
+    <div class="same" role="img" aria-label="The same gray square twice, once on orange and once on blue. It looks bluer on the orange.">
+      <span style={`background:${recipe('', [0, 2, 1, 0]).hex}`}><i style={`background:${gray}`} /></span>
+      <span style="background:#2f6fb0"><i style={`background:${gray}`} /></span>
+    </div>
+
+    <h2>What it can't mix</h2>
+    <p class="max-w-[60ch]">
+      Clean blues, greens and violets are out of reach, and so is a bright yellow. On the left of each pair is the color
+      you might want. On the right is the closest the mixer could get with these four paints.
+    </p>
+    <ul class="swatches">
+      {
+        limits.map(({ name, wanted, hex, parts, link }) => (
+          <li>
+            <a href={link}>
+              <span class="swatch pair">
+                <i style={`background:${wanted}`} />
+                <i style={`background:${hex}`} />
+              </span>
+              <strong>{name}</strong>
+              <span class="parts">{parts}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <h2>Did Zorn really use only four colors?</h2>
+    <div class="notes max-w-[60ch]">
+      <p>
+        Not always. In his 1896 <em>Self-Portrait with a Model</em> he holds a palette showing{' '}
+        <a href="https://www.naturalpigments.com/artist-materials/zorn-palette-four-colors">white, ochre, red and black</a>.
+        But the paint tubes left in his studio <a href="https://morrowarchival.com/blogs/artist-palettes/zorn-palette">include
+        cobalt blue, ultramarine and cadmium yellow</a>. The four paints are better seen as a habit he often worked
+        with than a rule he never broke.
+      </p>
+    </div>
+
+    <h2>How these colors were made</h2>
+    <p class="max-w-[60ch]">
+      Every recipe comes from the mixer, which works out how each paint absorbs and scatters light instead of averaging
+      screen colors. The starting paint colors were chosen by eye and real tubes vary, so treat the parts as a starting
+      point.
+    </p>
+  </article>
+</Layout>
+
+<style>
+  .zorn h2 {
+    margin: 3.5rem 0 0.75rem;
+    font-size: 1.75rem;
+    line-height: 1.2;
+  }
+  .zorn h3 {
+    font-weight: 650;
+  }
+  .zorn p,
+  .group-title {
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+  section + section {
+    margin-top: 2.5rem;
+  }
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+  .swatches p,
+  .parts {
+    display: block;
+    color: var(--color-muted);
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  .swatches a {
+    display: block;
+  }
+  .swatches a:hover strong {
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  .swatches strong {
+    font-weight: 650;
+  }
+  .swatch {
+    display: flex;
+    height: 7rem;
+    margin-bottom: 0.6rem;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.12);
+  }
+  .pair i {
+    flex: 1;
+  }
+  .same {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: 38rem;
+    margin-top: 1.25rem;
+  }
+  .same span {
+    display: grid;
+    height: 12rem;
+    place-items: center;
+  }
+  .same i {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+  @media (max-width: 30rem) {
+    .swatches {
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem 1rem;
+    }
+  }
+</style>
