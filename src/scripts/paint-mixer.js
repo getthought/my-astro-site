@@ -384,6 +384,7 @@ export function mountMixer(root) {
       emptyKnife();
       showLoad();
     } else if (!matchPanel.hidden) closePicker();
+    else if (!tintPanel.hidden) openTints(false);
   });
 
   // ---- The rag -------------------------------------------------------------
@@ -421,6 +422,7 @@ export function mountMixer(root) {
 
   matchButton.addEventListener('click', () => {
     if (!matchPanel.hidden) return closePicker();
+    if (!tintPanel.hidden) openTints(false);
     matchPanel.hidden = false;
     matchButton.setAttribute('aria-expanded', 'true');
     picker.open();
@@ -486,7 +488,8 @@ export function mountMixer(root) {
   function showTints() {
     if (!pile?.settled) return;
     const white = palette.paints[0]; // every palette starts with its white
-    const key = `${pile.hex} ${white}`;
+    // Saving a tint relabels it, so the list is part of the key.
+    const key = [pile.hex, toCode(pile.parts), white, ...saved.map(({ code }) => code)].join(' ');
     if (key === tested) return;
     tested = key;
     const total = sum(pile.parts);
@@ -496,10 +499,13 @@ export function mountMixer(root) {
         const item = $('[data-tint-card]').content.cloneNode(true).firstElementChild;
         const whole = sum(parts);
         dab(item.querySelector('canvas'), parts.map((v) => (v / whole) * 1.4), 92, 72, 3.1);
-        item.querySelector('span').textContent = n ? `1 to ${n}` : 'Full';
+        item.querySelector('span').textContent = saved.some(({ code }) => code === toCode(parts)) ? 'Saved' : n ? `1 to ${n}` : 'Full';
         item.title = describe(parts);
         item.setAttribute('aria-label', `Save ${n ? `the 1 to ${n} tint` : 'the full color'}: ${describe(parts)}`);
-        item.addEventListener('click', () => save(parts));
+        item.addEventListener('click', () => {
+          save(parts);
+          tintList.children[TINTS.indexOf(n)].focus({ preventScroll: true });
+        });
         return item;
       }),
     );
@@ -521,12 +527,16 @@ export function mountMixer(root) {
     context.putImageData(image, 0, 0);
   }
 
-  tintButton.addEventListener('click', () => {
-    tintPanel.hidden = !tintPanel.hidden;
-    tintButton.setAttribute('aria-expanded', String(!tintPanel.hidden));
+  function openTints(open) {
+    if (open && !matchPanel.hidden) closePicker(); // one panel over the board at a time
+    tintPanel.hidden = !open;
+    tintButton.setAttribute('aria-expanded', String(open));
     refresh();
-  });
-
+    tintButton.focus({ preventScroll: true });
+    if (open) tintPanel.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
+  }
+  tintButton.addEventListener('click', () => openTints(tintPanel.hidden));
+  $('[data-tint-close]').addEventListener('click', () => openTints(false));
   /** Mix the last pile without a pointer. */
   function stir() {
     remember();

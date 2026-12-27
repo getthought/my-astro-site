@@ -55,6 +55,25 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
       </div>
       <p class="picture-note" role="status" data-picture-note></p>
     </div>
+    <div class="tests" id="mixer-tints" role="group" aria-label="Tints of your mix" data-ui data-tint-panel hidden>
+      <div>
+        <h2>With white</h2>
+        <p>Parts of your mix to parts of white. Pick one to save it.</p>
+        <div class="tints" data-tint-list></div>
+        <template data-tint-card>
+          <button type="button">
+            <canvas aria-hidden="true"></canvas>
+            <span></span>
+          </button>
+        </template>
+      </div>
+      <div>
+        <h2>Scraped thin</h2>
+        <p>The thin end shows the undertone.</p>
+        <canvas class="film" width="560" height="96" role="img" aria-label="Your mix fading from thick paint to a thin film" data-film></canvas>
+      </div>
+      <button type="button" class="tests-close" data-tint-close>Close</button>
+    </div>
     <div class="knife" aria-hidden="true" data-knife>
       <svg viewBox="0 0 150 190">
         <defs>
@@ -97,24 +116,6 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
       <button type="button" data-wipe disabled>Wipe board</button>
       <button type="button" aria-expanded="false" aria-controls="mixer-tints" data-tint disabled>Tints</button>
       <button type="button" class="main" data-save disabled>Save recipe</button>
-    </div>
-  </div>
-  <div class="tests" id="mixer-tints" data-tint-panel hidden>
-    <div>
-      <h2>With white</h2>
-      <p>One part of your mix to 1, 2, 4, 8 and 16 parts of white. Pick one to save it.</p>
-      <div class="tints" data-tint-list></div>
-      <template data-tint-card>
-        <button type="button">
-          <canvas aria-hidden="true"></canvas>
-          <span></span>
-        </button>
-      </template>
-    </div>
-    <div>
-      <h2>Scraped thin</h2>
-      <p>The same mix pulled across a white card. The thin end shows its undertone.</p>
-      <canvas class="film" width="560" height="96" role="img" aria-label="Your mix fading from thick paint to a thin film" data-film></canvas>
     </div>
   </div>
   <p class="status" role="status" data-status></p>
@@ -503,13 +504,47 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   .score-line button:hover {
     background: rgb(23 23 26 / 0.07);
   }
+  /* Opens over the board, just above the button that asked for it. */
   .tests {
+    position: absolute;
+    z-index: 1;
+    right: 168px;
+    bottom: 14px;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-    gap: 24px 48px;
-    max-width: 72rem;
-    margin: 0 auto;
-    padding: 20px 32px 8px;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 8px 28px;
+    width: min(56rem, calc(100% - 192px));
+    padding: 14px 18px 18px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgb(23 23 26 / 0.22);
+    transform-origin: 80% 100%;
+    animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.98);
+    }
+  }
+  .tests p {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .tests-close {
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .tests-close:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .actions [aria-expanded='true'] {
+    background: rgb(23 23 26 / 0.1);
   }
   .tests h2 {
     font-size: 1.125rem;
@@ -684,7 +719,21 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
       width: 84px;
     }
     .tests {
-      padding-inline: 24px;
+      right: 8px;
+      bottom: 8px;
+      left: 8px;
+      grid-template-columns: minmax(0, 1fr);
+      width: auto;
+      padding: 10px 12px 12px;
+    }
+    .tests p {
+      display: none;
+    }
+    .tests .tints {
+      margin-top: 14px;
+    }
+    .film {
+      height: 48px;
     }
     .paints {
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -723,6 +772,9 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .tests {
+      animation: none;
+    }
     .knife:global(.glide),
     .tube canvas {
       transition: none;
