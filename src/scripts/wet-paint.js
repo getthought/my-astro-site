@@ -2,28 +2,10 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
+import { PAINT_TAB, onMixes, readMixes } from './mixes.js';
+import { PAINTS } from './paints.js';
+
 // ---- Things worth tuning -------------------------------------------------
-// The basics of an artist's palette, light to dark along each row of nine, plus the site's orange and a pink.
-export const PAINTS = [
-  ['Titanium white', '#ffffff'],
-  ['Lemon yellow', '#f9ec4f'],
-  ['Cadmium yellow', '#f8cf1c'],
-  ['Yellow ochre', '#c98f2e'],
-  ['Orange', '#ea5f2f'],
-  ['Cadmium red', '#d3222a'],
-  ['Alizarin crimson', '#8e1734'],
-  ['Pink', '#f08db4'],
-  ['Violet', '#5f3290'],
-  ['Cerulean blue', '#2f95c8'],
-  ['Cobalt blue', '#1f55c4'],
-  ['Ultramarine', '#22298f'],
-  ['Viridian', '#13705f'],
-  ['Green', '#2f8a57'],
-  ['Sap green', '#64802a'],
-  ['Burnt sienna', '#a04a2a'],
-  ['Burnt umber', '#523525'],
-  ['Ivory black', '#1c1b20'],
-];
 export const FIRST_PAINT = 'Orange';
 export const SIZES = [3, 5, 8, 11, 17, 24, 34, 46]; // brush radius in CSS px
 export const FIRST_SIZE = 24;
@@ -38,6 +20,7 @@ const DRY_SECONDS = 30; // the page stops animating this long after the last tou
 const STEPS = 4; // simulation steps per 60th of a second
 const MAX_CELLS = 620000; // simulation resolution cap, keeps phones smooth
 const UNDO = 6;
+const MIXES = 8; // how many of the visitor's own mixes the paint box holds
 const BODY = 1.5; // how thick a stroke goes on
 const RUNNY = 0.16; // how fast a drip falls
 const GRIP = 1.45; // how thick paint must be before it starts to run
@@ -302,12 +285,13 @@ export function mountPaint(root) {
     };
 
     const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-    const pigments = PAINTS.map(([, hex]) =>
+    const toPigment = (hex) =>
       rgb(hex).map((v) => {
         const c = Math.min(0.985, Math.max(v, 0.06)) ** 2.2;
         return ((1 - c) ** 2 / (2 * c)) ** 0.5;
-      }),
-    );
+      });
+    let colors = PAINTS.map(([, hex]) => hex);
+    let pigments = colors.map(toPigment);
     const paper = rgb('#f7f7f5');
 
     function resize() {
@@ -661,8 +645,47 @@ export function mountPaint(root) {
       tray.inert = away;
       $('[data-box]').classList.toggle('away', away);
       tab.setAttribute('aria-expanded', String(!away));
-      $('[data-loaded]').style.background = PAINTS[picked('paint')][1];
+      $('[data-loaded]').style.background = colors[picked('paint')];
       openPanel(null);
+    });
+    // Colors saved in the paint mixer join the end of the paint box.
+    const shelf = $('[data-colors]');
+    const mixLink = $('[data-mix-link]');
+    function showMixes() {
+      const mixes = readMixes();
+      // A link from the mixer names the mix to start with, which can be an old one.
+      const asked = mixes.find(({ code }) => location.hash === `#paint=${code}`);
+      const shown = [...new Set([asked, ...mixes])].filter(Boolean).slice(0, MIXES);
+      const before = colors[picked('paint')];
+      for (const old of shelf.querySelectorAll('.mix')) old.remove();
+      colors = [...PAINTS.map(([, hex]) => hex), ...shown.map(({ hex }) => hex)];
+      pigments = colors.map(toPigment);
+      shown.forEach(({ hex, name }, i) => {
+        const label = shelf.querySelector('label').cloneNode(true);
+        const input = label.querySelector('input');
+        label.classList.add('mix');
+        label.title = `Your mix: ${name}`;
+        input.value = PAINTS.length + i;
+        input.ariaLabel = label.title;
+        input.checked = false;
+        label.querySelector('i').style.background = hex;
+        mixLink.before(label);
+      });
+      mixLink.dataset.room = shown.length > 5 ? 'none' : shown.length ? 'some' : 'plenty';
+      const pick = asked ? PAINTS.length + shown.indexOf(asked) : Math.max(0, colors.indexOf(before));
+      shelf.querySelector(`input[value="${pick}"]`).checked = true;
+      $('[data-loaded]').style.background = colors[pick];
+    }
+    showMixes();
+    onMixes(showMixes);
+    addEventListener('hashchange', showMixes);
+    addEventListener('pageshow', (e) => e.persisted && showMixes());
+    // Leaving would lose a painting, so once there is one the mixer opens in its own tab. New colors still turn up here.
+    mixLink.addEventListener('click', () => {
+      const keep = touched || !!page;
+      mixLink.target = keep ? '_blank' : '';
+      mixLink.rel = keep ? 'opener' : '';
+      if (keep) window.name = PAINT_TAB;
     });
     // The brush button wears the brush it will paint with.
     function showBrush() {

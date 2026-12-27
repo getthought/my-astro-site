@@ -1,6 +1,7 @@
 ---
 // The wet paint toy. It fills whatever box it is put in.
-import { FIRST_PAINT, FIRST_SIZE, PAINTS, SIZES, TIPS } from '../../scripts/wet-paint.js';
+import { PAINTS } from '../../scripts/paints.js';
+import { FIRST_PAINT, FIRST_SIZE, SIZES, TIPS } from '../../scripts/wet-paint.js';
 import cat from '../../assets/starters/cat.svg?url';
 import fox from '../../assets/starters/fox.svg?url';
 import toucan from '../../assets/starters/toucan.svg?url';
@@ -69,7 +70,7 @@ const STARTERS = [
         <svg viewBox="0 0 16 8" aria-hidden="true"><path d="M2 2l6 4 6-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
       <div class="tray" id="paint-tray" role="group" aria-label="Paint box" data-tray>
-        <fieldset class="colors">
+        <fieldset class="colors" data-colors>
           <legend>Color</legend>
           {
             PAINTS.map(([name, hex], i) => (
@@ -79,6 +80,10 @@ const STARTERS = [
               </label>
             ))
           }
+          <a class="mix-link" href="/experiments/paint-mixer" aria-label="Mix your own color in the paint mixer" title="Mix your own color" data-room="plenty" data-mix-link>
+            <span class="plus" aria-hidden="true"></span>
+            <span class="words">Mix your own color</span>
+          </a>
         </fieldset>
         <div class="actions">
           <button type="button" class="brush-now" aria-label="Brush" aria-expanded="false" aria-controls="paint-brush" data-brush-toggle>
@@ -248,6 +253,51 @@ const STARTERS = [
   .colors label {
     width: auto;
     height: 38px;
+  }
+  .mix-link {
+    grid-column: span 9;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 6px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+  .mix-link:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .mix-link[data-room='some'] {
+    grid-column: span 4;
+  }
+  .mix-link[data-room='none'] {
+    grid-column: span 1;
+    justify-content: center;
+    padding: 0;
+  }
+  .mix-link[data-room='some'] .words {
+    font-size: 0;
+  }
+  .mix-link[data-room='some'] .words::after {
+    content: 'Mix a color';
+    font-size: 1rem;
+  }
+  .mix-link[data-room='none'] .words {
+    display: none;
+  }
+  .plus {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border: 1.5px dashed #85858a;
+    border-radius: 7px;
+    background:
+      linear-gradient(var(--color-ink) 0 0) center / 12px 2px no-repeat,
+      linear-gradient(var(--color-ink) 0 0) center / 2px 12px no-repeat;
+  }
+  /* Your own mixes are squares, so they stand apart from the tubes. */
+  .colors :global(.mix i) {
+    border-radius: 7px;
   }
   .colors i {
     width: 26px;

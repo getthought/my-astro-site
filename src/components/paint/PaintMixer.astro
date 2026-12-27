@@ -1,0 +1,817 @@
+---
+// The paint mixer: paints to choose from, a board to mix on, a color to match, and the recipes the visitor keeps.
+import { getImage } from 'astro:assets';
+import elephant from '../../assets/pieces/pink-elephant.jpg';
+
+const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
+---
+
+<div class="mixer" data-paint-mixer>
+  <div class="table" data-table>
+    <div class="bar" data-ui>
+      <label class="palette">
+        <span>Palette</span>
+        <select data-palette></select>
+      </label>
+      <p class="palette-note" data-palette-note></p>
+      <button type="button" class="match-button" aria-expanded="false" aria-controls="mixer-match" data-match>Match a color</button>
+    </div>
+    <div class="paints" role="group" aria-label="Paints. Each press loads one part onto the knife." data-tubes></div>
+    <template data-tube-card>
+      <button type="button" class="tube">
+        <canvas aria-hidden="true"></canvas>
+        <span></span>
+      </button>
+    </template>
+    <canvas
+      class="board"
+      tabindex="0"
+      role="application"
+      aria-label="Mixing board. Press Enter to put down the paint on the knife. With an empty knife, Enter mixes the last pile."
+      data-board></canvas>
+    <button type="button" class="rag" data-rag disabled>
+      <svg viewBox="0 0 120 96" aria-hidden="true">
+        <path d="M10 18C30 8 44 20 62 13s36-7 49 4c5 20-4 32 0 52-10 16-30 9-48 14S24 92 9 78c-6-18 5-38 1-60z" fill="#f3f0e8" stroke="#cfcabd" />
+        <path d="M22 24c14 10 18 30 14 52M60 17c-6 18 8 36 2 60M96 20c-10 12-4 34-12 50" fill="none" stroke="#ddd8cb" stroke-width="2.5" stroke-linecap="round" />
+      </svg>
+      <span class="stains" aria-hidden="true" data-stains></span>
+      <span class="rag-label">Wipe knife</span>
+    </button>
+    <div class="match" id="mixer-match" role="group" aria-label="Pick a color to match" data-ui data-match-panel data-start={picture.src} hidden>
+      <div class="match-top">
+        <p>Pick a color to match</p>
+        <button type="button" data-match-close>Close</button>
+      </div>
+      <div class="picture">
+        <canvas width="1000" height="692" tabindex="0" role="application" aria-label="Picture to pick from. Use the arrow keys to move, and Enter to choose." data-picture></canvas>
+        <span class="loupe" data-loupe hidden></span>
+      </div>
+      <div class="match-actions">
+        <label class="file">
+          <input type="file" accept="image/*" data-file />
+          <span>Use your picture</span>
+        </label>
+        <button type="button" data-random>Random color</button>
+      </div>
+      <p class="picture-note" role="status" data-picture-note></p>
+    </div>
+    <div class="tests" id="mixer-tints" role="group" aria-label="Tints of your mix" data-ui data-tint-panel hidden>
+      <div>
+        <h2>With white</h2>
+        <p>Parts of your mix to parts of white. Pick one to save it.</p>
+        <div class="tints" data-tint-list></div>
+        <template data-tint-card>
+          <button type="button">
+            <canvas aria-hidden="true"></canvas>
+            <span></span>
+          </button>
+        </template>
+      </div>
+      <div>
+        <h2>Scraped thin</h2>
+        <p>The thin end shows the undertone.</p>
+        <canvas class="film" width="560" height="96" role="img" aria-label="Your mix fading from thick paint to a thin film" data-film></canvas>
+      </div>
+      <button type="button" class="tests-close" data-tint-close>Close</button>
+    </div>
+    <div class="knife" aria-hidden="true" data-knife>
+      <svg viewBox="0 0 150 190">
+        <defs>
+          <linearGradient id="mixer-steel" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#8d9197" />
+            <stop offset="0.48" stop-color="#d9dce0" />
+            <stop offset="0.52" stop-color="#f4f5f7" />
+            <stop offset="1" stop-color="#a9adb3" />
+          </linearGradient>
+          <linearGradient id="mixer-wood" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#6d3a1d" />
+            <stop offset="0.6" stop-color="#b06a38" />
+            <stop offset="1" stop-color="#8a4f28" />
+          </linearGradient>
+        </defs>
+        <path d="M2 2C22 6 44 22 56 44c5 9 6 18 2 21s-13 1-21-5C18 46 6 24 2 2z" fill="url(#mixer-steel)" stroke="#6f7379" stroke-width="0.8" />
+        <path d="M7 9C24 14 41 27 51 44c4 7 4 13 1 15s-10 0-16-4C22 45 12 27 7 9z" fill="none" opacity="0.88" data-smear />
+        <path d="M54 61c10 3 12 12 21 21" fill="none" stroke="#7d8187" stroke-width="5" stroke-linecap="round" />
+        <path d="M71 86l12-11 7 8-12 11z" fill="#c9a24a" />
+        <path d="M79 94l11-11c12 9 44 52 54 72 6 13-6 24-17 16-16-12-41-58-48-77z" fill="url(#mixer-wood)" />
+      </svg>
+      <canvas class="blob" data-blob hidden></canvas>
+      <span class="label" data-label hidden></span>
+    </div>
+  </div>
+
+  <div class="readout">
+    <span class="swatch" data-swatch></span>
+    <div class="recipe" tabindex="-1">
+      <p aria-live="polite" data-say>Click a paint to load the knife. Each click is one part.</p>
+      <div class="dots" aria-hidden="true" data-dots></div>
+      <div class="score-line" data-score-line hidden>
+        <p aria-live="polite" data-score></p>
+        <button type="button" data-hint>Give me a hint</button>
+        <button type="button" data-stop>Stop matching</button>
+      </div>
+      <div class="saved-line" role="status" data-saved-line hidden>
+        <i></i>
+        <p>Saved. It’s now in the Wet paint toy’s paint box too.</p>
+        <a>Paint with it</a>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" data-undo disabled>Undo</button>
+      <button type="button" data-wipe disabled>Wipe board</button>
+      <button type="button" aria-expanded="false" aria-controls="mixer-tints" data-tint disabled>Tints</button>
+      <button type="button" class="main" data-save disabled>Save recipe</button>
+    </div>
+  </div>
+  <p class="status" role="status" data-status></p>
+
+  <section class="recipes" aria-labelledby="mixer-recipes" data-recipes hidden>
+    <h2 id="mixer-recipes">Your recipes</h2>
+    <p>The newest eight are also in the paint box of the <a href="/experiments/wet-paint">wet paint</a> toy.</p>
+    <ul data-list></ul>
+  </section>
+  <template data-card>
+    <li>
+      <span class="color" data-color></span>
+      <div>
+        <p data-name></p>
+        <div class="dots" aria-hidden="true" data-parts></div>
+        <div class="card-actions">
+          <button type="button" data-again>Mix again</button>
+          <a data-paint-with>Paint with it</a>
+          <button type="button" data-share>Share</button>
+          <button type="button" data-remove>Remove</button>
+        </div>
+      </div>
+    </li>
+  </template>
+</div>
+
+<script>
+  import { mountMixer } from '../../scripts/paint-mixer.js';
+  document.querySelectorAll('[data-paint-mixer]').forEach(mountMixer);
+</script>
+
+<style>
+  /* A toned gray palette: it shows both white and black paint, and doesn't tint how a mix looks. */
+  .table {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    height: calc(100svh - 14rem);
+    min-height: 26rem;
+    overflow: hidden;
+    background: #bebdb9;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 16px;
+    padding: 10px 24px 0;
+  }
+  .palette {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .palette select,
+  .match-button,
+  .match-actions button,
+  .file span {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 8px;
+    background-color: #fff;
+    cursor: pointer;
+  }
+  .palette select {
+    padding-right: 8px;
+  }
+  .match-button:hover,
+  .match-actions button:hover,
+  .file:hover span {
+    background-color: #f0f0ed;
+  }
+  select:focus-visible,
+  .file input:focus-visible + span,
+  .picture canvas:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .palette-note {
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+  .paints {
+    display: grid;
+    grid-template-columns: repeat(var(--tubes, 10), minmax(0, 7rem));
+    min-height: 100px;
+    justify-content: center;
+    padding: 8px 12px 0;
+  }
+  .tube {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    padding: 4px 2px 8px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-align: center;
+    touch-action: none;
+    cursor: pointer;
+  }
+  .tube canvas {
+    width: 76px;
+    height: 60px;
+    max-width: 100%;
+    object-fit: contain;
+    transition: scale 0.15s;
+  }
+  .tube:active canvas {
+    scale: 0.94;
+  }
+  .tube:global(.on) span {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .board {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    touch-action: none;
+    cursor: crosshair;
+    -webkit-touch-callout: none;
+  }
+  .board:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: -3px;
+  }
+  /* The knife takes the place of the mouse pointer. */
+  @media (hover: hover) and (pointer: fine) {
+    .tube,
+    .board {
+      cursor: none;
+    }
+  }
+  .knife {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 150px;
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+  .knife:global(.glide) {
+    transition: translate 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .knife:global(.away) {
+    opacity: 0;
+  }
+  .rag {
+    position: absolute;
+    right: 20px;
+    bottom: 14px;
+    width: 128px;
+    padding: 0;
+    border-radius: 12px;
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+  .rag svg {
+    display: block;
+    width: 100%;
+    filter: drop-shadow(2px 3px 2px rgb(23 23 26 / 0.22));
+  }
+  .rag:disabled {
+    cursor: default;
+  }
+  .rag:disabled .rag-label {
+    opacity: 0.55;
+  }
+  .rag:not(:disabled):hover .rag-label {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .rag-label {
+    position: relative;
+    display: block;
+    margin-top: 2px;
+  }
+  .stains {
+    position: absolute;
+    inset: 0 0 24px;
+  }
+  .stains :global(i) {
+    position: absolute;
+    width: 30%;
+    height: 14%;
+    border-radius: 60% 40% 70% 30% / 60% 50% 50% 40%;
+    opacity: 0.85;
+  }
+  .match {
+    position: absolute;
+    z-index: 1;
+    top: 156px;
+    bottom: 16px;
+    left: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(32rem, 38%);
+    height: fit-content;
+    max-height: calc(100% - 172px);
+    padding: 8px 14px 14px;
+    border-radius: 12px;
+    background: #e9e8e4;
+    box-shadow: 0 4px 18px rgb(23 23 26 / 0.22);
+  }
+  .match-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+  }
+  .match-top button {
+    min-height: 44px;
+    padding: 0 10px;
+    margin-right: -10px;
+    border-radius: 8px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+  .match-top button:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .picture {
+    position: relative;
+    align-self: center;
+    display: flex;
+    min-height: 0;
+  }
+  .picture canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    object-fit: contain;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .loupe {
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1.5px var(--color-ink);
+    translate: -50% -50%;
+    pointer-events: none;
+  }
+  .match-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .file {
+    position: relative;
+    display: grid;
+  }
+  .file input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .file span {
+    display: grid;
+    place-items: center;
+  }
+  .picture-note:empty {
+    display: none;
+  }
+  .knife svg {
+    display: block;
+    width: 150px;
+    filter: drop-shadow(3px 5px 3px rgb(23 23 26 / 0.28));
+  }
+  .blob {
+    position: absolute;
+    top: -20px;
+    left: -22px;
+    width: 96px;
+    height: 96px;
+  }
+  .label {
+    position: absolute;
+    top: -64px;
+    left: 18px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: #fff;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    translate: -50% 0;
+  }
+  .knife:global(.high) .label {
+    top: 96px;
+    translate: -90% 0;
+  }
+  .blob[hidden],
+  .label[hidden],
+  .match[hidden],
+  .loupe[hidden],
+  .score-line[hidden],
+  .saved-line[hidden],
+  .score-line button[hidden],
+  .tests[hidden],
+  .recipes[hidden] {
+    display: none;
+  }
+
+  .readout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 16px;
+    min-height: 88px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--color-line);
+    background: #fff;
+  }
+  .swatch {
+    width: 64px;
+    height: 64px;
+    border: 2px dashed #a5a5a1;
+    border-radius: 8px;
+  }
+  .swatch:global(.ready) {
+    border: 0;
+    background: var(--mix);
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+  }
+  /* The target sits right against the mix. When they match, the line between them goes. */
+  .swatch:global(.matching) {
+    width: 112px;
+    border: 0;
+    background: linear-gradient(90deg, var(--target) 50%, var(--mix) 50%);
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+  }
+  .swatch:global(.matching) {
+    position: relative;
+    margin-bottom: 18px;
+  }
+  .swatch:global(.matching)::before,
+  .swatch:global(.matching)::after {
+    position: absolute;
+    top: 100%;
+    width: 50%;
+    font-size: 0.8125rem;
+    text-align: center;
+  }
+  .swatch:global(.matching)::before {
+    content: 'Target';
+    left: 0;
+  }
+  .swatch:global(.matching)::after {
+    content: 'Mix';
+    right: 0;
+  }
+  .recipe {
+    outline: none;
+  }
+  .saved-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+  }
+  .saved-line i {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+  }
+  .recipe .saved-line p {
+    font-size: 1rem;
+  }
+  .saved-line a {
+    padding: 9px 4px;
+    font-weight: 600;
+  }
+  .saved-line a,
+  .recipes > p a {
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .score-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 4px;
+  }
+  .recipe .score-line p {
+    margin-right: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .score-line button {
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: 8px;
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .score-line button:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  /* Opens over the board, just above the button that asked for it. */
+  .tests {
+    position: absolute;
+    scroll-margin: 16px;
+    z-index: 1;
+    right: 168px;
+    bottom: 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 8px 28px;
+    width: min(56rem, calc(100% - 192px));
+    padding: 14px 18px 18px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgb(23 23 26 / 0.22);
+    transform-origin: 80% 100%;
+    animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.98);
+    }
+  }
+  .tests p {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .tests-close {
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .tests-close:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .actions [aria-expanded='true'] {
+    background: rgb(23 23 26 / 0.1);
+  }
+  .tests h2 {
+    font-size: 1.125rem;
+  }
+  .tints {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin-top: 8px;
+    border-radius: 8px;
+    background: #bebdb9;
+  }
+  .tints button {
+    display: grid;
+    justify-items: center;
+    padding: 8px 2px 10px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+  .tints button:hover {
+    background: rgb(23 23 26 / 0.08);
+  }
+  .tints canvas {
+    width: 92px;
+    max-width: 100%;
+    height: auto;
+  }
+  .film {
+    display: block;
+    width: 100%;
+    height: 106px;
+    margin-top: 8px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  .recipe p {
+    font-size: 1.125rem;
+    line-height: 1.35;
+    text-wrap: pretty;
+  }
+  .recipe p::first-letter {
+    text-transform: uppercase;
+  }
+  .dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .dots:not(:empty) {
+    margin-top: 6px;
+  }
+  .dots :global(i) {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.25);
+  }
+  .actions,
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .actions button,
+  .card-actions button,
+  .card-actions a {
+    display: inline-grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .actions button:hover,
+  .card-actions button:hover,
+  .card-actions a:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .actions .main {
+    padding: 0 18px;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .actions .main:hover {
+    background: #3a3a40;
+  }
+  .actions button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .actions button:disabled:not(.main) {
+    background: none;
+  }
+  .status {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 0 32px;
+    overflow-wrap: anywhere;
+  }
+  .status:not(:empty) {
+    padding-top: 12px;
+  }
+
+  .recipes {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 28px 32px 0;
+  }
+  .recipes h2 {
+    font-size: 1.5rem;
+  }
+  .recipes ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
+    gap: 28px 32px;
+    margin-top: 16px;
+  }
+  .recipes li {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .color {
+    min-height: 112px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+  }
+  .recipes li p {
+    line-height: 1.35;
+  }
+  .recipes li p::first-letter {
+    text-transform: uppercase;
+  }
+  .card-actions {
+    margin: 4px 0 0 -8px;
+  }
+  .card-actions button,
+  .card-actions a {
+    padding: 0 8px;
+  }
+
+  @media (max-width: 720px) {
+    .table {
+      height: calc(100svh - 15.5rem);
+      min-height: 28rem;
+    }
+    .bar {
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 8px 12px 0;
+    }
+    .palette span {
+      display: none;
+    }
+    .palette select {
+      width: 100%;
+    }
+    .palette-note {
+      display: none;
+    }
+    .match {
+      inset: 60px 8px 8px;
+      width: auto;
+      max-height: calc(100% - 68px);
+    }
+    .rag {
+      right: 8px;
+      bottom: 8px;
+      width: 88px;
+    }
+    .swatch:global(.matching) {
+      width: 84px;
+    }
+    .tests {
+      right: 8px;
+      bottom: 8px;
+      left: 8px;
+      grid-template-columns: minmax(0, 1fr);
+      width: auto;
+      padding: 10px 12px 12px;
+    }
+    .tests p {
+      display: none;
+    }
+    .tests .tints {
+      margin-top: 14px;
+    }
+    .film {
+      height: 48px;
+    }
+    .paints {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      padding: 8px 8px 0;
+    }
+    .tube {
+      padding: 2px 0 6px;
+      font-size: 0.8125rem;
+    }
+    .tube canvas {
+      width: 62px;
+      height: 46px;
+    }
+    .readout {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+      padding: 12px 16px;
+    }
+    .swatch {
+      width: 52px;
+      height: 52px;
+    }
+    .recipe {
+      min-height: 4.75rem;
+    }
+    .recipe p {
+      font-size: 1rem;
+    }
+    .actions {
+      grid-column: 1 / -1;
+      justify-content: space-between;
+    }
+    .recipes,
+    .status {
+      padding-inline: 24px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tests {
+      animation: none;
+    }
+    .knife:global(.glide),
+    .tube canvas {
+      transition: none;
+    }
+  }
+</style>

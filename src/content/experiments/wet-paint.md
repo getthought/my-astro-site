@@ -21,5 +21,6 @@ Most drawing tools on the web lay down flat color. This one behaves more like a 
 - **Something to keep.** Finish shows the painting on its own, ready to save, print or share. The picture is made in your browser and never uploaded.
 - **Three tips.** The round brush keeps an even width, the flat one turns to follow the stroke, and the angled one holds a 45° slant, so its line swells and thins. Each comes in eight sizes, down to one fine enough for the corners of a drawing.
 - **An artist's palette.** Eighteen paints cover the usual basics, from titanium white and yellow ochre to burnt umber and ivory black.
+- **Your own colors.** Anything you save in the [paint mixer](/experiments/paint-mixer) shows up here as a square in the paint box.
 
 It runs on the graphics card with WebGL 2 and no libraries.

@@ -1,0 +1,33 @@
+---
+title: Paint mixer
+caption: Color tool, 2026
+summary: Load a palette knife, mix paint on a board and try to match any color. It keeps every recipe in parts, so you can make the color again.
+image: ../../assets/pieces/paint-mixer.jpg
+imageAlt: Six swirls of half-mixed paint on gray, from blue and yellow turning green to red and white turning pink
+order: 2
+demo: paint-mixer
+---
+
+## The idea
+
+You learn to mix paint by mixing paint. Color charts tell you the answer, so this gives you a knife, some paints and a board instead. Each click loads one part. What you get depends on what you put down, and the recipe is worked out from the paint itself.
+
+## Things to try
+
+- **Match the elephant.** Choose Match a color, pick a pink from the painting, and see how close you can get. Your own photos work too.
+- **Two greens.** Mix lemon yellow with cerulean, then cadmium yellow with ultramarine. One is bright and the other is olive.
+- **Four paints only.** Switch to Anders Zorn's palette. It has no blue, so see what ivory black does with white and yellow ochre.
+- **A black of your own.** Mix ultramarine and burnt umber, then open Tints to see which way it leans.
+- **Forget to wipe.** The knife carries a little of the last mix into the next one, as a real one does. The rag is in the corner.
+
+## How it works
+
+- **Pigment, not light.** Averaging screen colors turns blue and yellow gray. Here each paint absorbs and scatters light across the spectrum, using the Kubelka-Munk model from [spectral.js](https://github.com/rvanwijnen/spectral.js) by Ronald van Wijnen.
+- **Paint that is never lost.** Every speck on the board remembers how much of each paint is in it. The knife only moves paint around, so the parts still add up after you've mixed.
+- **Light on ridges.** The graphics card works out how light falls across the thickness of the paint, which gives you the glints and shadows.
+- **Matching by eye.** The score compares colors in OKLab, a color space built around how different two colors look. A hint tries one more part of each paint and names the one that helps most.
+- **Undertones.** Scraped thin uses the same pigment model for a film of paint with a white card showing through.
+- **Painters' palettes.** [Zorn's four](https://www.naturalpigments.com/artist-materials/zorn-palette-four-colors), [Vermeer's](https://www.nationalgallery.org.uk/research/the-meaning-of-making/vermeer-and-technique/vermeers-palette) and [Rembrandt's](https://www.naturalpigments.com/artist-materials/rembrandt-van-rijn-color-palette) paints, and those found in one of [Monet's late Water Lilies](https://www.nationalgallery.org.uk/research/research-resources/technical-bulletin/monets-palette-in-the-twentieth-century-water-lilies-and-irises). Each is a selection, not everything they owned.
+- **Yours to keep.** Recipes and pictures stay in your browser. Share makes a link that lays out the same paints for someone else, and Paint with it takes a color to the [wet paint](/experiments/wet-paint) toy.
+
+These are screen versions of real paints, so treat a recipe as a starting point. Tubes vary by brand.

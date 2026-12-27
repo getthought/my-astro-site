@@ -15,6 +15,7 @@
     "@fontsource-variable/archivo": "^5.3.1",
     "@tailwindcss/vite": "^4.3.1",
     "astro": "^7.0.3",
+    "spectral.js": "^3.0.0",
     "tailwindcss": "^4.3.1"
   }
 }
