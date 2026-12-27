@@ -2,7 +2,7 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
-import { onMixes, readMixes } from './mixes.js';
+import { PAINT_TAB, onMixes, readMixes } from './mixes.js';
 import { PAINTS } from './paints.js';
 
 // ---- Things worth tuning -------------------------------------------------
@@ -20,7 +20,7 @@ const DRY_SECONDS = 30; // the page stops animating this long after the last tou
 const STEPS = 4; // simulation steps per 60th of a second
 const MAX_CELLS = 620000; // simulation resolution cap, keeps phones smooth
 const UNDO = 6;
-const MIXES = 9; // how many of the visitor's own mixes the paint box holds
+const MIXES = 8; // how many of the visitor's own mixes the paint box holds
 const BODY = 1.5; // how thick a stroke goes on
 const RUNNY = 0.16; // how fast a drip falls
 const GRIP = 1.45; // how thick paint must be before it starts to run
@@ -650,6 +650,7 @@ export function mountPaint(root) {
     });
     // Colors saved in the paint mixer join the end of the paint box.
     const shelf = $('[data-colors]');
+    const mixLink = $('[data-mix-link]');
     function showMixes() {
       const mixes = readMixes();
       // A link from the mixer names the mix to start with, which can be an old one.
@@ -668,14 +669,24 @@ export function mountPaint(root) {
         input.ariaLabel = label.title;
         input.checked = false;
         label.querySelector('i').style.background = hex;
-        shelf.append(label);
+        mixLink.before(label);
       });
+      mixLink.dataset.room = shown.length > 5 ? 'none' : shown.length ? 'some' : 'plenty';
       const pick = asked ? PAINTS.length + shown.indexOf(asked) : Math.max(0, colors.indexOf(before));
       shelf.querySelector(`input[value="${pick}"]`).checked = true;
       $('[data-loaded]').style.background = colors[pick];
     }
     showMixes();
     onMixes(showMixes);
+    addEventListener('hashchange', showMixes);
+    addEventListener('pageshow', (e) => e.persisted && showMixes());
+    // Leaving would lose a painting, so once there is one the mixer opens in its own tab. New colors still turn up here.
+    mixLink.addEventListener('click', () => {
+      const keep = touched || !!page;
+      mixLink.target = keep ? '_blank' : '';
+      mixLink.rel = keep ? 'opener' : '';
+      if (keep) window.name = PAINT_TAB;
+    });
     // The brush button wears the brush it will paint with.
     function showBrush() {
       const tip = $('input[name="tip"]:checked'),

@@ -20,5 +20,8 @@ export function writeMixes(mixes) {
   }
 }
 
+/** The name of a tab with a painting in it that opened the mixer, so the mixer can send colors back to it. */
+export const PAINT_TAB = 'getthought-paint';
+
 /** Run something when another tab changes the mixes. */
 export const onMixes = (does) => addEventListener('storage', (event) => event.key === STORE && does());

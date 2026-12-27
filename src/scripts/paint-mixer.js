@@ -3,7 +3,7 @@
 import { Board } from './paint-board.js';
 import { lightBoard } from './board-view.js';
 import { mountPicker } from './color-match.js';
-import { onMixes, readMixes, writeMixes } from './mixes.js';
+import { PAINT_TAB, onMixes, readMixes, writeMixes } from './mixes.js';
 import { PALETTES } from './paints.js';
 import { TUBES, closest, compare, describe, filmRgb, fromCode, mixHex, nextPart, toCode, toParts, traces, tubeNamed } from './pigment.js';
 
@@ -54,6 +54,7 @@ export function mountMixer(root) {
     scoreLine = $('[data-score-line]'),
     score = $('[data-score]'),
     hintButton = $('[data-hint]'),
+    savedLine = $('[data-saved-line]'),
     tintButton = $('[data-tint]'),
     tintPanel = $('[data-tint-panel]'),
     tintList = $('[data-tint-list]'),
@@ -76,6 +77,7 @@ export function mountMixer(root) {
   let pile = null; // what the readout is showing
   let target = null; // the color to match, as [r, g, b]
   let hint = '';
+  let justSaved = null; // the last mix saved, until the visitor moves on
   let last = null; // where the board was last touched
   let drag = null;
   let stirring = 0;
@@ -186,6 +188,7 @@ export function mountMixer(root) {
 
   function take(k) {
     // A different paint takes the place of the one on the knife.
+    justSaved = null;
     loads = k === color ? Math.min(MOST_LOADS, loads + 1) : 1;
     color = k;
     showLoad();
@@ -259,6 +262,7 @@ export function mountMixer(root) {
     swatch.classList.toggle('ready', !!shown);
     swatch.style.setProperty('--mix', shown ? pile.hex : 'transparent');
     showScore();
+    showSaved();
     if (!tintPanel.hidden) showTints();
     tintButton.disabled = !pile?.settled && tintPanel.hidden;
     const kept = saved.some((mix) => mix.code === code);
@@ -597,17 +601,44 @@ export function mountMixer(root) {
   function save(parts) {
     const code = toCode(parts);
     const name = describe(parts);
-    saved = [{ code, hex: mixHex(parts), name }, ...saved.filter((mix) => mix.code !== code)];
+    justSaved = { code, hex: mixHex(parts), name };
+    saved = [justSaved, ...saved.filter((mix) => mix.code !== code)];
     writeMixes(saved);
     drawList();
     refresh();
-    status.textContent = `Saved below, in this browser: ${name}.`;
+  }
+
+  /** Say where a saved color went, right by the button. Coming back to a saved pile says it again. */
+  function showSaved() {
+    const mix = justSaved ?? (pile?.mixed && !loads ? saved.find(({ code }) => code === toCode(pile.parts)) : null);
+    savedLine.hidden = !mix;
+    if (!mix || savedLine.dataset.code === mix.code) return;
+    savedLine.dataset.code = mix.code;
+    savedLine.querySelector('i').style.background = mix.hex;
+    linkToPaint(savedLine.querySelector('a'), mix.code);
+  }
+
+  function linkToPaint(link, code) {
+    link.href = `/experiments/wet-paint#paint=${code}`;
+    link.onclick = (event) => {
+      // If a painting sent them here, go back to it instead of starting a new one.
+      if (!opener || opener.closed) return;
+      try {
+        if (opener.name !== PAINT_TAB) return;
+        opener.location.hash = `paint=${code}`;
+        open('', PAINT_TAB);
+        event.preventDefault();
+      } catch {
+        // The other tab has moved to another site, so follow the link as usual.
+      }
+    };
   }
 
   /** Lay a recipe's paints down side by side, ready to mix. */
   function lay(parts) {
     if (stirring) return;
     if (pile) remember();
+    justSaved = null;
     board.dirt = parts.map(() => 0);
     board.clear();
     emptyKnife();
@@ -654,7 +685,7 @@ export function mountMixer(root) {
         const parts = fromCode(code);
         const item = card.content.cloneNode(true).firstElementChild;
         item.querySelector('[data-color]').style.background = hex;
-        item.querySelector('[data-paint-with]').href = `/experiments/wet-paint#paint=${code}`;
+        linkToPaint(item.querySelector('[data-paint-with]'), code);
         item.querySelector('[data-name]').textContent = name;
         item.querySelector('[data-parts]').replaceChildren(...drawDots(parts));
         const on = (selector, does) => {
@@ -670,6 +701,7 @@ export function mountMixer(root) {
         on('[data-share]', () => share(parts));
         on('[data-remove]', () => {
           saved = saved.filter((mix) => mix.code !== code);
+          if (justSaved?.code === code) justSaved = null;
           writeMixes(saved);
           drawList();
           refresh();

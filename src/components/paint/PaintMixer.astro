@@ -110,6 +110,11 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
         <button type="button" data-hint>Give me a hint</button>
         <button type="button" data-stop>Stop matching</button>
       </div>
+      <div class="saved-line" role="status" data-saved-line hidden>
+        <i></i>
+        <p>Saved. It’s now in the Wet paint toy’s paint box too.</p>
+        <a>Paint with it</a>
+      </div>
     </div>
     <div class="actions">
       <button type="button" data-undo disabled>Undo</button>
@@ -122,6 +127,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
 
   <section class="recipes" aria-labelledby="mixer-recipes" data-recipes hidden>
     <h2 id="mixer-recipes">Your recipes</h2>
+    <p>The newest eight are also in the paint box of the <a href="/experiments/wet-paint">wet paint</a> toy.</p>
     <ul data-list></ul>
   </section>
   <template data-card>
@@ -423,6 +429,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   .match[hidden],
   .loupe[hidden],
   .score-line[hidden],
+  .saved-line[hidden],
   .score-line button[hidden],
   .tests[hidden],
   .recipes[hidden] {
@@ -480,6 +487,32 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   .recipe {
     outline: none;
   }
+  .saved-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+  }
+  .saved-line i {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+  }
+  .recipe .saved-line p {
+    font-size: 1rem;
+  }
+  .saved-line a {
+    padding: 9px 4px;
+    font-weight: 600;
+  }
+  .saved-line a,
+  .recipes > p a {
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
   .score-line {
     display: flex;
     flex-wrap: wrap;
@@ -507,6 +540,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   /* Opens over the board, just above the button that asked for it. */
   .tests {
     position: absolute;
+    scroll-margin: 16px;
     z-index: 1;
     right: 168px;
     bottom: 14px;
