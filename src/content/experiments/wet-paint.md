@@ -7,7 +7,7 @@ imageAlt: Overlapping strokes of blue, yellow and orange paint, mixing to brown 
 order: 1
 demo: wet-paint
 app: design
-searchTitle: "Wet paint: thick, realistic paint in your browser"
+searchTitle: "Wet paint: a free, realistic online painting simulator"
 ---
 
 ## The idea
