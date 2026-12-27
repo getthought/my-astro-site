@@ -20,6 +20,18 @@ export const TIPS = [
   // The knife has no bristles: it lays a smooth, thick slab, scrapes what is under it and keeps more of what it picks up.
   ['Palette knife', { wide: 1.25, deep: 0.17, power: 10, turn: true, gap: 0.08, knife: true }],
 ];
+// Where a painting can be posted from a computer. Links can't carry a picture, so it goes along on the clipboard,
+// or as a saved file where pasting isn't an option.
+const SITE = 'https://getthought.com';
+const WORDS = encodeURIComponent('I painted this in my browser.');
+export const PLACES = [
+  { name: 'Instagram', url: 'https://www.instagram.com/', saved: true, then: 'Your picture is saved. In Instagram, press Create and choose it.' },
+  { name: 'Facebook', url: 'https://www.facebook.com/', then: 'Your picture is copied. Start a post on Facebook and paste it in.' },
+  { name: 'X', url: `https://x.com/intent/tweet?text=${WORDS}&url=${encodeURIComponent(SITE)}`, then: 'Your picture is copied. Paste it into the post on X.' },
+  { name: 'Threads', url: `https://www.threads.com/intent/post?text=${WORDS}&url=${encodeURIComponent(SITE)}`, then: 'Your picture is copied. Paste it into the post on Threads.' },
+  { name: 'Bluesky', url: `https://bsky.app/intent/compose?text=${WORDS}%20${encodeURIComponent(SITE)}`, then: 'Your picture is copied. Paste it into the post on Bluesky.' },
+];
+const NUDGE = 25; // strokes before a one-time reminder that a painting can be shared
 const DRY_SECONDS = 30; // the page stops animating this long after the last touch
 const STEPS = 4; // simulation steps per 60th of a second
 const MAX_CELLS = 620000; // simulation resolution cap, keeps phones smooth
@@ -51,13 +63,15 @@ export function mountPaint(root) {
     ],
     drawingsButton = panels[0][0],
     brushButton = panels[1][0],
-    starters = [...drawings.querySelectorAll('button')],
+    starters = [...drawings.querySelectorAll(':scope > button')],
     linesButton = $('[data-lines]'),
     clearButton = $('[data-clear]'),
     finishButton = $('[data-finish]'),
     dryButton = $('[data-dry]'),
     photoInput = $('[data-photo]'),
     photoButton = $('[data-photo-button]'),
+    selfieButton = $('[data-selfie-button]'),
+    camera = $('[data-camera]'),
     finished = $('[data-finished]'),
     finishedLines = $('[data-finished-lines]');
 
@@ -532,12 +546,19 @@ export function mountPaint(root) {
     }
     canvas.addEventListener('pointerleave', () => tool.hide());
     let touched = false;
+    // With a panel open, a tap on the paper only closes it. Dragging still paints, from where the drag began.
+    let waiting = null;
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       canvas.setPointerCapture(e.pointerId);
+      if (panels.some(([, panel]) => !panel.hidden)) {
+        openPanel(null);
+        waiting = e;
+      } else if (!waiting) touchDown(e);
+    });
+    function touchDown(e) {
       if (!brushes.size) remember();
       painted = damp = true;
-      openPanel(null);
       refresh();
       if (!touched) {
         touched = true;
@@ -552,8 +573,14 @@ export function mountPaint(root) {
       dab(b, b.x, b.y);
       hold(e, b);
       wake();
-    });
+    }
+    let strokes = 0;
     canvas.addEventListener('pointermove', (e) => {
+      if (waiting?.pointerId === e.pointerId && Math.hypot(e.clientX - waiting.clientX, e.clientY - waiting.clientY) > 6) {
+        const start = waiting;
+        waiting = null;
+        touchDown(start);
+      }
       const b = brushes.get(e.pointerId);
       if (!b) {
         hold(e);
@@ -575,8 +602,10 @@ export function mountPaint(root) {
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
       canvas.addEventListener(t, (e) => {
+        if (waiting?.pointerId === e.pointerId) waiting = null;
         const b = brushes.get(e.pointerId);
         if (!b) return;
+        if (++strokes === NUDGE) say('Happy with it? Press Finish & share to save it or show someone.');
         brushes.delete(e.pointerId);
         if (e.pointerType !== 'mouse') tool.hide();
         if (b.skin) {
@@ -606,7 +635,7 @@ export function mountPaint(root) {
     }
     undoButton.addEventListener('click', undo);
     addEventListener('keydown', (e) => {
-      if (visible && !finished.open && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      if (visible && !finished.open && !camera.open && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         undo();
       }
@@ -700,7 +729,8 @@ export function mountPaint(root) {
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       canvas.setAttribute('aria-label', page ? `${page.alt}, in outline. Drag to paint.` : 'Paper to paint on. Drag to paint.');
       for (const b of starters) b.setAttribute('aria-pressed', String((b.dataset.src ?? '') === (page?.src ?? '')));
-      photoButton.setAttribute('aria-pressed', String(!!page?.photo));
+      photoButton.setAttribute('aria-pressed', String(page?.src === 'photo'));
+      selfieButton.setAttribute('aria-pressed', String(page?.src === 'selfie'));
     }
     function openPanel(button) {
       for (const [b, panel] of panels) {
@@ -710,6 +740,15 @@ export function mountPaint(root) {
       hint.hidden = !!button || tray.inert;
     }
     for (const [b, panel] of panels) b.addEventListener('click', () => openPanel(panel.hidden ? b : null));
+    for (const [b, panel] of panels)
+      panel.querySelector('[data-close]').addEventListener('click', () => {
+        openPanel(null);
+        b.focus({ preventScroll: true });
+      });
+    // So does pressing anywhere else on the page.
+    addEventListener('pointerdown', (e) => {
+      if (!root.contains(e.target)) openPanel(null);
+    });
     root.addEventListener('keydown', (e) => {
       const open = panels.find(([, panel]) => !panel.hidden);
       if (e.key !== 'Escape' || !open) return;
@@ -815,24 +854,105 @@ export function mountPaint(root) {
       drawingsButton.focus({ preventScroll: true });
     }
     // Your own photo, as a light sketch. It is read here in the browser and never uploaded.
-    photoButton.addEventListener('click', () => photoInput.click());
-    photoInput.addEventListener('change', async () => {
-      const file = photoInput.files[0];
-      photoInput.value = ''; // so the same photo can be picked again
-      if (!file) return;
+    async function sketch(file, kind) {
       const mine = ++choice;
       openPanel(null);
-      say('Sketching your photo.', true);
+      say(`Sketching your ${kind}.`, true);
       await new Promise((done) => setTimeout(done, 60)); // let that message show before the heavy work
       try {
-        const { sheet, colors: found } = await sketchPhoto(file);
+        const { sheet, colors: found } = await sketchPhoto(file, { portrait: kind === 'selfie' });
         if (mine !== choice) return;
         const { width: w, height: h } = sheet;
-        turnTo({ img: sheet, src: 'photo', photo: found, alt: 'A sketch of your photo', name: 'photo', frame: [-w * 0.015, 0, w * 1.03, h], drawn: [0, 0, w, h] });
-        say("Your photo's main colors are in the paint box.");
+        turnTo({ img: sheet, src: kind, photo: found, alt: `A sketch of your ${kind}`, name: kind, frame: [-w * 0.015, 0, w * 1.03, h], drawn: [0, 0, w, h] });
+        say(`Your ${kind}'s main colors are in the paint box.`);
       } catch {
         if (mine === choice) say("This browser can't open that file. Try a JPEG or PNG.", true);
       }
+    }
+    let kind = 'photo';
+    photoButton.addEventListener('click', () => {
+      kind = 'photo';
+      photoInput.removeAttribute('capture');
+      photoInput.click();
+    });
+    photoInput.addEventListener('change', () => {
+      const file = photoInput.files[0];
+      photoInput.value = ''; // so the same photo can be picked again
+      if (file) sketch(file, kind);
+    });
+
+    // A selfie works the same way, from a live view of the camera. Nothing is recorded or sent.
+    const viewfinder = $('[data-viewfinder]'),
+      snapButton = $('[data-snap]'),
+      count = $('[data-count]'),
+      cameraStatus = $('[data-camera-status]');
+    let stream = null,
+      sitting = 0; // goes up when the camera opens or closes, so late answers can tell they are stale
+    const stop = (s) => s?.getTracks().forEach((track) => track.stop());
+    selfieButton.addEventListener('click', async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        // Browsers inside other apps may only offer the phone's own camera screen.
+        kind = 'selfie';
+        photoInput.setAttribute('capture', 'user');
+        photoInput.click();
+        return;
+      }
+      const mine = ++sitting;
+      openPanel(null);
+      snapButton.disabled = true;
+      cameraStatus.textContent = 'Your browser may ask to use the camera.';
+      camera.showModal();
+      try {
+        const got = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+        });
+        if (mine !== sitting) return stop(got);
+        stream = got;
+        viewfinder.srcObject = got;
+        await viewfinder.play();
+        if (mine !== sitting) return;
+        snapButton.disabled = false;
+        snapButton.focus();
+        cameraStatus.textContent = 'Plain backgrounds and good light work best. The picture stays on this device.';
+      } catch (e) {
+        if (mine !== sitting) return;
+        cameraStatus.textContent =
+          e.name === 'NotAllowedError'
+            ? 'The camera is blocked for this site. Allow it in your browser settings, or choose a photo.'
+            : "The camera didn't start. You can choose a photo instead.";
+      }
+    });
+    snapButton.addEventListener('click', async () => {
+      const mine = sitting;
+      snapButton.disabled = true;
+      cameraStatus.textContent = 'Look at the camera.';
+      for (const n of [3, 2, 1]) {
+        count.textContent = n;
+        await new Promise((done) => setTimeout(done, 1000));
+        if (mine !== sitting) return;
+      }
+      // Keep the square that was on show, the same way round.
+      const { videoWidth: w, videoHeight: h } = viewfinder,
+        side = Math.min(w, h),
+        still = document.createElement('canvas');
+      still.width = still.height = side;
+      const c = still.getContext('2d');
+      c.translate(side, 0);
+      c.scale(-1, 1);
+      c.drawImage(viewfinder, (w - side) / 2, (h - side) / 2, side, side, 0, 0, side, side);
+      camera.close();
+      still.toBlob((blob) => sketch(blob, 'selfie'), 'image/jpeg', 0.95);
+    });
+    camera.addEventListener('close', () => {
+      sitting++;
+      stop(stream);
+      stream = viewfinder.srcObject = null;
+      count.textContent = '';
+    });
+    $('[data-camera-back]').addEventListener('click', () => camera.close());
+    $('[data-use-photo]').addEventListener('click', () => {
+      camera.close();
+      photoButton.click();
     });
 
     linesButton.addEventListener('click', () => {
@@ -866,6 +986,8 @@ export function mountPaint(root) {
       printButton = $('[data-print]'),
       shareButton = $('[data-share]'),
       copyButton = $('[data-copy]'),
+      post = $('[data-post]'),
+      placeButtons = [...root.querySelectorAll('[data-place]')],
       status = $('[data-status]'),
       picture = $('[data-picture]');
     // Draw the sheet once on white paper, sharp enough to print, then put the screen back.
@@ -902,13 +1024,54 @@ export function mountPaint(root) {
       picture.alt = page ? `Your painting: ${page.alt}` : 'Your painting';
       saveLink.download = file.name;
       if (old) URL.revokeObjectURL(old);
-      // Sharing goes through the device's own menu. Browsers without one can copy the picture instead.
-      const canShare = !!navigator.canShare?.({ files: [file] });
+      // A phone's own share menu reaches every app on it. A computer's rarely includes social sites, so those get buttons.
+      const canShare = !!navigator.canShare?.({ files: [file] }),
+        phone = matchMedia('(pointer: coarse)').matches;
       shareButton.hidden = !canShare;
-      copyButton.hidden = canShare || !navigator.clipboard?.write || !window.ClipboardItem;
+      shareButton.classList.toggle('main', phone);
+      shareButton.textContent = phone ? 'Share your painting' : 'Mail, Messages and more';
+      post.hidden = canShare && phone;
+      copyButton.hidden = !canCopy || (canShare && phone);
+      for (const b of placeButtons) b.disabled = false;
       await picture.decode().catch(() => {});
       if (mine === take && finished.open) setPrint();
     }
+    const canCopy = !!navigator.clipboard?.write && !!window.ClipboardItem;
+    const copyPicture = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
+    placeButtons.forEach((button, i) =>
+      button.addEventListener('click', async () => {
+        if (!file) return;
+        const { name, url, saved, then } = PLACES[i];
+        // Safari only allows a new tab during the press itself. Other browsers only copy while this page is in front,
+        // so there the copy has to finish first.
+        const safari = navigator.vendor.startsWith('Apple');
+        const open = () => {
+          const place = window.open(url, '_blank');
+          if (place) place.opener = null;
+          return place;
+        };
+        let place = null,
+          done = then;
+        try {
+          const ready = saved ? saveLink.click() : copyPicture();
+          if (safari) place = open();
+          await ready;
+        } catch {
+          saveLink.click();
+          done = `Your picture is saved. Add it to your post on ${name}.`;
+        }
+        if (!safari) place = open();
+        status.textContent = done;
+        if (place) return;
+        // The browser blocked the new tab, so leave a link to it.
+        const link = document.createElement('a');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = `Open ${name}`;
+        status.append(' ', link);
+      }),
+    );
     // Printing swaps the whole page for the picture; the rules are in WetPaint.astro.
     let printed = null;
     function setPrint() {
@@ -928,6 +1091,7 @@ export function mountPaint(root) {
     }
     finishButton.addEventListener('click', () => {
       openPanel(null);
+      for (const b of placeButtons) b.disabled = true; // until the picture is ready
       finished.showModal();
       develop();
     });
@@ -962,7 +1126,7 @@ export function mountPaint(root) {
     copyButton.addEventListener('click', async () => {
       if (!file) return;
       try {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
+        await copyPicture();
         status.textContent = 'Copied. Paste it into a message or post.';
       } catch {
         status.textContent = "Copying didn't work here. Save the picture instead.";

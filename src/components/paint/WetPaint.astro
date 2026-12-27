@@ -1,7 +1,7 @@
 ---
 // The wet paint toy. It fills whatever box it is put in.
 import { PAINTS } from '../../scripts/paints.js';
-import { FIRST_PAINT, FIRST_SIZE, SIZES, TIPS } from '../../scripts/wet-paint.js';
+import { FIRST_PAINT, FIRST_SIZE, PLACES, SIZES, TIPS } from '../../scripts/wet-paint.js';
 import bouquet from '../../assets/starters/bouquet.svg?url';
 import canal from '../../assets/starters/canal.svg?url';
 import cat from '../../assets/starters/cat.svg?url';
@@ -63,6 +63,19 @@ const STARTERS = [
   <div class="dock">
     <p class="hint" data-hint>Drag to paint, or pick a drawing to color in.</p>
     <div class="panel drawings" id="paint-drawings" role="group" aria-label="Drawings to color in" data-drawings hidden>
+      <div class="own">
+        <button type="button" aria-pressed="false" data-selfie-button>
+          <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 5h5l2-3h6l2 3h5v13H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><circle cx="12" cy="11" r="4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
+          Take a selfie
+        </button>
+        <button type="button" aria-pressed="false" data-photo-button>
+          <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 2h20v16H2zM2 15l6-6 5 5 3-3 6 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><circle cx="16" cy="6.5" r="1.6" fill="currentColor" /></svg>
+          Sketch a photo
+        </button>
+        <button type="button" class="close" aria-label="Close drawings" title="Close" data-close>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+      </div>
       <button type="button" aria-pressed="true"><span class="thumb"></span>Blank</button>
       {
         STARTERS.map(({ name, src, alt, frame }) => (
@@ -74,13 +87,12 @@ const STARTERS = [
           </button>
         ))
       }
-      <button type="button" class="photo" aria-pressed="false" data-photo-button>
-        <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 5h5l2-3h6l2 3h5v13H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><circle cx="12" cy="11" r="4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
-        Sketch your own photo
-      </button>
       <input type="file" accept="image/*" aria-label="Your photo" hidden data-photo />
     </div>
     <div class="panel brush" id="paint-brush" role="group" aria-label="Brush" data-brush hidden>
+      <button type="button" class="close" aria-label="Close brushes" title="Close" data-close>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+      </button>
       <fieldset class="tips">
         <legend>Brush type</legend>
         {
@@ -152,22 +164,48 @@ const STARTERS = [
           <button type="button" data-undo disabled>Undo</button>
           <button type="button" data-dry disabled>Dry</button>
           <button type="button" data-clear>Clear</button>
-          <button type="button" class="main" data-finish disabled>Finish</button>
+          <button type="button" class="main" data-finish disabled>Finish & share</button>
         </div>
       </div>
     </div>
   </div>
   <dialog aria-label="Your finished painting" data-finished>
     <img alt="" data-picture />
+    <div class="show-off">
+      <h2>That's worth showing someone.</h2>
+      <button type="button" class="main" data-share hidden>Share your painting</button>
+      <div class="post" role="group" aria-label="Post your painting" data-post hidden>
+        <span>Post it on</span>
+        {
+          PLACES.map(({ name }) => (
+            <button type="button" data-place={name}>
+              {name}
+            </button>
+          ))
+        }
+      </div>
+    </div>
     <div class="finish-actions">
-      <a class="main" data-save>Save</a>
-      <button type="button" data-print>Print</button>
-      <button type="button" data-share hidden>Share</button>
+      <a class="quiet" data-save>Save</a>
       <button type="button" data-copy hidden>Copy</button>
+      <button type="button" data-print>Print</button>
       <button type="button" data-finished-lines hidden>Hide lines</button>
       <button type="button" data-back>Keep painting</button>
     </div>
     <p role="status" data-status></p>
+  </dialog>
+  <dialog class="camera" aria-label="Take a selfie" data-camera>
+    <div class="mirror">
+      <video autoplay muted playsinline data-viewfinder></video>
+      <span class="oval" aria-hidden="true"></span>
+      <span class="count" aria-live="assertive" data-count></span>
+    </div>
+    <div class="finish-actions">
+      <button type="button" class="main" data-snap disabled>Take the picture</button>
+      <button type="button" data-use-photo>Choose a photo instead</button>
+      <button type="button" data-camera-back>Cancel</button>
+    </div>
+    <p role="status" data-camera-status></p>
   </dialog>
 </div>
 
@@ -328,24 +366,48 @@ const STARTERS = [
     grid-template-columns: repeat(5, 112px);
     gap: 4px;
   }
-  .photo {
+  .own {
     grid-column: 1 / -1;
+    display: flex;
+    gap: 4px;
   }
-  .drawings .photo {
+  .drawings .own button {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
+    flex: 1;
     height: 44px;
     border: 1px solid var(--color-line);
   }
-  .drawings .photo[aria-pressed='true'] {
+  .drawings .own button[aria-pressed='true'] {
     border-color: var(--color-ink);
   }
-  .photo svg {
+  .own svg {
+    flex: none;
     width: 22px;
   }
+  .own .close,
+  .drawings .own .close {
+    flex: 0 0 44px;
+    border: 0;
+  }
+  .close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    padding: 0;
+  }
+  .close svg {
+    width: 14px;
+  }
+  .brush .close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
   .brush {
+    position: relative;
     display: grid;
     justify-items: center;
     gap: 4px;
@@ -553,7 +615,7 @@ const STARTERS = [
   }
   dialog[open] {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(0, 1fr) auto auto auto;
     justify-items: center;
     gap: 16px;
   }
@@ -568,6 +630,84 @@ const STARTERS = [
   dialog img:not([src]) {
     visibility: hidden;
   }
+  .show-off {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+  }
+  .show-off h2 {
+    font-size: 1.375rem;
+    text-align: center;
+  }
+  .show-off .main {
+    height: 48px;
+    padding: 0 28px;
+  }
+  /* On a computer the device's menu comes second to the social sites. */
+  .show-off [data-share]:not(.main) {
+    order: 1;
+  }
+  .post {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+  }
+  .post[hidden] {
+    display: none;
+  }
+  .post button {
+    padding: 0 18px;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .post button:hover:not(:disabled) {
+    background: #3a3a40;
+  }
+  .post button:disabled {
+    background: var(--color-ink);
+  }
+  .quiet:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  dialog.camera[open] {
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+  /* A square, and flipped like a mirror. The sketch comes out the same way round. */
+  .mirror {
+    position: relative;
+    align-self: center;
+    width: min(100%, 640px, 100dvh - 200px);
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--color-ink);
+  }
+  .mirror video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    scale: -1 1;
+  }
+  /* Where to put your face. photo-sketch.js draws this part in more detail. */
+  .oval {
+    position: absolute;
+    inset: 8% 23% 16%;
+    border: 2px dashed rgb(255 255 255 / 0.8);
+    border-radius: 50%;
+  }
+  .count {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 8rem;
+    font-weight: 700;
+    text-shadow: 0 2px 24px rgb(23 23 26 / 0.6);
+    pointer-events: none;
+  }
   .finish-actions {
     display: flex;
     flex-wrap: wrap;
@@ -581,6 +721,9 @@ const STARTERS = [
     padding: 0 20px;
     border-radius: 8px;
   }
+  dialog p :global(a) {
+    text-decoration: underline;
+  }
   dialog p {
     min-height: 1.5em;
     text-align: center;
@@ -588,6 +731,8 @@ const STARTERS = [
   button:disabled {
     opacity: 0.45;
     cursor: default;
+  }
+  button:disabled:not(.main) {
     background: none;
   }
   /* Print only the finished painting. */
