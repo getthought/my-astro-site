@@ -11,6 +11,8 @@ const LEAVE = 0.13; // how fast it lays that paint down again
 const FOLD = 0.06; // how fast paint blends under the blade
 const RELIEF = 0.55; // how strongly ridges catch the light
 const FILM = 0.06; // thinner than this doesn't count as paint
+const FLECK = 0.2; // a pile smaller than this many loads isn't worth reporting
+const LEFTOVER = 0.09; // how much of a load clings to the knife after mixing
 // ---------------------------------------------------------------------------
 
 const smooth = (a, b, v) => {
@@ -24,6 +26,8 @@ export class Board {
     Object.assign(this, { width, height, cell, scale });
     this.paint = new Float32Array(width * height * COUNT);
     this.thick = new Float32Array(width * height);
+    this.used = []; // paints that are on the board, so the loops can skip the rest
+    this.residue = new Float64Array(COUNT); // paint clinging to the knife
     this.load = LOAD * (scale / cell) ** 2;
     this.markDirty(0, 0, width, height);
   }
@@ -41,6 +45,8 @@ export class Board {
     const { width, height, paint, thick } = this;
     const loads = amounts.reduce((s, v) => s + v, 0);
     if (!(loads > 0)) return;
+    amounts.forEach((v, k) => v > 0 && !this.used.includes(k) && this.used.push(k));
+    const { used } = this;
     const size = Math.sqrt(this.load / Math.PI) * 0.92 * loads ** 0.42;
     const reach = size * 4;
     const x0 = Math.max(0, Math.floor(cx - reach)),
@@ -90,13 +96,13 @@ export class Board {
           const a = (iy * w + ix) * COUNT,
             right = ix + 1 < w ? COUNT : 0,
             down = iy + 1 < h ? w * COUNT : 0;
-          for (let k = 0; k < COUNT; k++)
+          for (const k of used)
             sample[k] =
               (old[a + k] * (1 - fx) + old[a + right + k] * fx) * (1 - fy) +
               (old[a + down + k] * (1 - fx) + old[a + down + right + k] * fx) * fy;
         }
         const to = ((y + y0) * width + x + x0) * COUNT;
-        for (let k = 0; k < COUNT; k++) {
+        for (const k of used) {
           paint[to + k] = sample[k];
           after[k] += sample[k];
         }
@@ -108,10 +114,20 @@ export class Board {
         const i = (y + y0) * width + x + x0;
         const add = (pile[y * w + x] * this.load) / volume;
         let sum = 0;
-        for (let k = 0; k < COUNT; k++) sum += paint[i * COUNT + k] = paint[i * COUNT + k] * keep[k] + add * amounts[k];
+        for (const k of used) sum += paint[i * COUNT + k] = paint[i * COUNT + k] * keep[k] + add * amounts[k];
         thick[i] = sum;
       }
     this.markDirty(x0, y0, x1, y1);
+  }
+
+  /** What the knife still has on it, in loads. */
+  get dirt() {
+    return Array.from(this.residue, (v) => v / this.load);
+  }
+
+  set dirt(loads) {
+    this.residue = Float64Array.from(loads, (v) => v * this.load);
+    loads.forEach((v, k) => v > 0 && !this.used.includes(k) && this.used.push(k));
   }
 
   /** Set the blade on the board. It lies flatter in a big pile, so big mixes don't take much longer than small ones. */
@@ -120,12 +136,16 @@ export class Board {
     const flat = Math.min(2.2, Math.max(1, ((this.pileAt(x, y)?.radius ?? 0) * this.cell) / dab));
     const half = Math.max(3, Math.round((BLADE * this.scale * flat) / this.cell));
     const slots = 2 * half + 1;
+    // Whatever clings to the knife goes along for the ride.
+    const held = new Float64Array(slots * COUNT);
+    for (let i = 0; i < held.length; i++) held[i] = this.residue[i % COUNT] / slots;
+    this.residue.fill(0);
     this.stroke = {
       x,
       y,
       half,
       deep: Math.max(2, (DEPTH * this.scale * flat) / this.cell),
-      held: new Float64Array(slots * COUNT), // paint riding on the blade, slot by slot along its length
+      held, // paint riding on the blade, slot by slot along its length
       room: new Float64Array(slots),
       // No blade is perfectly even. This is what leaves ridges.
       grip: Float64Array.from({ length: slots }, () => 0.55 + 0.9 * Math.random()),
@@ -154,16 +174,20 @@ export class Board {
     s.y = y;
   }
 
-  /** Lift the blade, wiping what it holds back onto the board. */
+  /** Lift the blade. Most of what it holds goes back on the board and a little clings on. */
   endStroke() {
     const s = this.stroke;
     const len = Math.hypot(s.dx, s.dy);
+    const all = s.held.reduce((sum, v) => sum + v, 0);
+    const cling = len > 0 ? Math.min(1, (LEFTOVER * this.load) / (all || 1)) : 1;
+    s.held.forEach((v, i) => (this.residue[i % COUNT] += v * cling));
+    for (let i = 0; i < s.held.length; i++) s.held[i] *= 1 - cling;
     if (len > 0) this.press(s.x, s.y, s.dx / len, s.dy / len, true);
     this.stroke = null;
   }
 
   press(px, py, dx, dy, last = false) {
-    const { width, height, paint, thick, stroke } = this;
+    const { width, height, paint, thick, stroke, used } = this;
     const { half, held, room, grip, slip } = stroke;
     const deep = stroke.deep * (last ? 2.5 : 1);
     // The final wipe tapers off on every side, so it doesn't leave a block of paint.
@@ -189,17 +213,17 @@ export class Board {
       if (last || along <= 0) room[slot] += taper(along, side);
       if (thick[i] <= 0) return;
       const take = last ? 0 : Math.min(0.9, PICK * grip[slot] * (1 - side ** 6));
-      for (let k = 0; k < COUNT; k++) {
+      for (const k of used) {
         const lifted = paint[i * COUNT + k] * take;
         held[slot * COUNT + k] += lifted;
         under[k] += paint[i * COUNT + k] -= lifted;
       }
     });
-    for (let k = 0; k < COUNT; k++) all += under[k];
+    for (const k of used) all += under[k];
     // Paint slides along the blade.
     for (let slide = last ? 4 * half : 1; slide > 0; slide--)
       for (let slot = 1; slot < room.length; slot++)
-        for (let k = 0; k < COUNT; k++) {
+        for (const k of used) {
           const swap = (held[slot * COUNT + k] - held[(slot - 1) * COUNT + k]) * (last ? 0.4 : 0.12);
           held[slot * COUNT + k] -= swap;
           held[(slot - 1) * COUNT + k] += swap;
@@ -208,10 +232,10 @@ export class Board {
     visit((i, slot, along, side) => {
       const at = i * COUNT;
       let own = 0;
-      for (let k = 0; k < COUNT; k++) own += paint[at + k];
+      for (const k of used) own += paint[at + k];
       const lay = last || along <= 0;
       let sum = 0;
-      for (let k = 0; k < COUNT; k++) {
+      for (const k of used) {
         if (all > 0) paint[at + k] += FOLD * ((own * under[k]) / all - paint[at + k]);
         if (lay) paint[at + k] += (held[slot * COUNT + k] * leave(slot) * taper(along, side)) / room[slot];
         sum += paint[at + k];
@@ -219,7 +243,7 @@ export class Board {
       thick[i] = sum;
     });
     for (let slot = 0; slot < room.length; slot++)
-      if (room[slot]) for (let k = 0; k < COUNT; k++) held[slot * COUNT + k] *= 1 - leave(slot);
+      if (room[slot]) for (const k of used) held[slot * COUNT + k] *= 1 - leave(slot);
     this.markDirty(x0, y0, x1 + 1, y1 + 1);
   }
 
@@ -228,18 +252,28 @@ export class Board {
    * its middle and radius in specks, and how uneven it still is, from 0 (one color) to 1 (untouched).
    */
   pileAt(px, py) {
-    const { width, height, paint, thick } = this;
-    // Search outward for paint, up to a blade's length.
-    let start = -1,
-      nearest = (2 * BLADE * this.scale) / this.cell;
-    const range = Math.ceil(nearest);
-    for (let y = Math.max(0, Math.floor(py - range)); y < Math.min(height, py + range); y++)
-      for (let x = Math.max(0, Math.floor(px - range)); x < Math.min(width, px + range); x++) {
+    const { width, height, thick } = this;
+    // Look for paint up to two blades away, nearest first, passing over stray flecks.
+    const reach = (2 * BLADE * this.scale) / this.cell;
+    const near = [];
+    for (let y = Math.max(0, Math.floor(py - reach)); y < Math.min(height, py + reach); y++)
+      for (let x = Math.max(0, Math.floor(px - reach)); x < Math.min(width, px + reach); x++) {
         const far = Math.hypot(x - px, y - py);
-        if (far < nearest && thick[y * width + x] > FILM) [nearest, start] = [far, y * width + x];
+        if (far < reach && thick[y * width + x] > FILM) near.push([far, y * width + x]);
       }
-    if (start < 0) return null;
+    near.sort((a, b) => a[0] - b[0]);
     const seen = new Uint8Array(width * height);
+    for (const [, start] of near) {
+      if (seen[start]) continue;
+      const found = this.flood(start, seen);
+      if (found.amounts.reduce((s, v) => s + v, 0) > FLECK) return found;
+    }
+    return null;
+  }
+
+  /** Measure all the paint joined to one speck. */
+  flood(start, seen) {
+    const { width, height, paint, thick, used } = this;
     const queue = [start];
     seen[start] = 1;
     const amounts = new Array(COUNT).fill(0);
@@ -256,7 +290,7 @@ export class Board {
         x = i % width;
       sx += x;
       sy += (i - x) / width;
-      for (let k = 0; k < COUNT; k++) amounts[k] += paint[i * COUNT + k];
+      for (const k of used) amounts[k] += paint[i * COUNT + k];
       if (x > 0) visit(i - 1);
       if (x < width - 1) visit(i + 1);
       if (i >= width) visit(i - width);
@@ -266,7 +300,7 @@ export class Board {
     this.stroke?.held.forEach((v, i) => (amounts[i % COUNT] += v));
     const total = amounts.reduce((s, v) => s + v, 0);
     let uneven = 0;
-    for (const i of queue) for (let k = 0; k < COUNT; k++) uneven += Math.abs(paint[i * COUNT + k] - (thick[i] * amounts[k]) / total);
+    for (const i of queue) for (const k of used) uneven += Math.abs(paint[i * COUNT + k] - (thick[i] * amounts[k]) / total);
     // The same sum for paints that haven't met at all.
     const apart = amounts.reduce((s, v) => s + 2 * v * (1 - v / total), 0);
     return {
@@ -281,6 +315,7 @@ export class Board {
   /** A copy of the paint, trimmed to the area that has any. */
   save() {
     const { width, height, thick, paint } = this;
+    const used = [...this.used];
     let x0 = width,
       y0 = height,
       x1 = 0,
@@ -295,28 +330,35 @@ export class Board {
         y1 = Math.max(y1, y + 1);
       }
     const rows = [];
-    for (let y = y0; y < y1; y++) rows.push(paint.slice((y * width + x0) * COUNT, (y * width + x1) * COUNT));
-    return { x: x0, y: y0, rows };
+    for (let y = y0; y < y1; y++) {
+      const row = new Float32Array((x1 - x0) * used.length);
+      for (let x = x0, to = 0; x < x1; x++) for (const k of used) row[to++] = paint[(y * width + x) * COUNT + k];
+      rows.push(row);
+    }
+    return { x: x0, y: y0, used, rows, dirt: this.dirt };
   }
 
-  restore({ x, y, rows }) {
+  restore({ x, y, used, rows, dirt }) {
     this.clear();
+    this.used = [...used];
+    this.dirt = dirt;
     const { width, height } = this;
     rows.forEach((row, r) => {
       const ty = y + r;
       if (ty < 0 || ty >= height) return;
-      for (let c = 0; c < row.length / COUNT; c++) {
+      for (let c = 0; c < row.length / used.length; c++) {
         const tx = x + c;
         if (tx < 0 || tx >= width) continue;
         const i = ty * width + tx;
         let sum = 0;
-        for (let k = 0; k < COUNT; k++) sum += this.paint[i * COUNT + k] = row[c * COUNT + k];
+        used.forEach((k, at) => (sum += this.paint[i * COUNT + k] = row[c * used.length + at]));
         this.thick[i] = sum;
       }
     });
   }
 
   clear() {
+    this.used = this.used.filter((k) => this.residue[k] > 0);
     this.paint.fill(0);
     this.thick.fill(0);
     this.markDirty(0, 0, this.width, this.height);
@@ -325,7 +367,7 @@ export class Board {
   /** Paint whatever changed since last time onto a 2D canvas the size of the board. */
   render(context) {
     if (!this.dirty) return;
-    const { width, height, thick, paint } = this;
+    const { width, height, thick, paint, used } = this;
     // Light and shadow reach a little past the change.
     const x0 = Math.max(0, this.dirty[0] - 4),
       y0 = Math.max(0, this.dirty[1] - 4),
@@ -345,7 +387,7 @@ export class Board {
           image.data[to + 3] = shade * 255; // only a shadow on the bare board
           continue;
         }
-        mixInto(rgb, paint, i * COUNT);
+        mixInto(rgb, paint, i * COUNT, used);
         const slope = level(x + 1, y) - level(x - 1, y) + level(x, y + 1) - level(x, y - 1); // light from the top left
         const light = 1 + Math.max(-0.4, Math.min(0.25, slope * RELIEF * 0.35)) - shade * 0.5;
         const shine = 150 * smooth(0.22, 0.95, slope * RELIEF);

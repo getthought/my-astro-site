@@ -2,6 +2,7 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
+import { onMixes, readMixes } from './mixes.js';
 import { PAINTS } from './paints.js';
 
 // ---- Things worth tuning -------------------------------------------------
@@ -19,6 +20,7 @@ const DRY_SECONDS = 30; // the page stops animating this long after the last tou
 const STEPS = 4; // simulation steps per 60th of a second
 const MAX_CELLS = 620000; // simulation resolution cap, keeps phones smooth
 const UNDO = 6;
+const MIXES = 9; // how many of the visitor's own mixes the paint box holds
 const BODY = 1.5; // how thick a stroke goes on
 const RUNNY = 0.16; // how fast a drip falls
 const GRIP = 1.45; // how thick paint must be before it starts to run
@@ -283,12 +285,13 @@ export function mountPaint(root) {
     };
 
     const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-    const pigments = PAINTS.map(([, hex]) =>
+    const toPigment = (hex) =>
       rgb(hex).map((v) => {
         const c = Math.min(0.985, Math.max(v, 0.06)) ** 2.2;
         return ((1 - c) ** 2 / (2 * c)) ** 0.5;
-      }),
-    );
+      });
+    let colors = PAINTS.map(([, hex]) => hex);
+    let pigments = colors.map(toPigment);
     const paper = rgb('#f7f7f5');
 
     function resize() {
@@ -642,9 +645,37 @@ export function mountPaint(root) {
       tray.inert = away;
       $('[data-box]').classList.toggle('away', away);
       tab.setAttribute('aria-expanded', String(!away));
-      $('[data-loaded]').style.background = PAINTS[picked('paint')][1];
+      $('[data-loaded]').style.background = colors[picked('paint')];
       openPanel(null);
     });
+    // Colors saved in the paint mixer join the end of the paint box.
+    const shelf = $('[data-colors]');
+    function showMixes() {
+      const mixes = readMixes();
+      // A link from the mixer names the mix to start with, which can be an old one.
+      const asked = mixes.find(({ code }) => location.hash === `#paint=${code}`);
+      const shown = [...new Set([asked, ...mixes])].filter(Boolean).slice(0, MIXES);
+      const before = colors[picked('paint')];
+      for (const old of shelf.querySelectorAll('.mix')) old.remove();
+      colors = [...PAINTS.map(([, hex]) => hex), ...shown.map(({ hex }) => hex)];
+      pigments = colors.map(toPigment);
+      shown.forEach(({ hex, name }, i) => {
+        const label = shelf.querySelector('label').cloneNode(true);
+        const input = label.querySelector('input');
+        label.classList.add('mix');
+        label.title = `Your mix: ${name}`;
+        input.value = PAINTS.length + i;
+        input.ariaLabel = label.title;
+        input.checked = false;
+        label.querySelector('i').style.background = hex;
+        shelf.append(label);
+      });
+      const pick = asked ? PAINTS.length + shown.indexOf(asked) : Math.max(0, colors.indexOf(before));
+      shelf.querySelector(`input[value="${pick}"]`).checked = true;
+      $('[data-loaded]').style.background = colors[pick];
+    }
+    showMixes();
+    onMixes(showMixes);
     // The brush button wears the brush it will paint with.
     function showBrush() {
       const tip = $('input[name="tip"]:checked'),

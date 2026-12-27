@@ -21,18 +21,96 @@ export const PAINTS = [
   ['Ivory black', '#1c1b20'],
 ];
 
-// What the mixer starts with: white, a warm and a cool version of each primary (a split-primary palette),
-// and three earths and darks. Ochre, cadmium red, black and white are also Anders Zorn's four colors.
-// Any name from PAINTS works here.
-export const STARTER_SET = [
-  'Titanium white',
-  'Lemon yellow',
-  'Cadmium yellow',
-  'Cadmium red',
-  'Alizarin crimson',
-  'Cerulean blue',
-  'Ultramarine',
-  'Yellow ochre',
-  'Burnt umber',
-  'Ivory black',
+// Paints only the mixer has, for the painters' palettes below. The colors are chosen by eye.
+export const RARE_PAINTS = [
+  ['Lead white', '#f8f3e6'],
+  ['Lead-tin yellow', '#f0d768'],
+  ['Cadmium orange', '#f0781f'],
+  ['Vermilion', '#dc3a24'],
+  ['Madder lake', '#9f2140'],
+  ['Red ochre', '#9a4530'],
+  ['Green earth', '#7b8f6c'],
+  ['Cobalt violet', '#7e4a9c'],
+  ['Cassel earth', '#40301f'],
+  ['Bone black', '#211f1d'],
+];
+
+// The palettes the mixer offers. Any name from the lists above works here.
+export const PALETTES = [
+  {
+    // White, a warm and a cool version of each primary (a split-primary palette), and three earths and darks.
+    id: 'starter',
+    name: 'Starter set',
+    note: 'A warm and a cool version of each primary, plus white, two earths and black.',
+    paints: [
+      'Titanium white',
+      'Lemon yellow',
+      'Cadmium yellow',
+      'Cadmium red',
+      'Alizarin crimson',
+      'Cerulean blue',
+      'Ultramarine',
+      'Yellow ochre',
+      'Burnt umber',
+      'Ivory black',
+    ],
+  },
+  {
+    // naturalpigments.com/artist-materials/zorn-palette-four-colors
+    id: 'zorn',
+    name: "Anders Zorn's four",
+    note: 'Four paints and no blue. Black does the job instead.',
+    paints: ['Lead white', 'Yellow ochre', 'Vermilion', 'Ivory black'],
+  },
+  {
+    // nationalgallery.org.uk: The Meaning of Making, Vermeer's palette
+    id: 'vermeer',
+    name: 'Vermeer',
+    note: 'Pigments the National Gallery found in four of his paintings, ultramarine included.',
+    paints: [
+      'Lead white',
+      'Lead-tin yellow',
+      'Yellow ochre',
+      'Vermilion',
+      'Madder lake',
+      'Red ochre',
+      'Green earth',
+      'Ultramarine',
+      'Bone black',
+    ],
+  },
+  {
+    // naturalpigments.com/artist-materials/rembrandt-van-rijn-color-palette
+    id: 'rembrandt',
+    name: 'Rembrandt',
+    note: 'Mostly earths, with vermilion and lead-tin yellow for accents.',
+    paints: [
+      'Lead white',
+      'Lead-tin yellow',
+      'Yellow ochre',
+      'Vermilion',
+      'Red ochre',
+      'Burnt sienna',
+      'Burnt umber',
+      'Cassel earth',
+      'Bone black',
+    ],
+  },
+  {
+    // National Gallery Technical Bulletin 28: Monet's palette in the twentieth century
+    id: 'monet',
+    name: "Monet's Water Lilies",
+    note: 'Bright paints and no black, from a late Water Lilies the National Gallery studied.',
+    paints: [
+      'Lead white',
+      'Lemon yellow',
+      'Cadmium yellow',
+      'Cadmium orange',
+      'Vermilion',
+      'Cobalt violet',
+      'Cobalt blue',
+      'Ultramarine',
+      'Viridian',
+    ],
+  },
 ];

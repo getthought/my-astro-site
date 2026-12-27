@@ -1,7 +1,11 @@
 // The paint mixer: load a palette knife, put the paint down, and drag to mix.
 // paint-board.js moves the paint and pigment.js works out its color and recipe.
 import { Board } from './paint-board.js';
-import { TUBES, describe, fromCode, mixHex, toCode, toParts } from './pigment.js';
+import { lightBoard } from './board-view.js';
+import { mountPicker } from './color-match.js';
+import { onMixes, readMixes, writeMixes } from './mixes.js';
+import { PALETTES } from './paints.js';
+import { TUBES, closest, compare, describe, filmRgb, fromCode, mixHex, nextPart, toCode, toParts, traces, tubeNamed } from './pigment.js';
 
 // ---- Things worth tuning -------------------------------------------------
 const MOST_LOADS = 8; // parts the knife can carry
@@ -9,10 +13,12 @@ const MIXED = 0.16; // how even a pile must be to count as mixed; 0 is perfectly
 const SPECK = 1.25; // finest speck of paint, CSS px
 const MAX_SPECKS = 260000; // keeps phones smooth
 const UNDO = 8;
-const STORE = 'getthought-mixes';
+const TINTS = [0, 1, 2, 4, 8, 16]; // parts of white to one part of the mix
+const REACH = 0.07; // a target further than this from anything the palette can mix gets a warning
 // ---------------------------------------------------------------------------
 
 const only = (k, n) => TUBES.map((_, i) => (i === k ? n : 0));
+const sum = (list) => list.reduce((total, v) => total + v, 0);
 const PRESS = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -30,13 +36,28 @@ export function mountMixer(root) {
   const $ = (s) => root.querySelector(s);
   const table = $('[data-table]'),
     canvas = $('[data-board]'),
-    tubes = [...root.querySelectorAll('[data-tube]')],
+    shelf = $('[data-tubes]'),
+    tubeCard = $('[data-tube-card]'),
+    palettes = $('[data-palette]'),
+    paletteNote = $('[data-palette-note]'),
     knife = $('[data-knife]'),
     blob = $('[data-blob]'),
+    smear = $('[data-smear]'),
     label = $('[data-label]'),
+    rag = $('[data-rag]'),
+    stains = $('[data-stains]'),
     swatch = $('[data-swatch]'),
     dots = $('[data-dots]'),
     say = $('[data-say]'),
+    matchButton = $('[data-match]'),
+    matchPanel = $('[data-match-panel]'),
+    scoreLine = $('[data-score-line]'),
+    score = $('[data-score]'),
+    hintButton = $('[data-hint]'),
+    tintButton = $('[data-tint]'),
+    tintPanel = $('[data-tint-panel]'),
+    tintList = $('[data-tint-list]'),
+    film = $('[data-film]'),
     saveButton = $('[data-save]'),
     undoButton = $('[data-undo]'),
     wipeButton = $('[data-wipe]'),
@@ -44,28 +65,32 @@ export function mountMixer(root) {
     list = $('[data-list]'),
     card = $('[data-card]'),
     status = $('[data-status]');
-  const context = canvas.getContext('2d');
+  const light = lightBoard(canvas);
+  const plain = light ? null : canvas.getContext('2d');
 
   let board = null;
   let color = -1, // index of the paint on the knife
     loads = 0;
-  let pile = null; // what the readout is showing: { parts, mixed }
+  let palette, // the paints on offer, as { name, paints: indexes into TUBES }
+    tubes = [];
+  let pile = null; // what the readout is showing
+  let target = null; // the color to match, as [r, g, b]
+  let hint = '';
   let last = null; // where the board was last touched
   let drag = null;
   let stirring = 0;
   let history = [];
-  let saved = [];
-
-  tubes.forEach((tube, k) => dab(tube.querySelector('canvas'), only(k, 1.1), 76, 60, k * 1.7 + 0.4));
+  let saved = readMixes().filter(({ code }) => fromCode(code));
 
   // ---- Drawing -------------------------------------------------------------
+  const draw = () => (light ? light(board) : board.render(plain));
   let queued = false;
   function redraw() {
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
-      board.render(context);
+      draw();
     });
   }
 
@@ -75,14 +100,19 @@ export function mountMixer(root) {
     const cell = board?.cell ?? Math.max(SPECK, Math.sqrt((clientWidth * clientHeight) / MAX_SPECKS));
     const width = Math.round(clientWidth / cell),
       height = Math.round(clientHeight / cell);
-    if (board?.width === width && board.height === height) return;
+    if (board?.width === width && board.height === height) {
+      draw(); // the screen may still have moved to another pixel density
+      return;
+    }
     const old = board;
     // Bigger boards get bigger dabs and a bigger knife.
     const scale = old?.scale ?? Math.min(1.5, Math.max(0.9, Math.min(clientWidth, clientHeight * 1.2) / 420));
     knife.style.scale = Math.sqrt(scale);
     board = new Board(width, height, cell, scale);
-    canvas.width = width;
-    canvas.height = height;
+    if (plain) {
+      canvas.width = width;
+      canvas.height = height;
+    }
     if (old) {
       // Keep the paint in the middle. Saved steps move with it so undo still lines up.
       const dx = Math.round((width - old.width) / 2),
@@ -94,7 +124,7 @@ export function mountMixer(root) {
       last = nudge(last);
       drag = null;
     }
-    board.render(context);
+    draw();
   }
   fit();
   new ResizeObserver(fit).observe(canvas);
@@ -115,6 +145,8 @@ export function mountMixer(root) {
   };
   moveKnife(...middle(canvas, 0.58, 0.4), false);
 
+  const dirty = () => sum(board.dirt) > 0.005;
+
   function showLoad() {
     label.hidden = !loads;
     blob.hidden = !loads;
@@ -122,12 +154,38 @@ export function mountMixer(root) {
       dab(blob, only(color, loads * 0.35), 96, 96, 2);
       label.textContent = describe(only(color, loads)) + (loads === MOST_LOADS ? ', full' : '');
     }
-    tubes.forEach((tube, k) => tube.classList.toggle('on', loads > 0 && k === color));
+    tubes.forEach((tube, i) => tube.classList.toggle('on', loads > 0 && palette.paints[i] === color));
     refresh();
   }
 
+  /** Swap the paints on offer. Paint already on the board stays there. */
+  function setPalette(id) {
+    const chosen = PALETTES.find((one) => one.id === id) ?? PALETTES[0];
+    palette = { ...chosen, paints: chosen.paints.map(tubeNamed) };
+    palettes.value = chosen.id;
+    paletteNote.textContent = chosen.note;
+    if (loads && !palette.paints.includes(color)) emptyKnife();
+    tubes = palette.paints.map((k) => {
+      const tube = tubeCard.content.cloneNode(true).firstElementChild;
+      tube.querySelector('span').textContent = TUBES[k].name;
+      dab(tube.querySelector('canvas'), only(k, 1.1), 76, 60, k * 1.7 + 0.4);
+      useTube(tube, k);
+      return tube;
+    });
+    shelf.style.setProperty('--tubes', tubes.length);
+    shelf.replaceChildren(...tubes);
+    hint = '';
+    showLoad();
+  }
+  palettes.addEventListener('change', () => setPalette(palettes.value));
+
+  function emptyKnife() {
+    loads = 0;
+    color = -1;
+  }
+
   function take(k) {
-    // Picking up a different paint wipes the knife first.
+    // A different paint takes the place of the one on the knife.
     loads = k === color ? Math.min(MOST_LOADS, loads + 1) : 1;
     color = k;
     showLoad();
@@ -141,9 +199,11 @@ export function mountMixer(root) {
   }
 
   function putDown(x, y) {
-    board.drop(x, y, only(color, loads));
-    loads = 0;
-    color = -1;
+    // Whatever was still on the knife goes down with the fresh paint.
+    const { dirt } = board;
+    board.drop(x, y, only(color, loads).map((v, k) => v + dirt[k]));
+    board.dirt = dirt.map(() => 0);
+    emptyKnife();
     last = [x, y];
     showLoad();
     measure();
@@ -160,35 +220,60 @@ export function mountMixer(root) {
       const parts = toParts(found.amounts);
       const kinds = parts.filter(Boolean).length;
       // One paint alone has no ratio to simplify, so count its loads.
-      const loads = parts.map((n, k) => (n ? Math.max(1, Math.round(found.amounts[k])) : 0));
-      pile = { parts, loads, kinds, mixed: kinds > 1 && found.uneven < MIXED };
+      const shown = kinds > 1 ? parts : parts.map((n, k) => (n ? Math.max(1, Math.round(found.amounts[k])) : 0));
+      const mixed = kinds > 1 && found.uneven < MIXED;
+      const next = {
+        amounts: found.amounts,
+        parts: shown,
+        kinds,
+        mixed,
+        settled: mixed || kinds === 1, // one color all over, so it can be compared and tested
+        hex: mixHex(found.amounts),
+        trace: traces(found.amounts),
+      };
+      if (next.hex !== pile?.hex) hint = '';
+      pile = next;
     } else if (!drag) pile = null;
     refresh();
   }
 
+  const listed = (names) => new Intl.ListFormat('en').format(names);
+
   function refresh() {
     let text;
-    if (loads) text = pile ? 'Put it down on the paint to mix the two, or anywhere else to start a new pile.' : `${PRESS} the same paint for more, or ${PRESS.toLowerCase()} the board to put it down.`;
+    if (loads && dirty()) text = 'The knife still has paint on it from the last mix. Wipe it on the rag if you want this color clean.';
+    else if (loads) text = pile ? 'Put it down on the paint to mix the two, or anywhere else to start a new pile.' : `${PRESS} the same paint for more, or ${PRESS.toLowerCase()} the board to put it down.`;
     else if (!pile) text = `${PRESS} a paint to load the knife. Each ${PRESS.toLowerCase()} is one part.`;
-    else if (pile.kinds === 1) text = `${describe(pile.loads)}. Load another color and put it on top.`;
-    else text = describe(pile.parts) + (pile.mixed ? '' : '. Drag through the paint to mix it.');
-    if (say.textContent !== text) say.textContent = text;
-    const key = pile ? toCode(pile.kinds > 1 ? pile.parts : pile.loads) : '';
-    if (dots.dataset.key !== key) {
-      dots.dataset.key = key;
-      dots.replaceChildren(...(pile ? drawDots(pile.kinds > 1 ? pile.parts : pile.loads) : []));
+    else {
+      text = describe(pile.parts) + (pile.trace.length ? `, and a trace of ${listed(pile.trace)}` : '');
+      if (pile.kinds === 1) text += '. Load another color and put it on top.';
+      else if (!pile.mixed) text += '. Drag through the paint to mix it.';
     }
-    swatch.classList.toggle('ready', !!pile?.mixed);
-    swatch.style.background = pile?.mixed ? mixHex(pile.parts) : '';
-    const kept = saved.includes(key);
+    if (say.textContent !== text) say.textContent = text;
+    const code = pile ? toCode(pile.parts) : '';
+    if (dots.dataset.key !== code) {
+      dots.dataset.key = code;
+      dots.replaceChildren(...(pile ? drawDots(pile.parts) : []));
+    }
+    const shown = pile && (pile.mixed || (target && pile.settled));
+    swatch.classList.toggle('ready', !!shown);
+    swatch.style.setProperty('--mix', shown ? pile.hex : 'transparent');
+    showScore();
+    if (!tintPanel.hidden) showTints();
+    tintButton.disabled = !pile?.settled && tintPanel.hidden;
+    const kept = saved.some((mix) => mix.code === code);
     saveButton.disabled = !pile?.mixed || kept;
     saveButton.textContent = pile?.mixed && kept ? 'Saved' : 'Save recipe';
     undoButton.disabled = !history.length && !loads;
     wipeButton.disabled = !pile && !history.length;
+    const dirt = board.dirt;
+    smear.style.fill = dirty() ? mixHex(dirt) : 'none';
+    rag.disabled = !loads && !dirty();
   }
 
-  /** One dot of paint for each part. */
+  /** One dot of paint for each part, unless there are too many to count. */
   function drawDots(parts) {
+    if (sum(parts) > 30) return [];
     return parts.flatMap((n, k) =>
       Array.from({ length: n }, () => {
         const dot = document.createElement('i');
@@ -206,7 +291,7 @@ export function mountMixer(root) {
   let fromTube = false,
     pressed = false;
 
-  tubes.forEach((tube, k) => {
+  function useTube(tube, k) {
     tube.addEventListener('pointerdown', (event) => {
       if (event.button) return;
       pressed = fromTube = true;
@@ -222,9 +307,11 @@ export function mountMixer(root) {
       }
       pressed = false;
     });
-  });
+  }
 
   table.addEventListener('pointermove', (event) => {
+    // Over the controls, an ordinary pointer takes over from the knife.
+    knife.classList.toggle('away', event.pointerType === 'mouse' && !drag && !!event.target.closest('[data-ui]'));
     if (event.pointerType === 'mouse' || fromTube) moveKnife(event.clientX, event.clientY, false);
   });
 
@@ -292,10 +379,152 @@ export function mountMixer(root) {
     } else if (pile) stir();
   });
   root.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !loads) return;
-    loads = 0;
-    color = -1;
+    if (event.key !== 'Escape') return;
+    if (loads) {
+      emptyKnife();
+      showLoad();
+    } else if (!matchPanel.hidden) closePicker();
+  });
+
+  // ---- The rag -------------------------------------------------------------
+  rag.addEventListener('click', () => {
+    const wiped = board.dirt.map((v, k) => v + (k === color ? loads : 0));
+    if (sum(wiped) > 0) {
+      // Each wipe leaves its color on the cloth.
+      const stain = document.createElement('i');
+      stain.style.cssText = `background:${mixHex(wiped)};left:${12 + Math.random() * 46}%;top:${18 + Math.random() * 44}%;rotate:${Math.random() * 70 - 35}deg`;
+      stains.append(stain);
+      if (stains.children.length > 14) stains.firstElementChild.remove();
+    }
+    board.dirt = wiped.map(() => 0);
+    emptyKnife();
     showLoad();
+  });
+
+  // ---- Matching a color ----------------------------------------------------
+  const picker = mountPicker(matchPanel, matchPanel.dataset.start, (rgb, done) => {
+    aim(rgb);
+    if (done && matchMedia('(max-width: 720px)').matches) closePicker();
+  });
+
+  function aim(rgb) {
+    target = rgb;
+    hint = '';
+    refresh();
+  }
+
+  function closePicker() {
+    matchPanel.hidden = true;
+    matchButton.setAttribute('aria-expanded', 'false');
+    matchButton.focus({ preventScroll: true });
+  }
+
+  matchButton.addEventListener('click', () => {
+    if (!matchPanel.hidden) return closePicker();
+    matchPanel.hidden = false;
+    matchButton.setAttribute('aria-expanded', 'true');
+    picker.open();
+  });
+  $('[data-match-close]').addEventListener('click', closePicker);
+
+  // A random color is a real mix of two or three paints on offer, so it can always be matched.
+  $('[data-random]').addEventListener('click', () => {
+    const shuffled = palette.paints.map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]);
+    const parts = TUBES.map(() => 0);
+    for (const [, k] of shuffled.slice(0, Math.random() < 0.5 ? 2 : 3)) parts[k] = 1 + Math.floor(Math.random() * 4);
+    picker.forget();
+    aim([1, 3, 5].map((i) => parseInt(mixHex(parts).slice(i, i + 2), 16)));
+    if (matchMedia('(max-width: 720px)').matches) closePicker();
+  });
+
+  $('[data-stop]').addEventListener('click', () => {
+    target = null;
+    picker.forget();
+    matchPanel.hidden = true;
+    matchButton.setAttribute('aria-expanded', 'false');
+    refresh();
+    matchButton.focus({ preventScroll: true });
+  });
+
+  function showScore() {
+    scoreLine.hidden = !target;
+    swatch.classList.toggle('matching', !!target);
+    if (!target) return;
+    swatch.style.setProperty('--target', `rgb(${target})`);
+    let text;
+    let matched = false;
+    if (hint) text = hint;
+    else if (!pile) text = 'Mix this color.';
+    else if (!pile.settled) text = 'Mix the pile to see how close it is.';
+    else {
+      const result = compare(pile.amounts, target);
+      matched = result.matched;
+      text = matched ? `${result.score}% match. You got it!` : `${result.score}% match. Make it ${result.ways.join(' and ')}.`;
+    }
+    if (score.textContent !== text) score.textContent = text;
+    hintButton.hidden = matched || !!hint;
+  }
+
+  hintButton.addEventListener('click', () => {
+    const name = (k) => TUBES[k].name.toLowerCase();
+    const best = closest(target, palette.paints);
+    const warning = best.off > REACH ? ' This palette may not get all the way there.' : '';
+    if (!pile) hint = `Start with ${name(best.parts.indexOf(Math.max(...best.parts)))}.${warning}`;
+    else {
+      const now = compare(pile.amounts, target);
+      const next = nextPart(pile.amounts, target, palette.paints);
+      if (next !== null) hint = `Try one more part of ${name(next)}.${warning}`;
+      else if (now.off > best.off + 0.02) hint = 'One more part of anything overshoots. Make a bigger pile in the same ratio, so each part counts for less.';
+      else hint = 'This is about as close as this palette gets.';
+    }
+    refresh();
+    say.parentElement.focus({ preventScroll: true });
+  });
+
+  // ---- Tints and undertones ------------------------------------------------
+  let tested = '';
+  function showTints() {
+    if (!pile?.settled) return;
+    const white = palette.paints[0]; // every palette starts with its white
+    const key = `${pile.hex} ${white}`;
+    if (key === tested) return;
+    tested = key;
+    const total = sum(pile.parts);
+    tintList.replaceChildren(
+      ...TINTS.map((n) => {
+        const parts = toParts(pile.parts.map((v, k) => v + (k === white ? n * total : 0)));
+        const item = $('[data-tint-card]').content.cloneNode(true).firstElementChild;
+        const whole = sum(parts);
+        dab(item.querySelector('canvas'), parts.map((v) => (v / whole) * 1.4), 92, 72, 3.1);
+        item.querySelector('span').textContent = n ? `1 to ${n}` : 'Full';
+        item.title = describe(parts);
+        item.setAttribute('aria-label', `Save ${n ? `the 1 to ${n} tint` : 'the full color'}: ${describe(parts)}`);
+        item.addEventListener('click', () => save(parts));
+        return item;
+      }),
+    );
+    // A drawdown: the paint pulled across a white card until it is almost gone.
+    const context = film.getContext('2d');
+    const { width, height } = film;
+    const image = context.createImageData(width, height);
+    const shades = Array.from({ length: 128 }, (_, i) => filmRgb(pile.amounts, 2.4 * (i / 127) ** 2.2 + 0.0005));
+    const streaks = Array.from({ length: height }, (_, y) => 0.07 * Math.sin(y * 0.8) * Math.sin(y * 0.23 + 1) + 0.09 * (Math.random() - 0.5));
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const along = x / width;
+        const depth = Math.min(1, Math.max(0, 1.04 - along * 1.05 + streaks[y] * (0.3 + along)));
+        const rgb = shades[Math.round(depth * 127)];
+        const to = (y * width + x) * 4;
+        for (let c = 0; c < 3; c++) image.data[to + c] = rgb[c];
+        image.data[to + 3] = 255;
+      }
+    context.putImageData(image, 0, 0);
+  }
+
+  tintButton.addEventListener('click', () => {
+    tintPanel.hidden = !tintPanel.hidden;
+    tintButton.setAttribute('aria-expanded', String(!tintPanel.hidden));
+    refresh();
   });
 
   /** Mix the last pile without a pointer. */
@@ -325,7 +554,7 @@ export function mountMixer(root) {
         board.endStroke();
         measure();
       } else stirring = requestAnimationFrame(step);
-      board.render(context);
+      draw();
     };
     stirring = requestAnimationFrame(step);
   }
@@ -355,21 +584,26 @@ export function mountMixer(root) {
   });
 
   // ---- Recipes -------------------------------------------------------------
-  const keep = () => {
-    try {
-      localStorage.setItem(STORE, JSON.stringify(saved));
-    } catch {
-      // Private browsing can refuse. The list still works until the page closes.
-    }
-  };
+  function save(parts) {
+    const code = toCode(parts);
+    const name = describe(parts);
+    saved = [{ code, hex: mixHex(parts), name }, ...saved.filter((mix) => mix.code !== code)];
+    writeMixes(saved);
+    drawList();
+    refresh();
+    status.textContent = `Saved below, in this browser: ${name}.`;
+  }
 
   /** Lay a recipe's paints down side by side, ready to mix. */
   function lay(parts) {
     if (stirring) return;
     if (pile) remember();
+    board.dirt = parts.map(() => 0);
     board.clear();
-    loads = 0;
-    color = -1;
+    emptyKnife();
+    // Put out a palette that has these paints, if the current one doesn't.
+    const holds = (names) => parts.every((n, k) => !n || names.includes(TUBES[k].name));
+    if (!holds(palette.paints.map((k) => TUBES[k].name))) setPalette(PALETTES.find((one) => holds(one.paints))?.id ?? palette.id);
     const order = parts.map((n, k) => [n, k]).filter(([n]) => n).sort((a, b) => b[0] - a[0]);
     const cx = board.width / 2,
       cy = board.height / 2;
@@ -406,11 +640,11 @@ export function mountMixer(root) {
   function drawList() {
     recipes.hidden = !saved.length;
     list.replaceChildren(
-      ...saved.map((code) => {
+      ...saved.map(({ code, hex, name }) => {
         const parts = fromCode(code);
         const item = card.content.cloneNode(true).firstElementChild;
-        const name = describe(parts);
-        item.querySelector('[data-color]').style.background = mixHex(parts);
+        item.querySelector('[data-color]').style.background = hex;
+        item.querySelector('[data-paint-with]').href = `/experiments/wet-paint#paint=${code}`;
         item.querySelector('[data-name]').textContent = name;
         item.querySelector('[data-parts]').replaceChildren(...drawDots(parts));
         const on = (selector, does) => {
@@ -425,8 +659,8 @@ export function mountMixer(root) {
         });
         on('[data-share]', () => share(parts));
         on('[data-remove]', () => {
-          saved = saved.filter((other) => other !== code);
-          keep();
+          saved = saved.filter((mix) => mix.code !== code);
+          writeMixes(saved);
           drawList();
           refresh();
           (list.querySelector('button') ?? canvas).focus({ preventScroll: true });
@@ -436,22 +670,15 @@ export function mountMixer(root) {
     );
   }
 
-  saveButton.addEventListener('click', () => {
-    if (!pile?.mixed) return;
-    saved = [toCode(pile.parts), ...saved];
-    keep();
+  saveButton.addEventListener('click', () => pile?.mixed && save(pile.parts));
+  onMixes(() => {
+    saved = readMixes().filter(({ code }) => fromCode(code));
     drawList();
     refresh();
-    status.textContent = 'Recipe saved below, in this browser.';
   });
 
-  try {
-    const stored = JSON.parse(localStorage.getItem(STORE) ?? '[]');
-    // Skip anything that no longer matches the starter set.
-    if (Array.isArray(stored)) saved = stored.filter((code) => fromCode(code));
-  } catch {
-    saved = [];
-  }
+  palettes.replaceChildren(...PALETTES.map(({ id, name }) => new Option(name, id)));
+  setPalette(PALETTES[0].id);
   drawList();
 
   const openLink = () => {
@@ -459,7 +686,6 @@ export function mountMixer(root) {
     const parts = shared && fromCode(shared[1].replace(/%2c/gi, ',')); // some apps encode the commas
     if (parts) lay(parts);
   };
-  refresh();
   openLink();
   addEventListener('hashchange', openLink);
 }

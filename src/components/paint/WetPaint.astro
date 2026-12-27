@@ -70,7 +70,7 @@ const STARTERS = [
         <svg viewBox="0 0 16 8" aria-hidden="true"><path d="M2 2l6 4 6-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
       <div class="tray" id="paint-tray" role="group" aria-label="Paint box" data-tray>
-        <fieldset class="colors">
+        <fieldset class="colors" data-colors>
           <legend>Color</legend>
           {
             PAINTS.map(([name, hex], i) => (
@@ -249,6 +249,10 @@ const STARTERS = [
   .colors label {
     width: auto;
     height: 38px;
+  }
+  /* Your own mixes are squares, so they stand apart from the tubes. */
+  .colors :global(.mix i) {
+    border-radius: 7px;
   }
   .colors i {
     width: 26px;
