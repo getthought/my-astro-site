@@ -18,7 +18,7 @@ You learn to mix paint by mixing paint. Color charts tell you the answer, so thi
 
 - **Match the elephant.** Choose Match a color, pick a pink from the painting, and see how close you can get. Your own photos work too.
 - **Two greens.** Mix lemon yellow with cerulean, then cadmium yellow with ultramarine. One is bright and the other is olive.
-- **Four paints only.** Switch to Anders Zorn's palette. It has no blue, so see what ivory black does with white and yellow ochre.
+- **Four paints only.** Switch to Anders Zorn's palette. It has no blue, so see what ivory black does with white and yellow ochre. There are [recipes to start from](/experiments/paint-mixer/zorn-palette/).
 - **A black of your own.** Mix ultramarine and burnt umber, then open Tints to see which way it leans.
 - **Forget to wipe.** The knife carries a little of the last mix into the next one, as a real one does. The rag is in the corner.
 
