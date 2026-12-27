@@ -2,6 +2,7 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
+import { heldTool } from './held-tool.js';
 import { PAINT_TAB, onMixes, readMixes } from './mixes.js';
 import { PAINTS } from './paints.js';
 import { sketchPhoto } from './photo-sketch.js';
@@ -506,6 +507,30 @@ export function mountPaint(root) {
       hint.classList.remove('gone');
       if (!stay) quiet = setTimeout(() => hint.classList.add('gone'), 2600);
     }
+    // The brush or knife shows where it paints: always under a mouse, and only while painting for a finger or pen.
+    const toolArt = $('[data-tool]');
+    const tool = heldTool(toolArt);
+    let facing = [1, 0]; // which way the tip's wide edge last pointed
+    function hold(e, b) {
+      const mouse = e.pointerType === 'mouse';
+      if (!b && !mouse) return;
+      if (b && b !== brushes.values().next().value) return; // with several fingers down, follow the first
+      const tip = b?.tip ?? TIPS[picked('tip')][1],
+        box = canvas.getBoundingClientRect();
+      if (b?.set) facing = [-b.dir[1], -b.dir[0]]; // the paint's y axis runs up, the screen's runs down
+      const slant = (tip.slant * Math.PI) / 180;
+      toolArt.classList.toggle('by-mouse', mouse);
+      tool.show({
+        x: e.clientX - box.left,
+        y: e.clientY - box.top,
+        tip,
+        radius: b?.radius ?? SIZES[picked('size')],
+        color: colors[b?.paint ?? picked('paint')],
+        axis: tip.turn ? facing : [Math.cos(slant), -Math.sin(slant)],
+        touch: !mouse,
+      });
+    }
+    canvas.addEventListener('pointerleave', () => tool.hide());
     let touched = false;
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
@@ -525,11 +550,15 @@ export function mountPaint(root) {
       b.y = e.clientY - box.top;
       brushes.set(e.pointerId, b);
       dab(b, b.x, b.y);
+      hold(e, b);
       wake();
     });
     canvas.addEventListener('pointermove', (e) => {
       const b = brushes.get(e.pointerId);
-      if (!b) return;
+      if (!b) {
+        hold(e);
+        return;
+      }
       const all = e.getCoalescedEvents?.() ?? [];
       const box = canvas.getBoundingClientRect();
       for (const m of all.length ? all : [e]) {
@@ -541,6 +570,7 @@ export function mountPaint(root) {
         b.moved = true;
         dab(b, b.x, b.y);
       }
+      hold(e, b);
       wake();
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
@@ -548,6 +578,7 @@ export function mountPaint(root) {
         const b = brushes.get(e.pointerId);
         if (!b) return;
         brushes.delete(e.pointerId);
+        if (e.pointerType !== 'mouse') tool.hide();
         if (b.skin) {
           free(b.skin.now);
           free(b.skin.next);
