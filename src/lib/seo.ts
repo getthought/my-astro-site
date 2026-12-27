@@ -2,7 +2,7 @@ import type { Piece } from './pieces';
 
 export const siteName = 'getthought';
 export const siteDescription =
-  'A playground for painting, design and code by Gabe. Paint with thick wet paint, mix real pigments and find a pink elephant in the dark.';
+  'A playground for painting, design and code by Gabe Hough. Paint with thick wet paint, mix real pigments and find a pink elephant in the dark.';
 
 /** Structured data links the pages to one site and one person through these ids. */
 const siteId = (site: URL) => new URL('/#site', site).href;
@@ -11,7 +11,7 @@ const gabeId = (site: URL) => new URL('/about/#gabe', site).href;
 export const personData = (site: URL) => ({
   '@type': 'Person',
   '@id': gabeId(site),
-  name: 'Gabe',
+  name: 'Gabe Hough',
   url: new URL('/about/', site).href,
   jobTitle: 'Web designer and developer',
 });
