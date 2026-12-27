@@ -3,7 +3,8 @@
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
 import { heldTool } from './held-tool.js';
-import { PAINT_TAB, onMixes, readMixes } from './mixes.js';
+import { fetchPainting, forgetPainting, keepPainting, keptPainting, tidyPaintings } from './kept-painting.js';
+import { onMixes, readMixes } from './mixes.js';
 import { PAINTS } from './paints.js';
 import { sketchPhoto } from './photo-sketch.js';
 
@@ -267,7 +268,7 @@ export function mountPaint(root) {
 
     let W = 0,
       H = 0,
-      scale = 1,
+      scale = 0, // paint cells per CSS px
       wet,
       dry,
       grip,
@@ -349,7 +350,7 @@ export function mountPaint(root) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
       // Keep the scale chosen at load, so paint already on the page stays the same size.
-      if (!wet) scale = Math.min(dpr, Math.sqrt(MAX_CELLS / (cw * ch)));
+      if (!scale) scale = Math.min(dpr, Math.sqrt(MAX_CELLS / (cw * ch)));
       root.style.setProperty('--header', `${headerDepth()}px`); // open panels stay clear of it
       // An untouched drawing refits the new size. A painted one stays put under its paint.
       if (page && !painted) place(page);
@@ -607,6 +608,7 @@ export function mountPaint(root) {
         if (!b) return;
         if (++strokes === NUDGE) say('Happy with it? Press Finish & share to save it or show someone.');
         brushes.delete(e.pointerId);
+        changed();
         if (e.pointerType !== 'mouse') tool.hide();
         if (b.skin) {
           free(b.skin.now);
@@ -672,6 +674,7 @@ export function mountPaint(root) {
       }
       finishButton.disabled = !page && !painted;
       dryButton.disabled = !damp;
+      changed();
     }
     // How far the site header hangs over the top of the sheet.
     const headerDepth = () => {
@@ -799,13 +802,18 @@ export function mountPaint(root) {
     onMixes(showMixes);
     addEventListener('hashchange', showMixes);
     addEventListener('pageshow', (e) => e.persisted && showMixes());
-    // Leaving would lose a painting, so once there is one the mixer opens in its own tab. New colors still turn up here.
-    mixLink.addEventListener('click', () => {
-      const keep = touched || !!page;
-      mixLink.target = keep ? '_blank' : '';
-      mixLink.rel = keep ? 'opener' : '';
-      if (keep) window.name = PAINT_TAB;
+    // The mixer is another page, so put the painting away before leaving for it.
+    let leaveAnyway = false;
+    mixLink.addEventListener('click', async (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || leaveAnyway || (!touched && !page)) return;
+      e.preventDefault();
+      if (await keep()) location.href = mixLink.href;
+      else {
+        leaveAnyway = true;
+        say("This browser can't keep your painting while you're away. Save it with Finish & share first, or press again to go.", true);
+      }
     });
+
     // The brush button wears the brush it will paint with.
     function showBrush() {
       const tip = $('input[name="tip"]:checked'),
@@ -1237,19 +1245,159 @@ export function mountPaint(root) {
     }
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
-      hint.textContent = 'The paint stopped. Reload the page to start again.';
+      hint.textContent = keptPainting() ? 'The paint stopped. Reload the page to get your painting back.' : 'The paint stopped. Reload the page to start again.';
       hint.classList.remove('gone');
     });
 
-    resize();
-    script = opening();
-    painted = damp = true;
-    refresh();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      while (script.length) advance();
-      for (let i = 0; i < 300; i++) step();
-      show();
+    // ---- Keeping the painting through a trip to the mixer or a reload ----
+    let unsaved = false,
+      saving = Promise.resolve(true),
+      soon = 0;
+    // Save shortly after the brush comes to rest, so there is little left to do when the page goes away.
+    function changed() {
+      unsaved = true;
+      clearTimeout(soon);
+      soon = setTimeout(() => (brushes.size ? changed() : keep()), 2500);
     }
+    /** Resolves to whether the painting is safely stored. */
+    function keep() {
+      clearTimeout(soon);
+      return (saving = saving.then(async (stored) => {
+        if (!unsaved) return stored;
+        try {
+          unsaved = false;
+          if (!page && !(painted && touched)) await forgetPainting();
+          else await store();
+          return true;
+        } catch {
+          unsaved = true;
+          return false;
+        }
+      }));
+    }
+    async function store() {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, wet.now.fbo);
+      // Half floats are what the layers hold, but not every graphics card will hand them over.
+      const half = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.HALF_FLOAT && gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) === gl.RGBA;
+      const read = (l) => {
+        const cells = new (half ? Uint16Array : Float32Array)(l.w * l.h * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo);
+        gl.readPixels(0, 0, l.w, l.h, gl.RGBA, half ? gl.HALF_FLOAT : gl.FLOAT, cells);
+        return cells;
+      };
+      const painting = {
+        w: W,
+        h: H,
+        scale,
+        half,
+        wet: read(wet.now),
+        dry: read(dry.now),
+        painted,
+        damp,
+        lines,
+        color: colors[picked('paint')],
+        size: picked('size'),
+        tip: picked('tip'),
+      };
+      const small = document.createElement('canvas');
+      small.width = 144;
+      small.height = 108;
+      const k = Math.max(small.width / canvas.width, small.height / canvas.height),
+        c = small.getContext('2d');
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(canvas, (small.width - canvas.width * k) / 2, (small.height - canvas.height * k) / 2, canvas.width * k, canvas.height * k);
+      if (gl.isContextLost()) throw new Error('nothing to read');
+      if (page) {
+        const { img, ...rest } = page;
+        // A starter drawing can be fetched again. A sketch only exists here.
+        if (page.photo) page.blob = rest.blob ??= await new Promise((done) => img.toBlob(done));
+        painting.page = rest;
+      }
+      await keepPainting(painting, small.toDataURL('image/jpeg', 0.8));
+    }
+    // A sketch starts out as a canvas, and browsers shrink those a little differently from pictures.
+    function onCanvas(img) {
+      const sheet = document.createElement('canvas');
+      sheet.width = img.naturalWidth;
+      sheet.height = img.naturalHeight;
+      sheet.getContext('2d').drawImage(img, 0, 0);
+      return sheet;
+    }
+    async function bringBack() {
+      const kept = await fetchPainting();
+      if (!kept) return false;
+      let drawing = null;
+      if (kept.page) {
+        const img = new Image(),
+          url = kept.page.blob ? URL.createObjectURL(kept.page.blob) : kept.page.src;
+        img.src = url;
+        // Without its drawing, the paint still comes back.
+        drawing = await img.decode().then(
+          () => ({ ...kept.page, img: kept.page.blob ? onCanvas(img) : img }),
+          () => null,
+        );
+        if (kept.page.blob) URL.revokeObjectURL(url);
+      }
+      // Start the sheet again at the scale it was painted at, then lay the paint back down.
+      for (const l of [wet.now, wet.next, dry.now, dry.next]) free(l);
+      wet = dry = null;
+      W = H = 0;
+      scale = kept.scale;
+      ({ painted, damp, lines } = kept);
+      page = drawing;
+      touched = true;
+      resize();
+      for (const [cells, to] of [
+        [kept.wet, wet],
+        [kept.dry, dry],
+      ]) {
+        const from = layer(kept.w, kept.h);
+        gl.bindTexture(gl.TEXTURE_2D, from.tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, kept.w, kept.h, 0, gl.RGBA, kept.half ? gl.HALF_FLOAT : gl.FLOAT, cells);
+        run('copy', to.now, { src: from, off: [0, kept.h - H] });
+        free(from);
+      }
+      $(`input[name="size"][value="${kept.size}"]`).checked = true;
+      $(`input[name="tip"][value="${kept.tip}"]`).checked = true;
+      showBrush();
+      showMixes();
+      // A mix sent over from the mixer goes on the brush. Otherwise it is the color from before.
+      const sent = location.hash.startsWith('#paint='),
+        before = colors.indexOf(kept.color);
+      if (!sent && before >= 0) {
+        shelf.querySelector(`input[value="${before}"]`).checked = true;
+        $('[data-loaded]').style.background = kept.color;
+      }
+      refresh();
+      show();
+      say(sent ? 'Your painting is back, and your mix is on the brush.' : 'Your painting is back.');
+      return true;
+    }
+    addEventListener('pagehide', keep);
+    document.addEventListener('visibilitychange', () => document.hidden && keep());
+
+    function begin() {
+      script = opening();
+      painted = damp = true;
+      refresh();
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        while (script.length) advance();
+        for (let i = 0; i < 300; i++) step();
+        show();
+      }
+    }
+    resize();
+    if (keptPainting()) {
+      root.inert = true;
+      bringBack()
+        .catch(() => false)
+        .then((back) => {
+          root.inert = false;
+          if (!back) begin();
+          wake();
+        });
+    } else begin();
+    tidyPaintings().catch(() => {});
     wake();
     new ResizeObserver(resize).observe(root);
     new IntersectionObserver(([entry]) => {
