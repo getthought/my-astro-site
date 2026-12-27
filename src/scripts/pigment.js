@@ -1,12 +1,10 @@
 // Pigment color and recipes. spectral.js supplies each paint's absorption and scattering (Kubelka-Munk)
 // across the visible spectrum; this mixes them fast enough to run for every speck of paint on the board.
 import spectral from 'spectral.js';
-import { PAINTS, PALETTES, RARE_PAINTS } from './paints.js';
+import { PAINTS, RARE_PAINTS } from './paints.js';
 
-// Every paint that appears in a palette. Amounts everywhere are lists in this order.
-export const TUBES = [...PAINTS, ...RARE_PAINTS]
-  .filter(([name]) => PALETTES.some(({ paints }) => paints.includes(name)))
-  .map(([name, hex]) => ({ name, hex, id: name.toLowerCase().replaceAll(' ', '-') }));
+// Every paint the mixer has. Amounts everywhere are lists in this order.
+export const TUBES = [...PAINTS, ...RARE_PAINTS].map(([name, hex]) => ({ name, hex, id: name.toLowerCase().replaceAll(' ', '-') }));
 export const tubeNamed = (name) => TUBES.findIndex((tube) => tube.name === name);
 export const COUNT = TUBES.length;
 const ALL = TUBES.map((_, k) => k);

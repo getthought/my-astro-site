@@ -35,6 +35,38 @@ export const RARE_PAINTS = [
   ['Bone black', '#211f1d'],
 ];
 
+// Every paint above, in the order a visitor picks from: whites, then around the color wheel, then earths and blacks.
+export const PICKING_ORDER = [
+  'Titanium white',
+  'Lead white',
+  'Lemon yellow',
+  'Lead-tin yellow',
+  'Cadmium yellow',
+  'Cadmium orange',
+  'Orange',
+  'Vermilion',
+  'Cadmium red',
+  'Alizarin crimson',
+  'Madder lake',
+  'Pink',
+  'Cobalt violet',
+  'Violet',
+  'Ultramarine',
+  'Cobalt blue',
+  'Cerulean blue',
+  'Viridian',
+  'Green',
+  'Sap green',
+  'Green earth',
+  'Yellow ochre',
+  'Red ochre',
+  'Burnt sienna',
+  'Burnt umber',
+  'Cassel earth',
+  'Bone black',
+  'Ivory black',
+];
+
 // The palettes the mixer offers. Any name from the lists above works here.
 export const PALETTES = [
   {
