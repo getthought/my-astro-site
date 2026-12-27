@@ -4,6 +4,7 @@
 
 import { PAINT_TAB, onMixes, readMixes } from './mixes.js';
 import { PAINTS } from './paints.js';
+import { sketchPhoto } from './photo-sketch.js';
 
 // ---- Things worth tuning -------------------------------------------------
 export const FIRST_PAINT = 'Orange';
@@ -15,6 +16,8 @@ export const TIPS = [
   ['Round', { wide: 1, deep: 1, power: 2, turn: true, gap: 0.2, bristles: 'M9 17c-2 5 1 9 5 12 4-3 7-7 5-12z' }],
   ['Flat', { wide: 1.15, deep: 0.3, power: 8, turn: true, gap: 0.1, bristles: 'M7 17v11h14V17z' }],
   ['Angled', { wide: 1.2, deep: 0.24, power: 8, slant: 45, gap: 0.1, bristles: 'M7 17v12l14-6v-6z' }],
+  // The knife has no bristles: it lays a smooth, thick slab, scrapes what is under it and keeps more of what it picks up.
+  ['Palette knife', { wide: 1.25, deep: 0.17, power: 10, turn: true, gap: 0.08, knife: true }],
 ];
 const DRY_SECONDS = 30; // the page stops animating this long after the last touch
 const STEPS = 4; // simulation steps per 60th of a second
@@ -51,6 +54,9 @@ export function mountPaint(root) {
     linesButton = $('[data-lines]'),
     clearButton = $('[data-clear]'),
     finishButton = $('[data-finish]'),
+    dryButton = $('[data-dry]'),
+    photoInput = $('[data-photo]'),
+    photoButton = $('[data-photo-button]'),
     finished = $('[data-finished]'),
     finishedLines = $('[data-finished-lines]');
 
@@ -86,18 +92,18 @@ export function mountPaint(root) {
       pick:
         HEAD +
         `
-    uniform sampler2D skin; uniform vec2 at; uniform float radius,seed; uniform vec3 pigment; out vec4 o;
+    uniform sampler2D skin; uniform vec2 at; uniform float radius,seed,knife; uniform vec3 pigment; out vec4 o;
     void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec2 q=(gl_FragCoord.xy/vec2(textureSize(skin,0))*2.-1.)*1.45;
       vec4 b=texelFetch(skin,p,0), w=texture(wet,(at+q*radius)/res);
       float n=noise(gl_FragCoord.xy*.45+seed*40.);
-      b.rgb=mix(b.rgb,w.rgb/max(w.a,1e-3),${f1(PICKUP)}*(.12+2.4*n*n*n)*smoothstep(.08,.8,w.a));
-      b.rgb=mix(b.rgb,pigment,.03);
+      b.rgb=mix(b.rgb,w.rgb/max(w.a,1e-3),${f1(PICKUP)}*(.12+2.4*n*n*n)*(1.+knife)*smoothstep(.08,.8,w.a));
+      b.rgb=mix(b.rgb,pigment,.03-.02*knife);
       o=b; }`,
       // Press the brush down once. A stroke is many of these close together.
       brush:
         HEAD +
         `
-    uniform sampler2D skin; uniform vec2 at,dir,axis; uniform vec3 tip; uniform float radius,load,seed,still,travel; out vec4 o;
+    uniform sampler2D skin; uniform vec2 at,dir,axis; uniform vec3 tip; uniform float radius,load,seed,still,travel,knife; out vec4 o;
     void main(){
       vec2 p=gl_FragCoord.xy, q=p-at;
       // axis runs along the wide edge of the tip; tip = half width, half depth, squareness.
@@ -111,6 +117,23 @@ export function mountPaint(root) {
       float edge=1.-smoothstep(.78+.14*rag,.98+.12*rag,r);
       float bristle=mix(smoothstep(1.-load*1.25,1.12-load,hair),1.,clamp(load*1.5-.55,0.,1.))*edge;
       vec3 paint=texture(skin,q/radius/2.9+.5).rgb;
+      if(knife>.5){
+        if(still>.5){ o=w; return; }
+        // A clean-edged slab that breaks up over the paper as the knife empties.
+        float across=dot(q,axis)/(radius*tip.x);
+        float blade=1.-smoothstep(.92,1.04,r);
+        float broken=smoothstep(1.05-load*1.15,1.3-load*1.15,noise(p/unit*.16+seed*9.)*.75+noise(p/unit*.5+seed*5.)*.35);
+        float cover=blade*mix(broken,1.,smoothstep(.62,.9,load));
+        // Paint squeezed out at the ends of the blade stands up in a ridge.
+        float want=${f1(BODY)}*(.62+.5*load+.9*smoothstep(.74,.93,abs(across))+.16*(hair-.5));
+        vec4 back=texture(wet,(p-dir*travel*2.)/res);
+        w=mix(w,back,.62*blade*smoothstep(.05,.5,back.a)*smoothstep(.02,.3,w.a));
+        w.rgb=mix(w.rgb,paint*w.a,.34*cover);
+        float a=mix(w.a,want,cover*(want>w.a?.34:.2));
+        vec3 body=w.a>1e-3?w.rgb/w.a:paint;
+        o=a>w.a?w+vec4(paint,1.)*(a-w.a):vec4(body,1.)*a;
+        return;
+      }
       if(still>.5){ float add=.05*edge*step(w.a,9.); o=w+vec4(paint,1.)*add; return; }
       // Drag what is wet along the stroke, unevenly, so it streaks instead of blurring.
       vec4 back=texture(wet,(p-dir*travel*1.6)/res);
@@ -153,6 +176,13 @@ export function mountPaint(root) {
       float dh=min(w.a,dryRate*(.35+.65*smoothstep(0.,1.5,w.a)));
       if(dh>0.) d.rgb=mix(d.rgb,w.rgb/max(w.a,1e-4),1.-exp(-COVER*dh));
       d.a=min(d.a+dh*.55,6.); o=d; }`,
+      // Dry everything at once: the whole wet layer goes into the dry one.
+      dry:
+        HEAD +
+        `out vec4 o;
+    void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 w=texelFetch(wet,p,0), d=texelFetch(dry,p,0);
+      if(w.a>0.) d.rgb=mix(d.rgb,w.rgb/max(w.a,1e-4),1.-exp(-COVER*w.a));
+      d.a=min(d.a+w.a*.55,6.); o=d; }`,
       // How well each spot of paper holds paint. Low spots become the drips.
       grain:
         HEAD +
@@ -182,6 +212,8 @@ export function mountPaint(root) {
       float line=lines*(1.-texture(outline,u).r)*mix(1.,${f1(GHOST)},smoothstep(.02,.3,coat))*(1.-smoothstep(${f1(BURY[0])},${f1(BURY[1])},coat));
       K=mix(K,toKS(vec3(.1)),line);
       vec3 col=toRGB(K);
+      // On bare paper the line is plain gray to black, which keeps soft pencil soft and edges smooth.
+      col=mix(mix(paper,vec3(.1),line),col,smoothstep(.02,.25,coat));
       vec2 g=vec2(H(u+vec2(e.x,0))-H(u-vec2(e.x,0)),H(u+vec2(0,e.y))-H(u-vec2(0,e.y)));
       vec3 n=normalize(vec3(-g*.42,1.));
       vec3 light=normalize(vec3(-.45,.65,.75));
@@ -303,6 +335,7 @@ export function mountPaint(root) {
       canvas.height = Math.round(ch * dpr);
       // Keep the scale chosen at load, so paint already on the page stays the same size.
       if (!wet) scale = Math.min(dpr, Math.sqrt(MAX_CELLS / (cw * ch)));
+      root.style.setProperty('--header', `${headerDepth()}px`); // open panels stay clear of it
       // An untouched drawing refits the new size. A painted one stays put under its paint.
       if (page && !painted) place(page);
       printPage();
@@ -355,7 +388,7 @@ export function mountPaint(root) {
     }
 
     function remember() {
-      const s = { wet: layer(W, H), dry: layer(W, H), page, painted };
+      const s = { wet: layer(W, H), dry: layer(W, H), page, painted, damp };
       run('copy', s.wet, { src: wet.now, off: [0, 0] });
       run('copy', s.dry, { src: dry.now, off: [0, 0] });
       history.push(s);
@@ -375,7 +408,7 @@ export function mountPaint(root) {
       const a = (slant * Math.PI) / 180,
         axis = turn ? [-dir[1], dir[0]] : [Math.cos(a), Math.sin(a)];
       if (!still) {
-        run('pick', b.skin.next, { skin: b.skin.now, at: [x, y], radius: r, seed: b.seed, pigment });
+        run('pick', b.skin.next, { skin: b.skin.now, at: [x, y], radius: r, seed: b.seed, pigment, knife: b.tip.knife ? 1 : 0 });
         swap(b.skin);
       }
       const x0 = Math.max(0, Math.floor(x - reach)),
@@ -396,6 +429,7 @@ export function mountPaint(root) {
         load: b.load,
         seed: b.seed,
         still: still ? 1 : 0,
+        knife: b.tip.knife ? 1 : 0,
         travel,
       });
       gl.disable(gl.SCISSOR_TEST);
@@ -464,12 +498,20 @@ export function mountPaint(root) {
 
     // ---- Input ----
     const brushes = new Map();
+    // Short messages use the same spot as the opening hint.
+    let quiet = 0;
+    function say(text, stay) {
+      clearTimeout(quiet);
+      hint.textContent = text;
+      hint.classList.remove('gone');
+      if (!stay) quiet = setTimeout(() => hint.classList.add('gone'), 2600);
+    }
     let touched = false;
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       canvas.setPointerCapture(e.pointerId);
       if (!brushes.size) remember();
-      painted = true;
+      painted = damp = true;
       openPanel(null);
       refresh();
       if (!touched) {
@@ -520,8 +562,10 @@ export function mountPaint(root) {
       free(s.wet);
       free(s.dry);
       painted = s.painted;
+      damp = s.damp;
       if (page !== s.page) {
         page = s.page;
+        showMixes();
         printPage();
       }
       refresh();
@@ -538,7 +582,7 @@ export function mountPaint(root) {
     });
     // Takes the paint off. A drawing stays, ready to color again.
     function wipe() {
-      painted = false;
+      painted = damp = false;
       for (const l of [wet.now, dry.now]) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo);
         gl.clearColor(0, 0, 0, 0);
@@ -556,6 +600,7 @@ export function mountPaint(root) {
     // ---- Starter drawings: an outline printed on the paper, to color in ----
     let page = null, // the drawing on the sheet and where it sits, or null for blank paper
       painted = false,
+      damp = false, // whether there is wet paint to dry
       lines = true, // whether the drawing's outline is showing
       choice = 0;
     // Offer only the controls that would do something.
@@ -566,6 +611,7 @@ export function mountPaint(root) {
         b.textContent = label;
       }
       finishButton.disabled = !page && !painted;
+      dryButton.disabled = !damp;
     }
     // How far the site header hangs over the top of the sheet.
     const headerDepth = () => {
@@ -593,11 +639,11 @@ export function mountPaint(root) {
       c.fillRect(0, 0, sheet.width, sheet.height);
       if (page) {
         const k = canvas.width / root.clientWidth,
-          [x, y, w, h] = DRAWN;
+          [x, y, w, h] = page.drawn;
         c.setTransform(k * page.zoom, 0, 0, k * page.zoom, k * page.x, k * page.y);
         c.drawImage(page.img, x, y, w, h);
         // On very wide sheets, carry the scenery on by mirroring it at each side.
-        for (const side of [x, x + w]) {
+        for (const side of page.photo ? [] : [x, x + w]) {
           c.save();
           c.translate(2 * side, 0);
           c.scale(-1, 1);
@@ -623,6 +669,7 @@ export function mountPaint(root) {
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       canvas.setAttribute('aria-label', page ? `${page.alt}, in outline. Drag to paint.` : 'Paper to paint on. Drag to paint.');
       for (const b of starters) b.setAttribute('aria-pressed', String((b.dataset.src ?? '') === (page?.src ?? '')));
+      photoButton.setAttribute('aria-pressed', String(!!page?.photo));
     }
     function openPanel(button) {
       for (const [b, panel] of panels) {
@@ -655,16 +702,18 @@ export function mountPaint(root) {
       const mixes = readMixes();
       // A link from the mixer names the mix to start with, which can be an old one.
       const asked = mixes.find(({ code }) => location.hash === `#paint=${code}`);
-      const shown = [...new Set([asked, ...mixes])].filter(Boolean).slice(0, MIXES);
+      // A photo's own colors come first, then the visitor's mixes in the room that is left.
+      const fromPhoto = (page?.photo ?? []).map((hex, i) => ({ hex, title: `From your photo, color ${i + 1}` }));
+      const shown = [...fromPhoto, ...new Set([asked, ...mixes])].filter(Boolean).slice(0, MIXES);
       const before = colors[picked('paint')];
-      for (const old of shelf.querySelectorAll('.mix')) old.remove();
+      for (const old of shelf.querySelectorAll('.mix, .from-photo')) old.remove();
       colors = [...PAINTS.map(([, hex]) => hex), ...shown.map(({ hex }) => hex)];
       pigments = colors.map(toPigment);
-      shown.forEach(({ hex, name }, i) => {
+      shown.forEach(({ hex, name, title }, i) => {
         const label = shelf.querySelector('label').cloneNode(true);
         const input = label.querySelector('input');
-        label.classList.add('mix');
-        label.title = `Your mix: ${name}`;
+        label.classList.add(title ? 'from-photo' : 'mix');
+        label.title = title ?? `Your mix: ${name}`;
         input.value = PAINTS.length + i;
         input.ariaLabel = label.title;
         input.checked = false;
@@ -709,33 +758,72 @@ export function mountPaint(root) {
             await img.decode();
           } catch {
             if (mine !== choice) return;
-            hint.textContent = "That drawing didn't load. Try it again.";
-            hint.classList.remove('gone');
             openPanel(null);
+            say("That drawing didn't load. Try it again.", true);
             return;
           }
           if (mine !== choice) return; // another one was picked while this loaded
-          next = { img, src, alt, name, frame: frame.split(' ').map(Number) };
+          next = { img, src, alt, name, frame: frame.split(' ').map(Number), drawn: DRAWN };
         }
-        script = [];
-        // Undo brings back the old drawing and the paint that was on it.
-        remember();
-        page = next;
-        lines = true;
-        if (page) hint.classList.add('gone');
-        wipe();
-        refresh();
-        if (page) place(page); // after refresh, which can change the paint box's height
-        printPage();
-        show();
-        openPanel(null);
-        drawingsButton.focus({ preventScroll: true });
+        turnTo(next);
       });
+    function turnTo(next) {
+      script = [];
+      // Undo brings back the old drawing and the paint that was on it.
+      remember();
+      page = next;
+      lines = true;
+      if (page) hint.classList.add('gone');
+      wipe();
+      showMixes(); // a photo brings its own colors
+      refresh();
+      if (page) place(page); // after those, which can change the paint box's height
+      printPage();
+      show();
+      openPanel(null);
+      drawingsButton.focus({ preventScroll: true });
+    }
+    // Your own photo, as a light sketch. It is read here in the browser and never uploaded.
+    photoButton.addEventListener('click', () => photoInput.click());
+    photoInput.addEventListener('change', async () => {
+      const file = photoInput.files[0];
+      photoInput.value = ''; // so the same photo can be picked again
+      if (!file) return;
+      const mine = ++choice;
+      openPanel(null);
+      say('Sketching your photo.', true);
+      await new Promise((done) => setTimeout(done, 60)); // let that message show before the heavy work
+      try {
+        const { sheet, colors: found } = await sketchPhoto(file);
+        if (mine !== choice) return;
+        const { width: w, height: h } = sheet;
+        turnTo({ img: sheet, src: 'photo', photo: found, alt: 'A sketch of your photo', name: 'photo', frame: [-w * 0.015, 0, w * 1.03, h], drawn: [0, 0, w, h] });
+        say("Your photo's main colors are in the paint box.");
+      } catch {
+        if (mine === choice) say("This browser can't open that file. Try a JPEG or PNG.", true);
+      }
+    });
 
     linesButton.addEventListener('click', () => {
       lines = !lines;
       refresh();
       show();
+    });
+
+    dryButton.addEventListener('click', () => {
+      // Let the opening strokes land first.
+      for (const next of script) if (next) dab(...next);
+      script = [];
+      remember();
+      run('dry', dry.next);
+      swap(dry);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, wet.now.fbo);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      damp = false;
+      refresh();
+      show();
+      say('Dry. New paint goes on top without mixing.');
     });
 
     // ---- The finished painting: on its own, to save, print or share ----
@@ -960,7 +1048,7 @@ export function mountPaint(root) {
 
     resize();
     script = opening();
-    painted = true;
+    painted = damp = true;
     refresh();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       while (script.length) advance();

@@ -2,18 +2,29 @@
 // The wet paint toy. It fills whatever box it is put in.
 import { PAINTS } from '../../scripts/paints.js';
 import { FIRST_PAINT, FIRST_SIZE, SIZES, TIPS } from '../../scripts/wet-paint.js';
+import bouquet from '../../assets/starters/bouquet.svg?url';
+import canal from '../../assets/starters/canal.svg?url';
 import cat from '../../assets/starters/cat.svg?url';
 import fox from '../../assets/starters/fox.svg?url';
+import hills from '../../assets/starters/hills.svg?url';
+import koi from '../../assets/starters/koi.svg?url';
+import peacock from '../../assets/starters/peacock.svg?url';
 import toucan from '../../assets/starters/toucan.svg?url';
 import whale from '../../assets/starters/whale.svg?url';
 
-// Every drawing shares one viewBox, with scenery well past the animal to fill wide and tall screens.
+// Every drawing shares one viewBox, with scenery well past the subject to fill wide and tall screens.
 // frame: the x, y, width and height that must stay in view.
 const STARTERS = [
   { name: 'Fox', src: fox, alt: 'A fox in snowy mountains', frame: '60 60 880 820' },
   { name: 'Whale', src: whale, alt: 'A whale under a sailboat', frame: '60 -130 880 1010' },
   { name: 'Toucan', src: toucan, alt: 'A toucan in the jungle', frame: '60 40 880 840' },
   { name: 'Cat', src: cat, alt: 'A cat on a rooftop at night', frame: '60 -20 880 900' },
+  // More detailed, for people who want to take their time.
+  { name: 'Koi', src: koi, alt: 'Two koi circling among lily pads and lotus flowers', frame: '60 60 900 820' },
+  { name: 'Flowers', src: bouquet, alt: 'A vase of peonies, dahlias and anemones on a table', frame: '60 10 880 910' },
+  { name: 'Canal', src: canal, alt: 'A gondola on a canal lined with old houses', frame: '60 80 880 850' },
+  { name: 'Peacock', src: peacock, alt: 'A peacock with its tail fanned out in a garden', frame: '20 120 960 800' },
+  { name: 'Hills', src: hills, alt: 'Sunflowers below a farmhouse in rolling hills', frame: '40 0 920 960' },
 ];
 ---
 
@@ -33,6 +44,11 @@ const STARTERS = [
           </button>
         ))
       }
+      <button type="button" class="photo" aria-pressed="false" data-photo-button>
+        <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 5h5l2-3h6l2 3h5v13H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><circle cx="12" cy="11" r="4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
+        Sketch your own photo
+      </button>
+      <input type="file" accept="image/*" aria-label="Your photo" hidden data-photo />
     </div>
     <div class="panel brush" id="paint-brush" role="group" aria-label="Brush" data-brush hidden>
       <fieldset class="tips">
@@ -43,9 +59,19 @@ const STARTERS = [
               <input type="radio" name="tip" value={i} aria-label={name} checked={i === 0} />
               <i>
                 <svg viewBox="0 0 28 32" aria-hidden="true">
-                  <path d="M12 1h4l1 9h-6z" fill="#c9a36b" />
-                  <path d="M9 10h10l1 7H8z" fill="#9a9ca3" />
-                  <path d={tip.bristles} fill="currentColor" />
+                  {tip.knife ? (
+                    <Fragment>
+                      <path d="M12 1h4l1 9h-6z" fill="#c9a36b" />
+                      <path d="M13 10h2v4h-2z" fill="#9a9ca3" />
+                      <path d="M14 13c5 4 6 9 0 18-6-9-5-14 0-18z" fill="currentColor" />
+                    </Fragment>
+                  ) : (
+                    <Fragment>
+                      <path d="M12 1h4l1 9h-6z" fill="#c9a36b" />
+                      <path d="M9 10h10l1 7H8z" fill="#9a9ca3" />
+                      <path d={tip.bristles} fill="currentColor" />
+                    </Fragment>
+                  )}
                 </svg>
               </i>
             </label>
@@ -94,6 +120,7 @@ const STARTERS = [
           <button type="button" aria-expanded="false" aria-controls="paint-drawings" data-drawings-toggle>Drawings</button>
           <button type="button" data-lines hidden>Hide lines</button>
           <button type="button" data-undo disabled>Undo</button>
+          <button type="button" data-dry disabled>Dry</button>
           <button type="button" data-clear>Clear</button>
           <button type="button" class="main" data-finish disabled>Finish</button>
         </div>
@@ -138,9 +165,11 @@ const STARTERS = [
   .dock {
     --rim: 20px;
     position: absolute;
-    inset: auto 12px var(--rim);
-    display: grid;
-    justify-items: center;
+    inset: max(8px, var(--header, 0px)) 12px var(--rim);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
     gap: 16px;
     pointer-events: none;
   }
@@ -156,6 +185,7 @@ const STARTERS = [
   }
   /* The tab rides on top of the paint box. Sliding the box down leaves only the tab, on the bottom edge. */
   .box {
+    flex: none;
     --tab: 28px;
     display: grid;
     justify-items: center;
@@ -226,7 +256,11 @@ const STARTERS = [
   .hint[hidden] {
     display: none;
   }
+  /* On a short sheet an open panel scrolls instead of running off the top. */
   .panel {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 8px;
     border: 1px solid var(--color-line);
     border-radius: 14px;
@@ -240,6 +274,23 @@ const STARTERS = [
     display: grid;
     grid-template-columns: repeat(5, 112px);
     gap: 4px;
+  }
+  .photo {
+    grid-column: 1 / -1;
+  }
+  .drawings .photo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 44px;
+    border: 1px solid var(--color-line);
+  }
+  .drawings .photo[aria-pressed='true'] {
+    border-color: var(--color-ink);
+  }
+  .photo svg {
+    width: 22px;
   }
   .brush {
     display: grid;
@@ -298,6 +349,10 @@ const STARTERS = [
   /* Your own mixes are squares, so they stand apart from the tubes. */
   .colors :global(.mix i) {
     border-radius: 7px;
+  }
+  /* Colors from a photo are little prints. */
+  .colors :global(.from-photo i) {
+    border-radius: 2px;
   }
   .colors i {
     width: 26px;
@@ -505,11 +560,23 @@ const STARTERS = [
       padding: 0 7px;
       font-size: 0.875rem;
     }
-    /* With a drawing up there is one button too many for a row, so make two even ones. */
-    .actions:has([data-lines]:not([hidden])) {
+    /* Too many buttons for one row, so make two even ones, with or without Hide lines. */
+    .actions {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       width: 100%;
+    }
+    .actions:has([data-lines]:not([hidden])) {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .actions:has([data-lines]:not([hidden])) .main {
+      grid-column: span 2;
+    }
+    .actions button {
+      padding: 0 4px;
+    }
+    .caret {
+      display: none;
     }
     .brush-now {
       justify-content: center;
