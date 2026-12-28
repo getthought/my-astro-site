@@ -871,6 +871,7 @@ export function mountPaint(root) {
       shown.forEach(({ hex, name, title }, i) => {
         const label = shelf.querySelector('label').cloneNode(true);
         const input = label.querySelector('input');
+        label.classList.remove('no-tints');
         label.classList.add(title ? 'from-photo' : 'mix');
         label.title = title ?? `Your mix: ${name}`;
         input.value = PAINTS.length + i;
@@ -894,7 +895,10 @@ export function mountPaint(root) {
       root,
       shelf,
       say,
-      opening: () => openPanel(null),
+      opening: () => {
+        openPanel(null);
+        hint.classList.add('gone'); // the strip would cover part of it
+      },
       colorAt: (input) => {
         const i = +input.value,
           mix = shown[i - PAINTS.length];
@@ -923,15 +927,11 @@ export function mountPaint(root) {
       say(`On your brush: ${of} with ${white} ${white === 1 ? 'part' : 'parts'} white.`);
       return input;
     }
-    // Holding a color isn't something people would guess, so mention it the first time they pick one.
-    shelf.addEventListener('change', showResting);
-    shelf.addEventListener(
-      'change',
-      () => {
-        if (!tints.isOpen()) say('Hold a color to see its tints.');
-      },
-      { once: true },
-    );
+    shelf.addEventListener('change', (e) => {
+      showResting();
+      // People wouldn't guess that a color has tints, so show them. An open panel would be in the way.
+      if (panels.every(([, panel]) => panel.hidden)) tints.peekAt(e.target);
+    });
     addEventListener('pageshow', (e) => e.persisted && showMixes());
     // The mixer is another page, so put the painting away before leaving for it.
     let leaveAnyway = false;
