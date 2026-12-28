@@ -12,6 +12,7 @@ export const GET: APIRoute = async ({ site }) => {
       data.fullscreen ? [`/experiments/${id}/`, `/experiments/${id}/notes/`] : [`/experiments/${id}/`],
     ),
     '/experiments/paint-mixer/zorn-palette/',
+    '/experiments/paint-mixer/van-gogh-palette/',
     ...(art.length > 0 ? ['/art/', ...art.map(({ id }) => `/art/${id}/`)] : []),
     ...(posts.length > 0 ? ['/writing/', ...posts.map(({ id }) => `/writing/${id}/`)] : []),
   ];

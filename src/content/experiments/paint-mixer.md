@@ -19,9 +19,10 @@ You learn to mix paint by mixing paint. Color charts tell you the answer, so thi
 - **Match the elephant.** Choose Match a color, pick a pink from the painting, and see how close you can get. Your own photos work too.
 - **Two greens.** Mix lemon yellow with cerulean, then cadmium yellow with ultramarine. One is bright and the other is olive.
 - **Four paints only.** Switch to Anders Zorn's palette. It has no blue, so see what ivory black does with white and yellow ochre. There are [recipes to start from](/experiments/paint-mixer/zorn-palette/).
+- **A red that fades.** Van Gogh mixed violets with a red that light destroyed, so some of them are blue today. [Try his palette](/experiments/paint-mixer/van-gogh-palette/) with that red and without it.
 - **A black of your own.** Mix ultramarine and burnt umber, then open Tints to see which way it leans.
 - **Forget to wipe.** The knife carries a little of the last mix into the next one, as a real one does. The rag is in the corner.
-- **Your own palette.** Choose Pick your own paints in the palette menu and take any 2 to 10 of the 28. Your browser remembers them.
+- **Your own palette.** Choose Pick your own paints in the palette menu and take any 2 to 10 of the 34. Your browser remembers them.
 
 ## How it works
 
@@ -30,7 +31,7 @@ You learn to mix paint by mixing paint. Color charts tell you the answer, so thi
 - **Light on ridges.** The graphics card works out how light falls across the thickness of the paint, which gives you the glints and shadows.
 - **Matching by eye.** The score compares colors in OKLab, a color space built around how different two colors look. A hint tries one more part of each paint and names the one that helps most.
 - **Undertones.** Scraped thin uses the same pigment model for a film of paint with a white card showing through.
-- **Painters' palettes.** [Zorn's four](https://www.naturalpigments.com/artist-materials/zorn-palette-four-colors), [Vermeer's](https://www.nationalgallery.org.uk/research/the-meaning-of-making/vermeer-and-technique/vermeers-palette) and [Rembrandt's](https://www.naturalpigments.com/artist-materials/rembrandt-van-rijn-color-palette) paints, and those found in one of [Monet's late Water Lilies](https://www.nationalgallery.org.uk/research/research-resources/technical-bulletin/monets-palette-in-the-twentieth-century-water-lilies-and-irises). Each is a selection, not everything they owned.
+- **Painters' palettes.** [Zorn's four](https://www.naturalpigments.com/artist-materials/zorn-palette-four-colors), [Vermeer's](https://www.nationalgallery.org.uk/research/the-meaning-of-making/vermeer-and-technique/vermeers-palette) and [Rembrandt's](https://www.naturalpigments.com/artist-materials/rembrandt-van-rijn-color-palette) paints, and those found in one of [Monet's late Water Lilies](https://www.nationalgallery.org.uk/research/research-resources/technical-bulletin/monets-palette-in-the-twentieth-century-water-lilies-and-irises). [Van Gogh's](https://vangoghletters.org/vg/letters/let593/letter.html) come from an order he sent from Arles and [a study of one painting](https://doi.org/10.1186/s40494-018-0181-6). Each is a selection, not everything they owned.
 - **Yours to keep.** Recipes and pictures stay in your browser. Share makes a link that lays out the same paints for someone else, and Paint with it takes a color to the [wet paint](/experiments/wet-paint/) toy.
 
 These are screen versions of real paints, so treat a recipe as a starting point. Tubes vary by brand.
