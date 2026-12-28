@@ -6,7 +6,6 @@ const LEVELS = [1, 2, 4, 8, 16]; // parts of white to one part of the color, as 
 const HOLD = 420; // how long a press takes to count as holding, in ms
 const SLIP = 10; // moving further than this first means a scroll or a drag instead
 const PEEK = 2200; // how long the tints peek out for, in ms
-const PEEK_SHARE = 0.55; // how much of the strip shows when it does
 
 /**
  * colorAt(input) gives { hex, tube, code } for a color: a tube's name, a mix's recipe, or neither for a color from a photo.
@@ -58,7 +57,7 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
     if (byKey) strip.lastElementChild.focus();
   }
 
-  /** Say that colors have tints, and let this one's slide partway out and back. Each happens once a visit. */
+  /** Say that colors have tints, and let this one's slide out and back. Each happens once a visit. */
   async function peekAt(input) {
     if (peeked) return;
     close();
@@ -75,7 +74,7 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
     peeked = true;
     show(input, made);
     strip.style.animation = 'none';
-    const out = { maxHeight: `${strip.offsetHeight * PEEK_SHARE}px` },
+    const out = { maxHeight: `${strip.offsetHeight}px` },
       away = { maxHeight: '12px' },
       easing = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -87,14 +86,15 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
     peek.cancel();
     peek = null;
   }
-  // Pressing the tints while they peek out brings up the rest. That press doesn't choose one, since they were moving.
+  // Pressing the tints while they peek out keeps them out. If they were still moving, that press doesn't choose one.
   let rising = false;
   strip.addEventListener('pointerdown', () => {
-    rising = !!peek;
+    rising = false;
     if (!peek) return;
     const { maxHeight } = getComputedStyle(strip);
     endPeek();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    rising = parseFloat(maxHeight) < strip.offsetHeight * 0.9;
+    if (!rising || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     strip.animate([{ maxHeight }, { maxHeight: `${strip.offsetHeight}px` }], { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
   });
   strip.addEventListener(
