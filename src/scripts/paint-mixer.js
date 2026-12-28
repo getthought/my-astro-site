@@ -7,7 +7,7 @@ import { keptPainting } from './kept-painting.js';
 import { onMixes, readMixes, writeMixes } from './mixes.js';
 import { mountOwnPalette, readOwn, writeOwn } from './own-palette.js';
 import { PALETTES } from './paints.js';
-import { TUBES, closest, compare, describe, filmRgb, fromCode, mixHex, nextPart, toCode, toParts, traces, tubeNamed } from './pigment.js';
+import { TUBES, closest, compare, describe, filmRgb, fromCode, inWords, mixHex, nextPart, toCode, toParts, traces, tubeNamed } from './pigment.js';
 
 // ---- Things worth tuning -------------------------------------------------
 const MOST_LOADS = 8; // parts the knife can carry
@@ -510,7 +510,7 @@ export function mountMixer(root) {
   }
 
   hintButton.addEventListener('click', () => {
-    const name = (k) => TUBES[k].name.toLowerCase();
+    const name = (k) => inWords(TUBES[k].name);
     const best = closest(target, palette.paints);
     const warning = best.off > REACH ? ' This palette may not get all the way there.' : '';
     if (!pile) hint = `Start with ${name(best.parts.indexOf(Math.max(...best.parts)))}.${warning}`;
@@ -765,6 +765,9 @@ export function mountMixer(root) {
   drawList();
 
   const openLink = () => {
+    const wanted = /^#palette=([a-z-]+)$/.exec(location.hash);
+    const offered = wanted && PALETTES.find(({ id }) => id === wanted[1]);
+    if (offered) setPalette(offered);
     const shared = /^#mix=(.+)$/.exec(location.hash);
     const parts = shared && fromCode(shared[1].replace(/%2c/gi, ',')); // some apps encode the commas
     if (parts) lay(parts);

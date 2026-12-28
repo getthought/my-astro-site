@@ -5,6 +5,8 @@ import { PAINTS, RARE_PAINTS } from './paints.js';
 
 // Every paint the mixer has. Amounts everywhere are lists in this order.
 export const TUBES = [...PAINTS, ...RARE_PAINTS].map(([name, hex]) => ({ name, hex, id: name.toLowerCase().replaceAll(' ', '-') }));
+/** A paint's name as it reads mid-sentence, where only a place keeps its capital. */
+export const inWords = (name) => name.toLowerCase().replace('prussian', 'Prussian');
 export const tubeNamed = (name) => TUBES.findIndex((tube) => tube.name === name);
 export const COUNT = TUBES.length;
 const ALL = TUBES.map((_, k) => k);
@@ -184,7 +186,7 @@ export function toParts(amounts) {
 /** The paint there is too little of to count as a part, biggest first. */
 export function traces(amounts) {
   const total = amounts.reduce((sum, v) => sum + v, 0);
-  return TUBES.map((tube, k) => [amounts[k], tube.name.toLowerCase()])
+  return TUBES.map((tube, k) => [amounts[k], inWords(tube.name)])
     .filter(([v]) => isTrace(v, total) && v / total > 0.004)
     .sort((a, b) => b[0] - a[0])
     .map(([, name]) => name);
@@ -193,7 +195,7 @@ export function traces(amounts) {
 /** "2 parts ultramarine, 1 part cadmium yellow", biggest first. */
 export const describe = (parts) =>
   parts
-    .map((n, k) => [n, TUBES[k].name.toLowerCase()])
+    .map((n, k) => [n, inWords(TUBES[k].name)])
     .filter(([n]) => n > 0)
     .sort((a, b) => b[0] - a[0])
     .map(([n, name]) => `${n} ${n === 1 ? 'part' : 'parts'} ${name}`)

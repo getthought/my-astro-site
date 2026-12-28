@@ -1,0 +1,232 @@
+---
+// A guide to Van Gogh's paints in the south of France, and the red that faded out of them.
+// Every color here is worked out by the paint mixer's own pigment model.
+import mixes from '../../../assets/pieces/van-gogh-palette.jpg';
+import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import { paletteNamed } from '../../../lib/recipes';
+
+const title = 'Try the Van Gogh palette online';
+const description =
+  'Mix ten of Van Gogh’s paints online, from chrome yellow to Prussian blue. See why his irises and bedroom walls turned from violet to blue.';
+const imageAlt =
+  'Six swirls of half-mixed paint on gray: blue with pink, yellow with green, yellow with red, blue with white, red with white, and yellow with blue';
+
+const vanGogh = paletteNamed('van-gogh');
+const { recipe } = vanGogh;
+
+const notes: Record<string, string> = {
+  'Zinc white': 'A clean, cool white. He ordered lead white too, which was called silver white.',
+  'Lemon chrome': 'The palest of the three chrome yellows he ordered.',
+  'Chrome yellow': 'The warm yellow of the sunflowers. He ordered a chrome orange as well, but this and vermilion get close to it.',
+  Vermilion: 'A hot, opaque red.',
+  'Geranium lake': 'A bright pinkish red made from a dye. Light destroys it.',
+  Ultramarine: 'A deep blue that leans violet.',
+  'Cobalt blue': 'A clearer, lighter blue, good for skies.',
+  'Prussian blue': 'Very dark and slightly green. A little goes a long way.',
+  'Emerald green': 'A bright, cool green made with arsenic. His letters call it Veronese green.',
+  Viridian: 'A deep green. His letters call this one emerald, which causes some confusion.',
+};
+
+/** A mix that has the fading red in it, beside the same mix once that red has gone. */
+function faded(name: string, text: string, others: Record<string, number>) {
+  const before = recipe(name, { ...others, 'Geranium lake': 1 });
+  const after = recipe(`${name}, faded`, others);
+  return { name, text, before, after };
+}
+const fading = [
+  faded('Irises', 'He wrote about violet irises. Today they look blue.', { 'Zinc white': 2, Ultramarine: 2 }),
+  faded('Bedroom walls', 'Pale violet when he painted them. Pale blue now.', { 'Zinc white': 8, 'Cobalt blue': 2 }),
+  faded('Pink blossom', 'With only white left behind, the pink disappears.', { 'Zinc white': 4 }),
+];
+
+const bedroom = [
+  recipe('Pale violet walls', { 'Zinc white': 8, 'Cobalt blue': 2, 'Geranium lake': 1 }),
+  recipe('Lilac doors', { 'Zinc white': 6, 'Cobalt blue': 1, 'Geranium lake': 1 }),
+  recipe('Fresh butter yellow bed', { 'Zinc white': 4, 'Chrome yellow': 3 }),
+  recipe('Bright lemon green sheets', { 'Zinc white': 6, 'Lemon chrome': 3, 'Emerald green': 1 }),
+  recipe('Scarlet blanket', { Vermilion: 3, 'Geranium lake': 1 }),
+  recipe('Orange dressing table', { 'Chrome yellow': 2, Vermilion: 1 }),
+  recipe('Blue basin', { 'Zinc white': 2, 'Cobalt blue': 1 }),
+];
+
+const opposites = [
+  [recipe('Orange', { 'Chrome yellow': 3, Vermilion: 1 }), recipe('Blue', { 'Zinc white': 1, 'Cobalt blue': 3 })],
+  [recipe('Red', { Vermilion: 3, 'Geranium lake': 1 }), recipe('Green', { 'Emerald green': 2, 'Lemon chrome': 1 })],
+  [recipe('Yellow', { 'Lemon chrome': 1, 'Chrome yellow': 1 }), recipe('Violet', { 'Zinc white': 2, Ultramarine: 2, 'Geranium lake': 1 })],
+];
+
+const darks = [
+  recipe('Nearly black', { 'Prussian blue': 2, Vermilion: 1 }),
+  recipe('Dark violet', { 'Prussian blue': 1, 'Geranium lake': 1 }),
+  recipe('Slate', { Viridian: 2, 'Geranium lake': 1 }),
+];
+---
+
+<PaletteGuide
+  title={title}
+  searchTitle="Van Gogh palette mixer: try his colors online"
+  description={description}
+  image={mixes}
+  imageAlt={imageAlt}
+  about={['Vincent van Gogh', 'Paint mixing', 'Pigments']}
+  start={{ link: '/experiments/paint-mixer/#palette=van-gogh', label: 'Mix with his ten paints' }}
+>
+  <Fragment slot="intro">
+    <p class="mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Van Gogh’s palette in the south of France was built on strong yellows, blues and greens: chrome yellow, cobalt
+      blue, ultramarine, emerald green and viridian, with vermilion for red. He also used a bright pinkish red that
+      faded, so some of his paintings have changed color.
+    </p>
+    <p class="notes mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Pick any mix below to open it in the <a href="/experiments/paint-mixer/">paint mixer</a>, with the paints on the
+      board ready to mix.
+    </p>
+  </Fragment>
+
+  <h2>Ten of his paints</h2>
+  <ul class="swatches">
+    {
+      vanGogh.paints.map(({ name, hex }) => (
+        <li>
+          <span class="swatch" style={`background:${hex}`} />
+          <h3>{name}</h3>
+          <p>{notes[name]}</p>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2>The red that disappeared</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Geranium lake fades in light. Van Gogh mixed violets from blue and red, and as the red went, the blue stayed.
+      Getty researchers found <a href="https://www.getty.edu/news/getty-investigates-color-change-of-van-goghs-irises/">traces
+      of it in <em>Irises</em></a>, which he had described as violet. The walls in <em>The Bedroom</em> changed the same
+      way, though the red there was <a href="https://colourlex.com/project/van-gogh-bedroom-in-arles">a different lake,
+      made from cochineal</a>.
+    </p>
+    <p>On the left of each pair is a mix with geranium lake. On the right is the same mix without it.</p>
+  </div>
+  <ul class="swatches wide">
+    {
+      fading.map(({ name, text, before, after }) => (
+        <li>
+          <span class="swatch pair">
+            <a href={before.link} style={`background:${before.hex}`} aria-label={`${name} with the red: ${before.parts}`} />
+            {/* Pink without its red is plain white, which has nothing to mix. */}
+            {after.parts.includes(',') ? (
+              <a href={after.link} style={`background:${after.hex}`} aria-label={`${name} without the red: ${after.parts}`} />
+            ) : (
+              <i style={`background:${after.hex}`} />
+            )}
+          </span>
+          <h3>{name}</h3>
+          <p>{text}</p>
+          <span class="parts">{before.parts}</span>
+        </li>
+      ))
+    }
+  </ul>
+  <div class="notes mt-6 max-w-[60ch]">
+    <p>
+      He knew the risk. In April 1888 he told his brother Theo that the colors Impressionism had made fashionable{' '}
+      <a href="https://vangoghletters.org/vg/letters/let595/print.html">were
+      unstable</a>, and that this was a reason to use them boldly, because time would soften them.
+    </p>
+  </div>
+
+  <h2>Mix his bedroom</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      In October 1888 he <a href="https://vangoghletters.org/vg/letters/let705/print.html">described{' '}
+      <em>The Bedroom</em> to Theo</a> color by color. These names are his, in translation. The recipes are only one way to reach
+      them with these ten paints, not a record of what he mixed.
+    </p>
+  </div>
+  <ul class="swatches">
+    {
+      bedroom.map(({ name, hex, parts, link }) => (
+        <li>
+          <a href={link}>
+            <span class="swatch" style={`background:${hex}`} />
+            <strong>{name}</strong>
+            <span class="parts">{parts}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2>Opposites side by side</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Colors from opposite sides of the color wheel make each other look stronger. Van Gogh used this on purpose. Of{' '}
+      <em>The Night Café</em> he wrote that he had tried to express “the terrible passions of humanity{' '}
+      <a href="https://www.webexhibits.org/vangogh/letter/18/533.htm">by means of red and green</a>.”
+    </p>
+  </div>
+  <ul class="swatches wide">
+    {
+      opposites.map((pair) => (
+        <li>
+          <span class="swatch pair">
+            {pair.map(({ name, hex, parts, link }) => (
+              <a href={link} style={`background:${hex}`} aria-label={`${name}: ${parts}`} />
+            ))}
+          </span>
+          <h3>{pair.map(({ name }) => name).join(' and ').replace(/ and (.)/, (_, letter) => ` and ${letter.toLowerCase()}`)}</h3>
+          {pair.map(({ name, parts }) => (
+            <span class="parts">
+              {name}: {parts}
+            </span>
+          ))}
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2>Darks without black</h2>
+  <p class="max-w-[60ch]">
+    This set has no black in it. Prussian blue and a red get close, and the dark you end up with still has some color.
+  </p>
+  <ul class="swatches">
+    {
+      darks.map(({ name, hex, parts, link }) => (
+        <li>
+          <a href={link}>
+            <span class="swatch" style={`background:${hex}`} />
+            <strong>{name}</strong>
+            <span class="parts">{parts}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2>Were these the only paints he used?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      No. This is a selection from his time in the south, and his palette changed over the years. Eight of the ten are
+      in <a href="https://vangoghletters.org/vg/letters/let593/letter.html">one order he sent from Arles in April
+      1888</a>, along with lead white, chrome orange, other red lakes and a light green. Researchers who studied{' '}
+      <em>Field with Irises near Arles</em> found <a href="https://doi.org/10.1186/s40494-018-0181-6">at least 14
+      pigments in that one painting</a>, including cobalt blue and ultramarine.
+    </p>
+    <p>
+      The greens are easy to mix up. What he called Veronese green is emerald green in English, and his “vert émeraude”{' '}
+      <a href="https://vangoghletters.org/vg/terminology.html">is viridian</a>.
+    </p>
+  </div>
+
+  <h2>How these colors were made</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Every recipe comes from the mixer, which works out how each paint absorbs and scatters light instead of averaging
+      screen colors. The starting paint colors were chosen by eye, and the faded swatches show what happens if all of the
+      geranium lake goes. They are not measurements of the paintings.
+    </p>
+    <p>
+      For a palette with only four paints, <a href="/experiments/paint-mixer/zorn-palette/">try Anders Zorn’s</a>.
+    </p>
+  </div>
+</PaletteGuide>
