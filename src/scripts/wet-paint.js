@@ -2,7 +2,7 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
-import { gripAt, keepHold, readHold, tipFrom } from './handle-hold.js';
+import { gripAt, handFor, keepHold, NEAR, readHold, tipFrom } from './handle-hold.js';
 import { heldTool } from './held-tool.js';
 import { fetchPainting, forgetPainting, keepPainting, keptPainting, tidyPaintings } from './kept-painting.js';
 import { onMixes, readMixes, writeMixes } from './mixes.js';
@@ -369,7 +369,7 @@ export function mountPaint(root) {
       printPage();
       const w = Math.max(1, Math.round(cw * scale)),
         h = Math.max(1, Math.round(ch * scale));
-      if (resting && (resting.x > cw || resting.y > ch)) layDown();
+      if (resting) resting.x > cw || resting.y > ch ? layDown() : showResting();
       if (w === W && h === H) {
         show();
         return;
@@ -545,15 +545,16 @@ export function mountPaint(root) {
     /** How a brush is held. It stays the same through a stroke. */
     function holding(tip, radius) {
       if (!side) return null;
-      const box = canvas.getBoundingClientRect(),
-        end = tray.inert ? innerHeight : $('[data-box]').getBoundingClientRect().top;
-      return { side, grip: gripAt(tip, radius), width: box.width, bottom: Math.min(box.height, end - box.top) };
+      const box = canvas.getBoundingClientRect();
+      // With the paint box open, the bottom of the paper is covered anyway, so the gap stays the same all the way down.
+      const bottom = tray.inert ? Math.min(box.height, innerHeight - box.top) : Infinity;
+      return { side, grip: gripAt(tip, radius), width: box.width, bottom, slip: [0, 0] };
     }
     /** Where a pointer puts the paint, from the top left of the paper. */
     function landing(e, box, held) {
       const x = e.clientX - box.left,
         y = e.clientY - box.top;
-      return held ? tipFrom(x, y, held) : { x, y };
+      return held ? tipFrom(x - held.slip[0], y - held.slip[1], held) : { x, y };
     }
     function hold(e, b) {
       const mouse = e.pointerType === 'mouse';
@@ -568,7 +569,7 @@ export function mountPaint(root) {
     function draw(at, { b, tip, radius, held, touch }) {
       if (b?.set) facing = [-b.dir[1], -b.dir[0]]; // the paint's y axis runs up, the screen's runs down
       const slant = (tip.slant * Math.PI) / 180;
-      if (held) resting = at;
+      if (held) resting = { x: at.x, y: at.y };
       tool.show({
         ...at,
         tip,
@@ -576,7 +577,6 @@ export function mountPaint(root) {
         color: colors[b?.paint ?? picked('paint')],
         axis: tip.turn ? facing : [Math.cos(slant), -Math.sin(slant)],
         touch,
-        grip: held?.grip,
       });
     }
     /** Redraw the brush where it lies, after a change of color, size or hand. */
@@ -585,7 +585,9 @@ export function mountPaint(root) {
       if (!side || !resting) return;
       const tip = TIPS[picked('tip')][1],
         radius = SIZES[picked('size')];
-      draw(resting, { tip, radius, held: holding(tip, radius), touch: true });
+      const held = holding(tip, radius),
+        hand = handFor(resting.x, resting.y, held);
+      draw({ ...tipFrom(hand.x, hand.y, held), ...resting }, { tip, radius, held, touch: true });
       toolArt.classList.remove('by-mouse');
     }
     canvas.addEventListener('pointerleave', (e) => {
@@ -603,7 +605,8 @@ export function mountPaint(root) {
     });
     /** Put the brush on open paper, leaning toward the hand that will take it. */
     function layDown() {
-      resting = { x: root.clientWidth / 2 - side * 30, y: headerDepth() + 60, lean: side < 0 ? 128 : 52 };
+      resting = { x: root.clientWidth / 2 - side * 30, y: headerDepth() + 60 };
+      if (side) hint.classList.add('gone'); // on a phone it would lie across the handle
       showResting();
     }
     let touched = false;
@@ -630,7 +633,14 @@ export function mountPaint(root) {
       }
       const b = newBrush(picked('paint'), SIZES[picked('size')], picked('tip'));
       b.held = holding(b.tip, b.radius);
-      const at = landing(e, canvas.getBoundingClientRect(), b.held);
+      const box = canvas.getBoundingClientRect();
+      if (b.held && e.pointerType === 'touch') {
+        // A fingertip never lands dead on the band. Close is good enough to pick the brush up without a jump.
+        const hand = handFor(resting.x, resting.y, b.held),
+          slip = [e.clientX - box.left - hand.x, e.clientY - box.top - hand.y];
+        if (Math.hypot(...slip) <= NEAR) b.held.slip = slip;
+      }
+      const at = landing(e, box, b.held);
       b.x = at.x;
       b.y = at.y;
       brushes.set(e.pointerId, b);
@@ -834,6 +844,7 @@ export function mountPaint(root) {
       tab.setAttribute('aria-expanded', String(!away));
       $('[data-loaded]').style.background = colors[picked('paint')];
       openPanel(null);
+      showResting();
     });
     // Colors saved in the paint mixer join the end of the paint box.
     const shelf = $('[data-colors]');

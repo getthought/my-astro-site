@@ -50,9 +50,9 @@ export function heldTool(box) {
   return {
     /**
      * axis: the direction of the tip's wide edge on screen.
-     * lean and grip: set when the brush is held by its handle, for the handle's angle and how far up the hand goes.
+     * lean and reach: set when the brush is held by its handle, for the handle's angle and how far up the hand goes.
      */
-    show({ x, y, tip, radius: r, color, axis, touch, lean, grip: hand }) {
+    show({ x, y, tip, radius: r, color, axis, touch, lean, reach: hand }) {
       const degrees = lean ?? (touch ? LEAN_TOUCH : LEAN),
         a = (degrees * Math.PI) / 180;
       box.style.transform = `translate3d(${x}px, ${y}px, 0)`;
@@ -83,7 +83,8 @@ export function heldTool(box) {
       head.setAttribute('fill', tip.knife ? 'url(#held-steel)' : '#b98d5a');
       // The paint covers the working end and stops partway up.
       // Held by the handle, a flat edge wears less of it, so its shape stands out against the bristles.
-      const shaped = hand && tip.power > 2;
+      const byHandle = hand !== undefined,
+        shaped = byHandle && tip.power > 2;
       const part = tip.knife ? 0.3 : shaped ? 0.34 : 0.62;
       const half = Math.max(...edge.map(([, v]) => Math.abs(v)));
       const upTo = half + (cuff - half) * part;
@@ -126,10 +127,10 @@ export function heldTool(box) {
       for (const part of handles) part.setAttribute('transform', `translate(${start} 0) scale(${long} ${thick})`);
       // The band shows where to hold. An outline marks the edge that touches the paper, at its true size and angle.
       // A round brush needs none: its end is already the shape it paints.
-      band.style.display = hand ? '' : 'none';
+      band.style.display = byHandle ? '' : 'none';
       print.style.display = shaped ? '' : 'none';
       if (shaped) for (const line of print.children) line.setAttribute('points', points(edge));
-      if (hand) {
+      if (byHandle) {
         const half = thick * 1.6 + 2;
         band.setAttribute('x', hand - 17);
         band.setAttribute('y', -half);
