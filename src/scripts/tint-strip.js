@@ -1,9 +1,11 @@
-// Hold a color in the paint box and its tints slide up from it, each with more white than the last.
+// Press the color in use again, or hold any color, and its tints slide up from it, each with more white than the last.
 // Lift and press one, or keep holding, slide up and let go on it. A right click, or Enter from the keyboard, opens them too.
+// The first color picked on a visit lets its tints peek out and tuck back in.
 
 const LEVELS = [1, 2, 4, 8, 16]; // parts of white to one part of the color, as in the mixer
 const HOLD = 420; // how long a press takes to count as holding, in ms
 const SLIP = 10; // moving further than this first means a scroll or a drag instead
+const PEEK = 2200; // how long the tints peek out for, in ms
 
 /**
  * colorAt(input) gives { hex, tube, code } for a color: a tube's name, a mix's recipe, or neither for a color from a photo.
@@ -16,11 +18,20 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
   const pigment = () => (math ??= import('./pigment.js').catch((e) => ((math = null), Promise.reject(e))));
   let from = null, // the color the strip came out of
     asked = 0, // goes up with each opening or closing, so a slow answer can tell it is stale
-    press = null;
+    press = null,
+    peek = null, // the peek's animation, while it plays
+    told = false, // whether the message has been shown
+    peeked = false;
+  const tell = (input) => say(input.matches(':focus-visible') ? 'Press Enter to see its tints.' : 'Hold a color to see its tints.');
 
   function close() {
     asked++;
+    if (peek) {
+      endPeek();
+      tell(from); // again, so it can be read once the strip is out of its way
+    }
     strip.hidden = true;
+    strip.style.animation = '';
     from?.closest('label').classList.remove('open');
     from = null;
   }
@@ -42,6 +53,60 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
       say('That is as white as it gets.');
       return;
     }
+    show(input, made, byKey);
+    if (byKey) strip.lastElementChild.focus();
+  }
+
+  /** Say that colors have tints, and let this one's slide out and back. Each happens once a visit. */
+  async function peekAt(input) {
+    if (peeked) return;
+    close();
+    if (!told) tell(input);
+    told = true;
+    const mine = asked;
+    let made;
+    try {
+      made = tintsOf(await pigment(), colorAt(input));
+    } catch {
+      return; // nobody asked for it, so there is nothing to report
+    }
+    if (mine !== asked || !made.length) return;
+    peeked = true;
+    show(input, made);
+    strip.style.animation = 'none';
+    const out = { maxHeight: `${strip.offsetHeight}px` },
+      away = { maxHeight: '12px' },
+      easing = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    peek = strip.animate(still ? [out, out] : [{ ...away, easing }, { ...out, offset: 0.18 }, { ...out, offset: 0.84, easing: 'ease-in' }, away], PEEK);
+    peek.onfinish = close;
+  }
+  function endPeek() {
+    peek.onfinish = null;
+    peek.cancel();
+    peek = null;
+  }
+  // Pressing the tints while they peek out keeps them out. If they were still moving, that press doesn't choose one.
+  let rising = false;
+  strip.addEventListener('pointerdown', () => {
+    rising = false;
+    if (!peek) return;
+    const { maxHeight } = getComputedStyle(strip);
+    endPeek();
+    rising = parseFloat(maxHeight) < strip.offsetHeight * 0.9;
+    if (!rising || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    strip.animate([{ maxHeight }, { maxHeight: `${strip.offsetHeight}px` }], { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  });
+  strip.addEventListener(
+    'click',
+    (e) => {
+      if (rising && e.detail) e.stopPropagation();
+      rising = false;
+    },
+    true,
+  );
+
+  function show(input, made, byKey) {
     from = input;
     const label = input.closest('label');
     label.classList.add('open');
@@ -66,7 +131,6 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
     strip.style.left = `${spot.left - box.left + spot.width / 2}px`;
     strip.style.bottom = `${box.bottom - spot.top + 4}px`;
     strip.hidden = false;
-    if (byKey) strip.lastElementChild.focus();
   }
 
   // Lightest first, so the strip reads upward from the color to nearly white.
@@ -102,7 +166,9 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
     const input = colorUnder(e);
     if (!input || e.button) return;
     pigment().catch(() => {});
-    press = { x: e.clientX, y: e.clientY, id: e.pointerId, held: false };
+    // Pressing the color in use opens its tints, or puts them away if they are already out.
+    const again = input.checked && (from !== input || !!peek);
+    press = { x: e.clientX, y: e.clientY, id: e.pointerId, held: false, again: again && input };
     press.timer = setTimeout(() => {
       press.held = true;
       open(input);
@@ -127,9 +193,11 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
   };
   addEventListener('pointerup', (e) => {
     if (press?.id !== e.pointerId) return;
-    const button = press.held && over(e);
+    const { held, again } = press,
+      button = held && over(e);
     letGo();
     if (button) choose(button.tint);
+    else if (!held && again) open(again);
   });
   addEventListener('pointercancel', (e) => press?.id === e.pointerId && letGo());
   // While holding, a finger moves along the strip instead of scrolling the page.
@@ -141,7 +209,7 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
     if (!input) return;
     e.preventDefault();
     // Some phones send this for a long press, which is already being dealt with.
-    if (press?.held || from === input) return;
+    if (press?.held || (from === input && !peek)) return;
     letGo();
     open(input);
   });
@@ -165,10 +233,11 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
     input.focus({ preventScroll: true });
   });
   // Pressing anywhere else puts the strip away.
-  // On the paper that is up to the toy, so the press doesn't leave paint as well.
+  // On the paper that is up to the toy, so the press doesn't leave paint as well. A peek never gets in the way of painting.
   const paper = root.querySelector('canvas');
-  root.addEventListener('pointerdown', (e) => e.target !== paper && !strip.contains(e.target) && close());
+  const isOpen = () => !strip.hidden && !peek;
+  root.addEventListener('pointerdown', (e) => !(e.target === paper && isOpen()) && !strip.contains(e.target) && close());
   new ResizeObserver(close).observe(root);
 
-  return { close, isOpen: () => !strip.hidden };
+  return { close, isOpen, peekAt };
 }
