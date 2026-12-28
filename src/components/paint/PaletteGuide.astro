@@ -12,10 +12,11 @@ interface Props {
   image: ImageMetadata;
   imageAlt: string;
   about: string[];
+  painter: { name: string; born: string; died: string; sameAs: string };
   /** Where the button under the introduction goes, and what it says. */
   start: { link: string; label: string };
 }
-const { title, searchTitle, description, image: picture, imageAlt, about, start } = Astro.props;
+const { title, searchTitle, description, image: picture, imageAlt, about, painter, start } = Astro.props;
 ---
 
 <Layout
@@ -32,17 +33,23 @@ const { title, searchTitle, description, image: picture, imageAlt, about, start 
       image,
       author: personData(site),
       mainEntityOfPage: new URL(Astro.url.pathname, site).href,
-      about,
+      about: [{ '@type': 'Person', name: painter.name, birthDate: painter.born, deathDate: painter.died, sameAs: painter.sameAs }, ...about],
     },
   ]}
 >
   <article class="guide mx-auto max-w-5xl px-6 py-10 sm:px-8">
-    <h1 class="text-4xl leading-tight sm:text-5xl">{title}</h1>
-    <slot name="intro" />
-    <a href={start.link} class="mt-6 inline-block bg-ink px-6 py-3 text-lg text-paper hover:bg-orange hover:text-ink">
-      {start.label}
-    </a>
-    <Image src={picture} alt={imageAlt} widths={[640, 1000, 1920]} sizes="(min-width: 64rem) 60rem, 90vw" loading="eager" class="mt-10 h-auto w-full" />
+    <div class="opening">
+      <div>
+        <h1 class="text-4xl leading-tight sm:text-5xl">{title}</h1>
+        <slot name="intro" />
+        <a href={start.link} class="mt-6 inline-block bg-ink px-6 py-3 text-lg text-paper hover:bg-orange hover:text-ink">
+          {start.label}
+        </a>
+      </div>
+      <slot name="portrait" />
+    </div>
+    <slot name="materials" />
+    <Image src={picture} alt={imageAlt} widths={[640, 1000, 1920]} sizes="(min-width: 64rem) 60rem, 90vw" class="mt-14 h-auto w-full" />
     <slot />
   </article>
 </Layout>
@@ -63,6 +70,101 @@ const { title, searchTitle, description, image: picture, imageAlt, about, start 
   }
   .guide section + section {
     margin-top: 2.5rem;
+  }
+  .guide .opening {
+    display: grid;
+    gap: 2.5rem;
+  }
+  @media (min-width: 52rem) {
+    .guide .opening {
+      grid-template-columns: 1.35fr 1fr;
+      align-items: start;
+    }
+  }
+  .guide .artwork img {
+    width: 100%;
+    height: auto;
+  }
+  .guide .artwork figcaption {
+    margin-top: 0.6rem;
+    color: var(--color-muted);
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  .guide .artwork cite {
+    color: var(--color-ink);
+  }
+  .guide .artwork a,
+  .guide .glance a {
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  /* Pictures keep their own shape and are never cropped. Each row's captions start on the same line. */
+  .guide .works {
+    display: grid;
+    gap: 2.5rem 2rem;
+    margin-top: 1.5rem;
+  }
+  @media (min-width: 40rem) {
+    .guide .works {
+      grid-template-columns: 1fr 1fr;
+    }
+    .guide .works .artwork {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+    .guide .works img {
+      align-self: end;
+    }
+  }
+  /* Text beside a picture. */
+  .guide .beside {
+    display: grid;
+    gap: 2rem;
+  }
+  @media (min-width: 52rem) {
+    .guide .beside {
+      grid-template-columns: 1.6fr 1fr;
+      align-items: start;
+    }
+  }
+  /* Small photos look worse when stretched. */
+  .guide .photo {
+    max-width: 14rem;
+  }
+  .guide .steps {
+    padding-left: 1.4em;
+    list-style: decimal;
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+  .guide .notes li {
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+  .guide .glance {
+    max-width: 52rem;
+    border-top: 1px solid var(--color-line);
+    font-size: 1.125rem;
+    line-height: 1.5;
+  }
+  .guide .glance > div {
+    display: grid;
+    gap: 0.15rem 1.5rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .guide .glance dt {
+    font-weight: 650;
+  }
+  @media (min-width: 40rem) {
+    .guide .glance > div {
+      grid-template-columns: 11rem 1fr;
+    }
   }
   .guide .swatches {
     display: grid;
