@@ -23,6 +23,19 @@ export const TIPS = [
   // The knife has no bristles: it lays a smooth, thick slab, scrapes what is under it and keeps more of what it picks up.
   ['Palette knife', { wide: 1.25, deep: 0.17, power: 10, turn: true, gap: 0.08, knife: true }],
 ];
+// Canvas colors to paint on, after the toned grounds painters start from. The first is the plain paper.
+// chalk: too dark for black outlines, so a drawing's lines are light instead.
+// warm: close enough to the orange logo to hide it, so the logo goes black.
+export const GROUNDS = [
+  { name: 'White', hex: '#f7f7f5' },
+  { name: 'Linen', hex: '#dccdae' },
+  { name: 'Ochre', hex: '#d3a55e', warm: true },
+  { name: 'Sienna', hex: '#c07a58', warm: true },
+  { name: 'Green earth', hex: '#98a487' },
+  { name: 'Blue gray', hex: '#93a3b1' },
+  { name: 'Warm gray', hex: '#aea69b' },
+  { name: 'Charcoal', hex: '#37373b', chalk: true },
+];
 // Where a painting can be posted from a computer. Links can't carry a picture, so it goes along on the clipboard,
 // or as a saved file where pasting isn't an option.
 const SITE = 'https://getthought.com';
@@ -64,6 +77,7 @@ export function mountPaint(root) {
     panels = [
       [$('[data-drawings-toggle]'), drawings],
       [$('[data-brush-toggle]'), $('[data-brush]')],
+      [$('[data-ground-toggle]'), $('[data-grounds]')],
     ],
     drawingsButton = panels[0][0],
     brushButton = panels[1][0],
@@ -225,7 +239,7 @@ export function mountPaint(root) {
       show:
         HEAD +
         `
-    uniform sampler2D outline; uniform float lines; uniform vec2 view; uniform vec3 paper; out vec4 o;
+    uniform sampler2D outline; uniform float lines; uniform vec2 view; uniform vec3 paper, ink; out vec4 o;
     vec3 toKS(vec3 c){ c=pow(c,vec3(2.2)); return pow((1.-c)*(1.-c)/(2.*c),vec3(MIXP)); }
     vec3 toRGB(vec3 k){ k=pow(max(k,0.),vec3(1./MIXP)); return pow(1.+k-sqrt(k*k+2.*k),vec3(1./2.2)); }
     float H(vec2 u){ return min(texture(wet,u).a,5.)+texture(dry,u).a; }
@@ -238,10 +252,10 @@ export function mountPaint(root) {
       // Dry height is .55 of the wet paint it came from, so the line holds steady as paint dries.
       float coat=w.a+d.a/.55;
       float line=lines*(1.-texture(outline,u).r)*mix(1.,${f1(GHOST)},smoothstep(.02,.3,coat))*(1.-smoothstep(${f1(BURY[0])},${f1(BURY[1])},coat));
-      K=mix(K,toKS(vec3(.1)),line);
+      K=mix(K,toKS(ink),line);
       vec3 col=toRGB(K);
-      // On bare paper the line is plain gray to black, which keeps soft pencil soft and edges smooth.
-      col=mix(mix(paper,vec3(.1),line),col,smoothstep(.02,.25,coat));
+      // On bare paper the line is a plain mix of the two colors, which keeps soft pencil soft and edges smooth.
+      col=mix(mix(paper,ink,line),col,smoothstep(.02,.25,coat));
       vec2 g=vec2(H(u+vec2(e.x,0))-H(u-vec2(e.x,0)),H(u+vec2(0,e.y))-H(u-vec2(0,e.y)));
       vec3 n=normalize(vec3(-g*.42,1.));
       vec3 light=normalize(vec3(-.45,.65,.75));
@@ -352,7 +366,7 @@ export function mountPaint(root) {
       });
     let colors = PAINTS.map(([, hex]) => hex);
     let pigments = colors.map(toPigment);
-    const paper = rgb('#f7f7f5');
+    let ground = GROUNDS[0]; // the color of the canvas
 
     function resize() {
       const cw = root.clientWidth,
@@ -404,8 +418,13 @@ export function mountPaint(root) {
       wake();
     }
 
-    const show = (sheet = paper) =>
-      run('show', null, { view: [canvas.width, canvas.height], paper: sheet, lines: lines ? 1 : 0 });
+    const show = (sheet = rgb(ground.hex)) =>
+      run('show', null, {
+        view: [canvas.width, canvas.height],
+        paper: sheet,
+        ink: ground.chalk ? [0.93, 0.93, 0.91] : [0.1, 0.1, 0.1],
+        lines: lines ? 1 : 0,
+      });
 
     function step() {
       // Speeds are per cell, so scale drying to match and keep drip length the same on every screen.
@@ -625,9 +644,9 @@ export function mountPaint(root) {
       if (!brushes.size) remember();
       painted = damp = true;
       refresh();
+      script = [];
       if (!touched) {
         touched = true;
-        script = [];
         setTimeout(() => hint.classList.add('gone'), 1800);
       }
       const b = newBrush(picked('paint'), SIZES[picked('size')], picked('tip'));
@@ -957,6 +976,23 @@ export function mountPaint(root) {
     }
     panels[1][1].addEventListener('change', showBrush);
     showBrush(); // browsers can restore an earlier choice on reload
+
+    // ---- The canvas: its color shows wherever the paint is thin or missing, so it can change at any time ----
+    function showGround() {
+      const input = chosen('ground');
+      ground = GROUNDS[+input.value];
+      root.dataset.canvas = ground.chalk ? 'dark' : ground.warm ? 'warm' : 'light'; // the site header lies over it
+      $('[data-ground-now]').style.background = ground.hex;
+      panels[2][0].setAttribute('aria-label', `Canvas color: ${ground.name}`);
+      show();
+    }
+    panels[2][1].addEventListener('change', () => {
+      touched = true; // from here on there is something to keep
+      hint.classList.add('gone');
+      showGround();
+      changed();
+    });
+
     for (const b of starters)
       b.addEventListener('click', async () => {
         const mine = ++choice,
@@ -1131,14 +1167,14 @@ export function mountPaint(root) {
       placeButtons = [...root.querySelectorAll('[data-place]')],
       status = $('[data-status]'),
       picture = $('[data-picture]');
-    // Draw the sheet once on white paper, sharp enough to print, then put the screen back.
+    // Draw the sheet once, sharp enough to print, then put the screen back.
     function snapshot() {
       const { width, height } = canvas,
         k = Math.max(1, Math.min(2, 4096 / Math.max(root.clientWidth, root.clientHeight)) / (width / root.clientWidth));
       canvas.width = Math.round(width * k);
       canvas.height = Math.round(height * k);
       printPage(false);
-      show([1, 1, 1]);
+      show(ground === GROUNDS[0] ? [1, 1, 1] : undefined); // paper prints as pure white
       const copy = document.createElement('canvas');
       copy.width = canvas.width;
       copy.height = canvas.height;
@@ -1399,7 +1435,7 @@ export function mountPaint(root) {
         if (!unsaved) return stored;
         try {
           unsaved = false;
-          if (!page && !(painted && touched)) await forgetPainting();
+          if (!page && ground === GROUNDS[0] && !(painted && touched)) await forgetPainting();
           else await store();
           return true;
         } catch {
@@ -1428,6 +1464,7 @@ export function mountPaint(root) {
         painted,
         damp,
         lines,
+        ground: ground.name,
         color: colors[picked('paint')],
         size: picked('size'),
         tip: picked('tip'),
@@ -1493,6 +1530,8 @@ export function mountPaint(root) {
       $(`input[name="size"][value="${kept.size}"]`).checked = true;
       $(`input[name="tip"][value="${kept.tip}"]`).checked = true;
       showBrush();
+      $(`input[name="ground"][value="${Math.max(0, GROUNDS.findIndex(({ name }) => name === kept.ground))}"]`).checked = true;
+      showGround();
       // A mix sent over from the mixer goes on the brush. Otherwise it is the color from before.
       const sent = location.hash.startsWith('#paint=');
       showMixes(sent ? undefined : kept.color);
@@ -1515,6 +1554,7 @@ export function mountPaint(root) {
       }
     }
     resize();
+    showGround();
     layDown();
     if (keptPainting()) {
       root.inert = true;

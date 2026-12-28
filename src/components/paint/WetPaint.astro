@@ -1,7 +1,7 @@
 ---
 // The wet paint toy. It fills whatever box it is put in.
 import { PAINTS } from '../../scripts/paints.js';
-import { FIRST_PAINT, FIRST_SIZE, PLACES, SIZES, TIPS } from '../../scripts/wet-paint.js';
+import { FIRST_PAINT, FIRST_SIZE, GROUNDS, PLACES, SIZES, TIPS } from '../../scripts/wet-paint.js';
 import bouquet from '../../assets/starters/bouquet.svg?url';
 import canal from '../../assets/starters/canal.svg?url';
 import cat from '../../assets/starters/cat.svg?url';
@@ -156,6 +156,26 @@ const STARTERS = [
       </fieldset>
       <p class="hold-note" data-hold-note hidden>Press where the black band is. Paint lands at the tip.</p>
     </div>
+    <div class="panel grounds" id="paint-grounds" role="group" aria-label="Canvas" data-grounds hidden>
+      <div class="grounds-top">
+        <p>The color shows through thin paint.</p>
+        <button type="button" class="close" aria-label="Close canvas colors" title="Close" data-close>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+      </div>
+      <fieldset class="ground-colors">
+        <legend>Canvas color</legend>
+        {
+          GROUNDS.map(({ name, hex }, i) => (
+            <label>
+              <input type="radio" autocomplete="off" name="ground" value={i} checked={i === 0} />
+              <i style={`background:${hex}`} />
+              <span>{name}</span>
+            </label>
+          ))
+        }
+      </fieldset>
+    </div>
     <div class="box" data-box>
       <button type="button" class="tab" aria-expanded="true" aria-controls="paint-tray" aria-label="Paint controls" data-tab>
         <span class="loaded" data-loaded></span>
@@ -184,11 +204,15 @@ const STARTERS = [
             <svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
           </button>
           <button type="button" aria-expanded="false" aria-controls="paint-drawings" data-drawings-toggle>Drawings</button>
+          <button type="button" class="ground-toggle" aria-label="Canvas color" aria-expanded="false" aria-controls="paint-grounds" data-ground-toggle>
+            <span class="ground-now" data-ground-now></span>
+            Canvas
+          </button>
           <button type="button" data-lines hidden>Hide lines</button>
           <button type="button" data-undo disabled>Undo</button>
           <button type="button" data-dry disabled>Dry</button>
           <button type="button" data-clear>Clear</button>
-          <button type="button" class="main" data-finish disabled>Finish & share</button>
+          <button type="button" class="main" aria-label="Finish & share" data-finish disabled>Finish<span class="and-share"> & share</span></button>
         </div>
       </div>
     </div>
@@ -443,6 +467,52 @@ const STARTERS = [
     display: grid;
     justify-items: center;
     gap: 4px;
+  }
+  .grounds-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: 8px;
+    font-size: 0.875rem;
+  }
+  .ground-colors {
+    display: grid;
+    grid-template-columns: repeat(4, 96px);
+    gap: 4px;
+  }
+  .ground-colors label {
+    width: auto;
+    height: auto;
+    gap: 6px;
+    padding: 6px;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+  .ground-colors i {
+    width: 100%;
+    height: 48px;
+    border-radius: 4px;
+  }
+  .ground-colors input:checked + i {
+    scale: 1;
+    outline-offset: 1px;
+  }
+  .ground-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .ground-now {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.3);
+  }
+  .and-share {
+    white-space: pre;
   }
   .colors {
     display: grid;
@@ -875,14 +945,30 @@ const STARTERS = [
     /* Too many buttons for one row, so make two even ones, with or without Hide lines. */
     .actions {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       width: 100%;
     }
-    .actions:has([data-lines]:not([hidden])) {
-      grid-template-columns: repeat(4, 1fr);
+    .actions .main {
+      grid-column: span 2;
     }
     .actions:has([data-lines]:not([hidden])) .main {
-      grid-column: span 2;
+      grid-column: auto;
+    }
+    .actions:has([data-lines]:not([hidden])) .and-share {
+      display: none;
+    }
+    .ground-toggle {
+      gap: 5px;
+    }
+    .grounds {
+      width: 100%;
+    }
+    .ground-colors {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+    }
+    .ground-colors i {
+      height: 36px;
     }
     .actions button {
       padding: 0 4px;

@@ -21,7 +21,7 @@ const isCurrent = (href: string) => path.startsWith(href);
 <header
   class:list={[
     'flex w-full flex-wrap items-center justify-between gap-x-8 gap-y-2 px-6 py-5',
-    overlay && 'pointer-events-none absolute inset-x-0 top-0 z-10',
+    overlay && 'over-page pointer-events-none absolute inset-x-0 top-0 z-10',
   ]}
 >
   <a href="/" class="pointer-events-auto" aria-label="getthought, home">
@@ -45,3 +45,13 @@ const isCurrent = (href: string) => path.startsWith(href);
     </ul>
   </nav>
 </header>
+
+<style>
+  /* The paint toy can have a dark or orange canvas under the header. */
+  :global(body:has([data-canvas='dark'])) .over-page {
+    color: var(--color-paper);
+  }
+  :global(body:has([data-canvas='warm'])) .over-page img {
+    filter: brightness(0);
+  }
+</style>
