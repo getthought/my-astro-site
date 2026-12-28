@@ -4,9 +4,10 @@
 
 import { heldTool } from './held-tool.js';
 import { fetchPainting, forgetPainting, keepPainting, keptPainting, tidyPaintings } from './kept-painting.js';
-import { onMixes, readMixes } from './mixes.js';
+import { onMixes, readMixes, writeMixes } from './mixes.js';
 import { PAINTS } from './paints.js';
 import { sketchPhoto } from './photo-sketch.js';
+import { mountTints } from './tint-strip.js';
 
 // ---- Things worth tuning -------------------------------------------------
 export const FIRST_PAINT = 'Orange';
@@ -37,7 +38,8 @@ const DRY_SECONDS = 30; // the page stops animating this long after the last tou
 const STEPS = 4; // simulation steps per 60th of a second
 const MAX_CELLS = 620000; // simulation resolution cap, keeps phones smooth
 const UNDO = 6;
-const MIXES = 8; // how many of the visitor's own mixes the paint box holds
+const MIXES = 8; // how many of the visitor's own mixes and tints the paint box holds
+const PHOTO_COLORS = 5; // how many colors come from a photo. Any after that are tints of them.
 const BODY = 1.5; // how thick a stroke goes on
 const RUNNY = 0.16; // how fast a drip falls
 const GRIP = 1.45; // how thick paint must be before it starts to run
@@ -561,7 +563,7 @@ export function mountPaint(root) {
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       canvas.setPointerCapture(e.pointerId);
-      if (panels.some(([, panel]) => !panel.hidden)) {
+      if (panels.some(([, panel]) => !panel.hidden) || tints.isOpen()) {
         openPanel(null);
         waiting = e;
       } else if (!waiting) touchDown(e);
@@ -745,6 +747,7 @@ export function mountPaint(root) {
       selfieButton.setAttribute('aria-pressed', String(page?.src === 'selfie'));
     }
     function openPanel(button) {
+      tints.close();
       for (const [b, panel] of panels) {
         panel.hidden = b !== button;
         b.setAttribute('aria-expanded', String(b === button));
@@ -780,14 +783,23 @@ export function mountPaint(root) {
     // Colors saved in the paint mixer join the end of the paint box.
     const shelf = $('[data-colors]');
     const mixLink = $('[data-mix-link]');
-    function showMixes() {
-      const mixes = readMixes();
+    let shown = [], // the colors on the shelf after the tubes
+      unkept = []; // tints this browser refused to store
+    /** want: the recipe or hex to put on the brush. Without it, the color on the brush stays there. */
+    function showMixes(want) {
+      const onBrush = shown[picked('paint') - PAINTS.length],
+        before = colors[picked('paint')];
+      const mixes = [...unkept, ...readMixes()];
       // A link from the mixer names the mix to start with, which can be an old one.
       const asked = mixes.find(({ code }) => location.hash === `#paint=${code}`);
-      // A photo's own colors come first, then the visitor's mixes in the room that is left.
-      const fromPhoto = (page?.photo ?? []).map((hex, i) => ({ hex, title: `From your photo, color ${i + 1}` }));
-      const shown = [...fromPhoto, ...new Set([asked, ...mixes])].filter(Boolean).slice(0, MIXES);
-      const before = colors[picked('paint')];
+      const wanted = want ? ({ code, hex }) => code === want || hex === want : (mix) => mix === asked;
+      // A photo's own colors come first. Then tints of them and the visitor's mixes, as many as fit,
+      // starting with the ones that have to be there: the one to pick, and the one in use.
+      const photo = page?.photo ?? [],
+        own = photo.slice(0, PHOTO_COLORS).map((hex, i) => ({ hex, title: `From your photo, color ${i + 1}` })),
+        rest = [...photo.slice(PHOTO_COLORS).map((hex) => ({ hex, title: 'Tint of a photo color' })), ...mixes],
+        inUse = onBrush && rest.find(({ code, hex }) => code === onBrush.code && hex === onBrush.hex);
+      shown = [...own, ...[...new Set([rest.find(wanted), inUse, ...rest])].filter(Boolean).slice(0, MIXES)];
       for (const old of shelf.querySelectorAll('.mix, .from-photo')) old.remove();
       colors = [...PAINTS.map(([, hex]) => hex), ...shown.map(({ hex }) => hex)];
       pigments = colors.map(toPigment);
@@ -802,14 +814,57 @@ export function mountPaint(root) {
         label.querySelector('i').style.background = hex;
         mixLink.before(label);
       });
-      mixLink.dataset.room = shown.length > 5 ? 'none' : shown.length ? 'some' : 'plenty';
-      const pick = asked ? PAINTS.length + shown.indexOf(asked) : Math.max(0, colors.indexOf(before));
+      const inRow = shown.length % 9;
+      mixLink.dataset.room = inRow > 5 ? 'none' : inRow ? 'some' : 'plenty';
+      const found = shown.findIndex(wanted);
+      const pick = found < 0 ? Math.max(0, colors.indexOf(want ?? before)) : PAINTS.length + found;
       shelf.querySelector(`input[value="${pick}"]`).checked = true;
       $('[data-loaded]').style.background = colors[pick];
     }
     showMixes();
     onMixes(showMixes);
-    addEventListener('hashchange', showMixes);
+    addEventListener('hashchange', () => showMixes());
+    const tints = mountTints({
+      root,
+      shelf,
+      say,
+      opening: () => openPanel(null),
+      colorAt: (input) => {
+        const i = +input.value,
+          mix = shown[i - PAINTS.length];
+        return { hex: colors[i], tube: i < PAINTS.length ? PAINTS[i][0] : null, code: mix?.code };
+      },
+      pick: addTint,
+    });
+    // A tint joins the paint box and goes on the brush.
+    function addTint({ hex, code, name, white, of }) {
+      if (code) {
+        const mix = { code, hex, name };
+        writeMixes([mix, ...readMixes().filter((old) => old.code !== code)]);
+        unkept = unkept.filter((old) => old.code !== code);
+        if (!readMixes().some((old) => old.code === code)) unkept.unshift(mix);
+      } else {
+        // A photo color has no recipe, so its tints stay with the picture, newest first.
+        const [own, extra] = [page.photo.slice(0, PHOTO_COLORS), page.photo.slice(PHOTO_COLORS)];
+        page.photo = [...own, ...[hex, ...extra.filter((old) => old !== hex)].slice(0, MIXES)];
+      }
+      // A mix that came in by link has had its turn.
+      if (location.hash.startsWith('#paint=')) window.history.replaceState(window.history.state, '', location.pathname + location.search);
+      showMixes(code ?? hex);
+      changed();
+      const input = chosen('paint');
+      input.closest('label').classList.add('fresh');
+      say(`On your brush: ${of} with ${white} ${white === 1 ? 'part' : 'parts'} white.`);
+      return input;
+    }
+    // Holding a color isn't something people would guess, so mention it the first time they pick one.
+    shelf.addEventListener(
+      'change',
+      () => {
+        if (!tints.isOpen()) say('Hold a color to see its tints.');
+      },
+      { once: true },
+    );
     addEventListener('pageshow', (e) => e.persisted && showMixes());
     // The mixer is another page, so put the painting away before leaving for it.
     let leaveAnyway = false;
@@ -1369,14 +1424,9 @@ export function mountPaint(root) {
       $(`input[name="size"][value="${kept.size}"]`).checked = true;
       $(`input[name="tip"][value="${kept.tip}"]`).checked = true;
       showBrush();
-      showMixes();
       // A mix sent over from the mixer goes on the brush. Otherwise it is the color from before.
-      const sent = location.hash.startsWith('#paint='),
-        before = colors.indexOf(kept.color);
-      if (!sent && before >= 0) {
-        shelf.querySelector(`input[value="${before}"]`).checked = true;
-        $('[data-loaded]').style.background = kept.color;
-      }
+      const sent = location.hash.startsWith('#paint=');
+      showMixes(sent ? undefined : kept.color);
       refresh();
       show();
       say(sent ? 'Your painting is back, and your mix is on the brush.' : 'Your painting is back.');

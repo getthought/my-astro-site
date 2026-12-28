@@ -57,6 +57,21 @@ export function mixInto(out, amounts, at = 0, used = ALL) {
 const toHex = (rgb) => '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('');
 export const mixHex = (amounts) => toHex([...mixInto([0, 0, 0], amounts)]);
 
+/** Any color with parts of white added to one part of it, for colors that have no recipe. */
+export function whiten(hex, white) {
+  const color = new spectral.Color(hex),
+    own = color.luminance * color.tintingStrength ** 2,
+    k = tubeNamed('Titanium white'),
+    added = white * STRENGTH[k];
+  const linear = [0, 0, 0];
+  for (let band = 0; band < BANDS; band++) {
+    const ks = (own * color.KS[band] + added * KS[k][band]) / (own + added),
+      light = 1 + ks - Math.sqrt(ks * ks + 2 * ks);
+    for (let c = 0; c < 3; c++) linear[c] += light * TO_RGB[band][c];
+  }
+  return toHex(linear.map(encode));
+}
+
 /**
  * The same paint spread thin over a white card, which shows its undertone.
  * This is Kubelka and Munk's formula for a film with something showing through; depth 0 is no paint at all.

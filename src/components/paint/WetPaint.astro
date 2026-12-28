@@ -60,7 +60,8 @@ const STARTERS = [
       <polygon fill="url(#held-steel)" stroke="#6f7379" stroke-width="0.7" data-ferrule />
     </g>
   </svg>
-  <div class="dock">
+  {/* Safari needs its own name for user-select, and the build drops it from stylesheets, so it is set here. */}
+  <div class="dock" style="-webkit-user-select: none">
     <p class="hint" data-hint>Drag to paint, or pick a drawing to color in.</p>
     <div class="panel drawings" id="paint-drawings" role="group" aria-label="Drawings to color in" data-drawings hidden>
       <div class="own">
@@ -143,7 +144,7 @@ const STARTERS = [
           {
             PAINTS.map(([name, hex], i) => (
               <label title={name}>
-                <input type="radio" autocomplete="off" name="paint" value={i} aria-label={name} checked={name === FIRST_PAINT} />
+                <input type="radio" autocomplete="off" name="paint" value={i} aria-label={name} aria-description="Press Enter for tints" checked={name === FIRST_PAINT} />
                 <i style={`background:${hex}`} />
               </label>
             ))
@@ -169,6 +170,7 @@ const STARTERS = [
       </div>
     </div>
   </div>
+  <div class="tints" style="-webkit-user-select: none" role="group" data-tints hidden></div>
   <dialog aria-label="Your finished painting" data-finished>
     <img alt="" data-picture />
     <div class="show-off">
@@ -263,6 +265,7 @@ const STARTERS = [
     align-items: center;
     gap: 16px;
     pointer-events: none;
+    user-select: none; /* dragging along the tints would select the button labels */
   }
   .hint {
     padding: 6px 14px;
@@ -419,6 +422,59 @@ const STARTERS = [
   .colors label {
     width: auto;
     height: 38px;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .colors :global(label.fresh i) {
+    animation: land 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  @keyframes land {
+    from {
+      scale: 0.3;
+    }
+  }
+  /* A held color's tints, standing on that color. */
+  .tints {
+    position: absolute;
+    z-index: 2; /* over the paint box's tab */
+    display: grid;
+    gap: 3px;
+    padding: 5px;
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgb(23 23 26 / 0.18);
+    translate: -50% 0;
+    animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .tints[hidden] {
+    display: none;
+  }
+  .tints :global(button) {
+    width: 44px;
+    height: var(--cell);
+    border-radius: 7px;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+    cursor: pointer;
+  }
+  .tints :global(button:hover),
+  .tints :global(button.over) {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 1px;
+  }
+  .tints :global(button:focus-visible) {
+    outline: 3px solid var(--color-focus);
+  }
+  @keyframes rise {
+    from {
+      clip-path: inset(100% 0 0);
+      transform: translateY(40px);
+    }
+    to {
+      clip-path: inset(0);
+    }
   }
   .mix-link {
     grid-column: span 9;
@@ -818,6 +874,10 @@ const STARTERS = [
     .tab svg,
     i {
       transition: none;
+    }
+    .tints,
+    .colors :global(label.fresh i) {
+      animation: none;
     }
   }
 </style>
