@@ -45,7 +45,7 @@ export function heldTool(box) {
     ferrule = $('ferrule'),
     neck = $('neck'),
     band = $('band'),
-    ring = $('ring');
+    print = $('print');
 
   return {
     /**
@@ -82,7 +82,9 @@ export function heldTool(box) {
       head.setAttribute('points', points(around([...edge, ...back])));
       head.setAttribute('fill', tip.knife ? 'url(#held-steel)' : '#b98d5a');
       // The paint covers the working end and stops partway up.
-      const part = tip.knife ? 0.3 : 0.62;
+      // Held by the handle, a flat edge wears less of it, so its shape stands out against the bristles.
+      const shaped = hand && tip.power > 2;
+      const part = tip.knife ? 0.3 : shaped ? 0.34 : 0.62;
       const half = Math.max(...edge.map(([, v]) => Math.abs(v)));
       const upTo = half + (cuff - half) * part;
       loaded.setAttribute(
@@ -122,14 +124,16 @@ export function heldTool(box) {
       const long = tip.knife ? 0.85 + r * 0.008 : 1.2 + r * 0.012,
         thick = tip.knife ? grip * 1.5 : grip;
       for (const part of handles) part.setAttribute('transform', `translate(${start} 0) scale(${long} ${thick})`);
-      // The band shows where to hold, and the ring where the paint lands.
-      for (const part of [band, ring]) part.style.display = hand ? '' : 'none';
+      // The band shows where to hold. An outline marks the edge that touches the paper, at its true size and angle.
+      // A round brush needs none: its end is already the shape it paints.
+      band.style.display = hand ? '' : 'none';
+      print.style.display = shaped ? '' : 'none';
+      if (shaped) for (const line of print.children) line.setAttribute('points', points(edge));
       if (hand) {
         const half = thick * 1.6 + 2;
         band.setAttribute('x', hand - 17);
         band.setAttribute('y', -half);
         band.setAttribute('height', half * 2);
-        for (const circle of ring.children) circle.setAttribute('r', Math.max(8, r * Math.max(tip.wide, tip.deep) + 4));
       }
       const end = tip.knife ? 1.2 + r * 0.05 : grip;
       shadow.setAttribute('points', points(around([...edge, ...back, [start, -end], [start, end]])));

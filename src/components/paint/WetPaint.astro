@@ -58,12 +58,12 @@ const STARTERS = [
         <polygon stroke="#6f7379" stroke-width="0.7" stroke-linejoin="round" data-head />
         <polygon stroke="rgb(23 23 26 / 0.3)" stroke-width="0.7" stroke-linejoin="round" data-loaded-paint />
         <path fill="none" stroke="rgb(23 23 26 / 0.16)" stroke-width="0.8" data-hairs />
+        <g fill="none" stroke-linejoin="round" data-print>
+          <polygon stroke="#fff" stroke-width="3" />
+          <polygon stroke="#17171a" stroke-width="1.2" />
+        </g>
         <polygon fill="url(#held-steel)" stroke="#6f7379" stroke-width="0.7" data-ferrule />
         <rect width="34" rx="3.5" fill="#17171a" stroke="#fff" data-band />
-      </g>
-      <g fill="none" data-ring>
-        <circle stroke="#fff" stroke-width="3.5" />
-        <circle stroke="#17171a" stroke-width="1.25" />
       </g>
     </svg>
   </div>
@@ -154,7 +154,7 @@ const STARTERS = [
           ))
         }
       </fieldset>
-      <p class="hold-note" data-hold-note hidden>Press where the black band is. Paint lands in the ring.</p>
+      <p class="hold-note" data-hold-note hidden>Press where the black band is. Paint lands at the tip.</p>
     </div>
     <div class="box" data-box>
       <button type="button" class="tab" aria-expanded="true" aria-controls="paint-tray" aria-label="Paint controls" data-tab>
