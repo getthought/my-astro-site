@@ -1,13 +1,12 @@
 // Press the color in use again, or hold any color, and its tints slide up from it, each with more white than the last.
 // Lift and press one, or keep holding, slide up and let go on it. A right click, or Enter from the keyboard, opens them too.
-// Until someone has opened them, the first color picked on a visit lets its tints peek out and tuck back in.
+// The first color picked on a visit lets its tints peek out and tuck back in.
 
 const LEVELS = [1, 2, 4, 8, 16]; // parts of white to one part of the color, as in the mixer
 const HOLD = 420; // how long a press takes to count as holding, in ms
 const SLIP = 10; // moving further than this first means a scroll or a drag instead
-const PEEK = 1700; // how long the tints peek out for, in ms
+const PEEK = 2200; // how long the tints peek out for, in ms
 const PEEK_SHARE = 0.55; // how much of the strip shows when it does
-const STORE = 'getthought-tints-opened'; // set once this visitor has opened the tints
 
 /**
  * colorAt(input) gives { hex, tube, code } for a color: a tube's name, a mix's recipe, or neither for a color from a photo.
@@ -22,25 +21,15 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
     asked = 0, // goes up with each opening or closing, so a slow answer can tell it is stale
     press = null,
     peek = null, // the peek's animation, while it plays
+    told = false, // whether the message has been shown
     peeked = false;
-  let opened = false;
-  try {
-    opened = !!localStorage.getItem(STORE);
-  } catch {
-    // Private browsing can refuse. Then every visit counts as the first.
-  }
-  function learned() {
-    opened = true;
-    try {
-      localStorage.setItem(STORE, '1');
-    } catch {}
-  }
+  const tell = (input) => say(input.matches(':focus-visible') ? 'Press Enter to see its tints.' : 'Hold a color to see its tints.');
 
   function close() {
     asked++;
     if (peek) {
       endPeek();
-      say(from.matches(':focus-visible') ? 'Press Enter to see its tints.' : 'Press a color again to see its tints.');
+      tell(from); // again, so it can be read once the strip is out of its way
     }
     strip.hidden = true;
     strip.style.animation = '';
@@ -65,15 +54,16 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
       say('That is as white as it gets.');
       return;
     }
-    learned();
     show(input, made, byKey);
     if (byKey) strip.lastElementChild.focus();
   }
 
-  /** Let a color's tints slide partway out and back, once a visit, for people who haven't found them. */
+  /** Say that colors have tints, and let this one's slide partway out and back. Each happens once a visit. */
   async function peekAt(input) {
-    if (opened || peeked) return;
+    if (peeked) return;
     close();
+    if (!told) tell(input);
+    told = true;
     const mine = asked;
     let made;
     try {
@@ -83,11 +73,10 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
     }
     if (mine !== asked || !made.length) return;
     peeked = true;
-    opening();
     show(input, made);
     strip.style.animation = 'none';
-    const out = { maxHeight: `${strip.offsetHeight * PEEK_SHARE}px`, opacity: 1 },
-      away = { maxHeight: '12px', opacity: 0 },
+    const out = { maxHeight: `${strip.offsetHeight * PEEK_SHARE}px` },
+      away = { maxHeight: '12px' },
       easing = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     peek = strip.animate(still ? [out, out] : [{ ...away, easing }, { ...out, offset: 0.18 }, { ...out, offset: 0.84, easing: 'ease-in' }, away], PEEK);
@@ -103,11 +92,10 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
   strip.addEventListener('pointerdown', () => {
     rising = !!peek;
     if (!peek) return;
-    const { maxHeight, opacity } = getComputedStyle(strip);
+    const { maxHeight } = getComputedStyle(strip);
     endPeek();
-    learned();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    strip.animate([{ maxHeight, opacity }, { maxHeight: `${strip.offsetHeight}px`, opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+    strip.animate([{ maxHeight }, { maxHeight: `${strip.offsetHeight}px` }], { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
   });
   strip.addEventListener(
     'click',
