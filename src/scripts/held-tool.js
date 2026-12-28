@@ -8,6 +8,8 @@ const LEAN_TOUCH = -128; // up and away, so a finger doesn't cover it
 const headLength = (tip, r) => 8 + r * (tip.knife ? 2.7 : 1.7);
 /** Where the handle starts, in CSS pixels from the tip. */
 export const cuffEnd = (tip, r) => headLength(tip, r) + 12 + r * 0.7;
+/** A knife's handle is short, unless it has to leave room for a hand. */
+export const handleLength = (tip, r, byHandle) => (tip.knife ? (byHandle ? 120 : 85) + r * 0.8 : 120 + r * 1.2);
 
 const points = (list) => list.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
@@ -122,7 +124,7 @@ export function heldTool(box) {
       neck.setAttribute('d', `M${reach - 2} 0H${start + 2}`);
       neck.setAttribute('stroke-width', 2.4 + r * 0.1);
       // The handle is 100 long and 2 wide before scaling.
-      const long = tip.knife ? 0.85 + r * 0.008 : 1.2 + r * 0.012,
+      const long = handleLength(tip, r, byHandle) / 100,
         thick = tip.knife ? grip * 1.5 : grip;
       for (const part of handles) part.setAttribute('transform', `translate(${start} 0) scale(${long} ${thick})`);
       // The band shows where to hold. An outline marks the edge that touches the paper, at its true size and angle.

@@ -2,7 +2,7 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
-import { gripAt, handFor, keepHold, NEAR, readHold, tipFrom } from './handle-hold.js';
+import { gripAt, handFor, holdFromBefore, keepHold, NEAR, tipFrom } from './handle-hold.js';
 import { heldTool } from './held-tool.js';
 import { fetchPainting, forgetPainting, keepPainting, keptPainting, tidyPaintings } from './kept-painting.js';
 import { onMixes, readMixes, writeMixes } from './mixes.js';
@@ -540,7 +540,7 @@ export function mountPaint(root) {
     const toolArt = $('[data-tool]');
     const tool = heldTool(toolArt);
     let facing = [1, 0]; // which way the tip's wide edge last pointed
-    let side = readHold(), // which hand has the handle, or 0 for painting right under the pointer
+    let side = holdFromBefore(), // which hand has the handle, or 0 for painting right under the pointer
       resting = null; // where the brush was left on the paper
     /** How a brush is held. It stays the same through a stroke. */
     function holding(tip, radius) {
@@ -599,13 +599,12 @@ export function mountPaint(root) {
     holdNote.hidden = !side;
     holds.addEventListener('change', () => {
       side = picked('hold');
-      keepHold(side);
       holdNote.hidden = !side;
       layDown();
     });
     /** Put the brush on open paper, leaning toward the hand that will take it. */
     function layDown() {
-      resting = { x: root.clientWidth / 2 - side * 30, y: headerDepth() + 60 };
+      resting = { x: root.clientWidth / 2 - side * 30, y: headerDepth() + 40 };
       if (side) hint.classList.add('gone'); // on a phone it would lie across the handle
       showResting();
     }
@@ -937,6 +936,7 @@ export function mountPaint(root) {
     // The mixer is another page, so put the painting away before leaving for it.
     let leaveAnyway = false;
     mixLink.addEventListener('click', async (e) => {
+      if (!e.metaKey && !e.ctrlKey && !e.shiftKey) keepHold(side);
       if (e.metaKey || e.ctrlKey || e.shiftKey || leaveAnyway || (!touched && !page)) return;
       e.preventDefault();
       if (await keep()) location.href = mixLink.href;
