@@ -4,6 +4,11 @@
 const LEAN = 52; // degrees below the horizontal, toward a right hand
 const LEAN_TOUCH = -128; // up and away, so a finger doesn't cover it
 
+// How far the head and the ferrule run back from the tip.
+const headLength = (tip, r) => 8 + r * (tip.knife ? 2.7 : 1.7);
+/** Where the handle starts, in CSS pixels from the tip. */
+export const cuffEnd = (tip, r) => headLength(tip, r) + 12 + r * 0.7;
+
 const points = (list) => list.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
 /** The outline a rubber band would make around some points. */
@@ -34,12 +39,17 @@ export function heldTool(svg) {
     loaded = $('loaded-paint'),
     hairs = $('hairs'),
     ferrule = $('ferrule'),
-    neck = $('neck');
+    neck = $('neck'),
+    band = $('band'),
+    ring = $('ring');
 
   return {
-    /** axis: the direction of the tip's wide edge on screen. */
-    show({ x, y, tip, radius: r, color, axis, touch }) {
-      const degrees = touch ? LEAN_TOUCH : LEAN,
+    /**
+     * axis: the direction of the tip's wide edge on screen.
+     * lean and grip: set when the brush is held by its handle, for the handle's angle and how far up the hand goes.
+     */
+    show({ x, y, tip, radius: r, color, axis, touch, lean, grip: hand }) {
+      const degrees = lean ?? (touch ? LEAN_TOUCH : LEAN),
         a = (degrees * Math.PI) / 180;
       svg.style.translate = `${x}px ${y}px`;
       for (const part of leans) part.setAttribute('transform', `rotate(${degrees})`);
@@ -58,7 +68,7 @@ export function heldTool(svg) {
       }
 
       // A flat brush looks narrow when it is turned side on.
-      const reach = 8 + r * (tip.knife ? 2.7 : 1.7);
+      const reach = headLength(tip, r);
       const grip = 2.6 + r * 0.13;
       const cuff = tip.knife ? 1.2 + r * 0.05 : Math.max(grip, Math.hypot(wide * across, deep * along) * 0.72);
       const back = [
@@ -90,26 +100,35 @@ export function heldTool(svg) {
           : [-0.6, -0.2, 0.2, 0.6].map((k) => `M${(reach * 0.12).toFixed(1)} ${(k * half).toFixed(1)}L${reach.toFixed(1)} ${(k * cuff).toFixed(1)}`).join(''),
       );
 
-      const cuffEnd = reach + 12 + r * 0.7;
+      const start = cuffEnd(tip, r);
       ferrule.setAttribute(
         'points',
         points([
           [reach - 1, -cuff],
-          [cuffEnd, -grip],
-          [cuffEnd, grip],
+          [start, -grip],
+          [start, grip],
           [reach - 1, cuff],
         ]),
       );
       ferrule.style.display = tip.knife ? 'none' : '';
       neck.style.display = tip.knife ? '' : 'none';
-      neck.setAttribute('d', `M${reach - 2} 0H${cuffEnd + 2}`);
+      neck.setAttribute('d', `M${reach - 2} 0H${start + 2}`);
       neck.setAttribute('stroke-width', 2.4 + r * 0.1);
       // The handle is 100 long and 2 wide before scaling.
       const long = tip.knife ? 0.85 + r * 0.008 : 1.2 + r * 0.012,
         thick = tip.knife ? grip * 1.5 : grip;
-      for (const part of handles) part.setAttribute('transform', `translate(${cuffEnd} 0) scale(${long} ${thick})`);
+      for (const part of handles) part.setAttribute('transform', `translate(${start} 0) scale(${long} ${thick})`);
+      // The band shows where to hold, and the ring where the paint lands.
+      for (const part of [band, ring]) part.style.display = hand ? '' : 'none';
+      if (hand) {
+        const half = thick * 1.6 + 2;
+        band.setAttribute('x', hand - 17);
+        band.setAttribute('y', -half);
+        band.setAttribute('height', half * 2);
+        for (const circle of ring.children) circle.setAttribute('r', Math.max(8, r * Math.max(tip.wide, tip.deep) + 4));
+      }
       const end = tip.knife ? 1.2 + r * 0.05 : grip;
-      shadow.setAttribute('points', points(around([...edge, ...back, [cuffEnd, -end], [cuffEnd, end]])));
+      shadow.setAttribute('points', points(around([...edge, ...back, [start, -end], [start, end]])));
       svg.classList.add('held');
     },
     hide() {

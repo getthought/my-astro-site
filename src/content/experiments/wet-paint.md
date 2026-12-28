@@ -26,6 +26,7 @@ Most drawing tools on the web lay down flat color. This one behaves more like a 
 - **Something to keep.** Finish shows the painting on its own, ready to share, save or print. On a phone it goes to any app you have. On a computer the picture is copied, ready to paste into a post. It is made in your browser and only leaves it when you share it.
 - **Three tips.** The round brush keeps an even width, the flat one turns to follow the stroke, and the angled one holds a 45° slant, so its line swells and thins. Each comes in eight sizes, down to one fine enough for the corners of a drawing.
 - **A palette knife.** No bristles, just a blade: it lays smooth, thick slabs with a ridge at each side, scrapes wet paint along and breaks up as it empties.
+- **Held by the handle, if you like.** The paint lands at the tip, clear of your finger, and a ring marks the spot. Near the bottom and side of the paper the tip closes in on your hand, so every corner is still in reach.
 - **An artist's palette.** Eighteen paints cover the usual basics, from titanium white and yellow ochre to burnt umber and ivory black.
 - **Your own colors.** Anything you save in the [paint mixer](/experiments/paint-mixer/) shows up here as a square in the paint box.
 - **Tints.** Hold a color and five tints slide up from it, each with more white than the last. The one you pick joins your paints. They're worked out with the mixer's pigment math, because white cools and dulls a real paint in ways that fading a screen color doesn't.
