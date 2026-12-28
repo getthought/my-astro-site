@@ -558,7 +558,7 @@ export function mountPaint(root) {
     function hold(e, b) {
       const mouse = e.pointerType === 'mouse';
       if (!b && !mouse && !(side && e.pointerType === 'pen')) return;
-      if (b && b !== brushes.values().next().value) return; // with several fingers down, follow the first
+      if (b && b !== [...brushes.values()].pop()) return; // with several fingers down, follow the newest
       const tip = b?.tip ?? TIPS[picked('tip')][1],
         radius = b?.radius ?? SIZES[picked('size')],
         held = b ? b.held : holding(tip, radius);
@@ -618,6 +618,8 @@ export function mountPaint(root) {
       } else if (!waiting) touchDown(e);
     });
     function touchDown(e) {
+      // The first finger down means no others are, so drop any stroke whose end never arrived.
+      if (e.isPrimary) for (const id of brushes.keys()) endStroke(id);
       if (!brushes.size) remember();
       painted = damp = true;
       refresh();
@@ -664,17 +666,21 @@ export function mountPaint(root) {
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
       canvas.addEventListener(t, (e) => {
         if (waiting?.pointerId === e.pointerId) waiting = null;
-        const b = brushes.get(e.pointerId);
+        const b = endStroke(e.pointerId);
         if (!b) return;
         if (++strokes === NUDGE) say('Happy with it? Press Finish & share to save it or show someone.');
-        brushes.delete(e.pointerId);
         changed();
         if (e.pointerType !== 'mouse' && !b.held) tool.hide();
-        if (b.skin) {
-          free(b.skin.now);
-          free(b.skin.next);
-        }
       });
+    function endStroke(id) {
+      const b = brushes.get(id);
+      brushes.delete(id);
+      if (b?.skin) {
+        free(b.skin.now);
+        free(b.skin.next);
+      }
+      return b;
+    }
 
     function undo() {
       const s = history.pop();

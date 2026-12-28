@@ -29,8 +29,12 @@ function around(list) {
   return [...half(sorted), ...half(sorted.reverse())];
 }
 
-/** Bind the drawing in WetPaint.astro. Coordinates are CSS pixels from the top left of the page. */
-export function heldTool(svg) {
+/**
+ * Bind the drawing in WetPaint.astro. Coordinates are CSS pixels from the top left of the page.
+ * The box around the drawing is what moves. Moving the svg itself seems to go unnoticed by Safari on an iPhone.
+ */
+export function heldTool(box) {
+  const svg = box.querySelector('svg');
   const $ = (name) => svg.querySelector(`[data-${name}]`);
   const leans = svg.querySelectorAll('[data-lean]'),
     handles = svg.querySelectorAll('[data-handle]'),
@@ -51,7 +55,7 @@ export function heldTool(svg) {
     show({ x, y, tip, radius: r, color, axis, touch, lean, grip: hand }) {
       const degrees = lean ?? (touch ? LEAN_TOUCH : LEAN),
         a = (degrees * Math.PI) / 180;
-      svg.style.translate = `${x}px ${y}px`;
+      box.style.transform = `translate3d(${x}px, ${y}px, 0)`;
       for (const part of leans) part.setAttribute('transform', `rotate(${degrees})`);
       // From here on, x runs up the handle and y across it.
       const along = axis[0] * Math.cos(a) + axis[1] * Math.sin(a),
@@ -129,10 +133,10 @@ export function heldTool(svg) {
       }
       const end = tip.knife ? 1.2 + r * 0.05 : grip;
       shadow.setAttribute('points', points(around([...edge, ...back, [start, -end], [start, end]])));
-      svg.classList.add('held');
+      box.classList.add('held');
     },
     hide() {
-      svg.classList.remove('held');
+      box.classList.remove('held');
     },
   };
 }
