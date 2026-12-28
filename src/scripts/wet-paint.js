@@ -2,6 +2,7 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
+import { gripAt, handFor, holdFromBefore, keepHold, NEAR, tipFrom } from './handle-hold.js';
 import { heldTool } from './held-tool.js';
 import { fetchPainting, forgetPainting, keepPainting, keptPainting, tidyPaintings } from './kept-painting.js';
 import { onMixes, readMixes, writeMixes } from './mixes.js';
@@ -368,6 +369,7 @@ export function mountPaint(root) {
       printPage();
       const w = Math.max(1, Math.round(cw * scale)),
         h = Math.max(1, Math.round(ch * scale));
+      if (resting) resting.x > cw || resting.y > ch ? layDown() : showResting();
       if (w === W && h === H) {
         show();
         return;
@@ -534,29 +536,78 @@ export function mountPaint(root) {
       if (!stay) quiet = setTimeout(() => hint.classList.add('gone'), 2600);
     }
     // The brush or knife shows where it paints: always under a mouse, and only while painting for a finger or pen.
+    // Held by its handle, it stays on the paper between strokes, so you can see where to take hold of it.
     const toolArt = $('[data-tool]');
     const tool = heldTool(toolArt);
     let facing = [1, 0]; // which way the tip's wide edge last pointed
+    let side = holdFromBefore(), // which hand has the handle, or 0 for painting right under the pointer
+      resting = null; // where the brush was left on the paper
+    /** How a brush is held. It stays the same through a stroke. */
+    function holding(tip, radius) {
+      if (!side) return null;
+      const box = canvas.getBoundingClientRect();
+      // With the paint box open, the bottom of the paper is covered anyway, so the gap stays the same all the way down.
+      const bottom = tray.inert ? Math.min(box.height, innerHeight - box.top) : Infinity;
+      return { side, grip: gripAt(tip, radius), width: box.width, bottom, slip: [0, 0] };
+    }
+    /** Where a pointer puts the paint, from the top left of the paper. */
+    function landing(e, box, held) {
+      const x = e.clientX - box.left,
+        y = e.clientY - box.top;
+      return held ? tipFrom(x - held.slip[0], y - held.slip[1], held) : { x, y };
+    }
     function hold(e, b) {
       const mouse = e.pointerType === 'mouse';
-      if (!b && !mouse) return;
-      if (b && b !== brushes.values().next().value) return; // with several fingers down, follow the first
+      if (!b && !mouse && !(side && e.pointerType === 'pen')) return;
+      if (b && b !== [...brushes.values()].pop()) return; // with several fingers down, follow the newest
       const tip = b?.tip ?? TIPS[picked('tip')][1],
-        box = canvas.getBoundingClientRect();
+        radius = b?.radius ?? SIZES[picked('size')],
+        held = b ? b.held : holding(tip, radius);
+      draw(landing(e, canvas.getBoundingClientRect(), held), { b, tip, radius, held, touch: !mouse });
+      toolArt.classList.toggle('by-mouse', e.pointerType !== 'touch');
+    }
+    function draw(at, { b, tip, radius, held, touch }) {
       if (b?.set) facing = [-b.dir[1], -b.dir[0]]; // the paint's y axis runs up, the screen's runs down
       const slant = (tip.slant * Math.PI) / 180;
-      toolArt.classList.toggle('by-mouse', mouse);
+      if (held) resting = { x: at.x, y: at.y };
       tool.show({
-        x: e.clientX - box.left,
-        y: e.clientY - box.top,
+        ...at,
         tip,
-        radius: b?.radius ?? SIZES[picked('size')],
+        radius,
         color: colors[b?.paint ?? picked('paint')],
         axis: tip.turn ? facing : [Math.cos(slant), -Math.sin(slant)],
-        touch: !mouse,
+        touch,
       });
     }
-    canvas.addEventListener('pointerleave', () => tool.hide());
+    /** Redraw the brush where it lies, after a change of color, size or hand. */
+    function showResting() {
+      if (!side) tool.hide();
+      if (!side || !resting) return;
+      const tip = TIPS[picked('tip')][1],
+        radius = SIZES[picked('size')];
+      const held = holding(tip, radius),
+        hand = handFor(resting.x, resting.y, held);
+      draw({ ...tipFrom(hand.x, hand.y, held), ...resting }, { tip, radius, held, touch: true });
+      toolArt.classList.remove('by-mouse');
+    }
+    canvas.addEventListener('pointerleave', (e) => {
+      if (!side || e.pointerType === 'mouse') tool.hide();
+    });
+    const holds = $('[data-holds]'),
+      holdNote = $('[data-hold-note]');
+    holds.querySelector(`input[value="${side}"]`).checked = true;
+    holdNote.hidden = !side;
+    holds.addEventListener('change', () => {
+      side = picked('hold');
+      holdNote.hidden = !side;
+      layDown();
+    });
+    /** Put the brush on open paper, leaning toward the hand that will take it. */
+    function layDown() {
+      resting = { x: root.clientWidth / 2 - side * 30, y: headerDepth() + 40 };
+      if (side) hint.classList.add('gone'); // on a phone it would lie across the handle
+      showResting();
+    }
     let touched = false;
     // With a panel open, a tap on the paper only closes it. Dragging still paints, from where the drag began.
     let waiting = null;
@@ -569,6 +620,8 @@ export function mountPaint(root) {
       } else if (!waiting) touchDown(e);
     });
     function touchDown(e) {
+      // The first finger down means no others are, so drop any stroke whose end never arrived.
+      if (e.isPrimary) for (const id of brushes.keys()) endStroke(id);
       if (!brushes.size) remember();
       painted = damp = true;
       refresh();
@@ -578,9 +631,17 @@ export function mountPaint(root) {
         setTimeout(() => hint.classList.add('gone'), 1800);
       }
       const b = newBrush(picked('paint'), SIZES[picked('size')], picked('tip'));
+      b.held = holding(b.tip, b.radius);
       const box = canvas.getBoundingClientRect();
-      b.x = e.clientX - box.left;
-      b.y = e.clientY - box.top;
+      if (b.held && e.pointerType === 'touch') {
+        // A fingertip never lands dead on the band. Close is good enough to pick the brush up without a jump.
+        const hand = handFor(resting.x, resting.y, b.held),
+          slip = [e.clientX - box.left - hand.x, e.clientY - box.top - hand.y];
+        if (Math.hypot(...slip) <= NEAR) b.held.slip = slip;
+      }
+      const at = landing(e, box, b.held);
+      b.x = at.x;
+      b.y = at.y;
       brushes.set(e.pointerId, b);
       dab(b, b.x, b.y);
       hold(e, b);
@@ -601,8 +662,7 @@ export function mountPaint(root) {
       const all = e.getCoalescedEvents?.() ?? [];
       const box = canvas.getBoundingClientRect();
       for (const m of all.length ? all : [e]) {
-        const x = m.clientX - box.left,
-          y = m.clientY - box.top;
+        const { x, y } = landing(m, box, b.held);
         if (Math.hypot(x - b.x, y - b.y) < 2) continue;
         b.x = x;
         b.y = y;
@@ -615,17 +675,21 @@ export function mountPaint(root) {
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
       canvas.addEventListener(t, (e) => {
         if (waiting?.pointerId === e.pointerId) waiting = null;
-        const b = brushes.get(e.pointerId);
+        const b = endStroke(e.pointerId);
         if (!b) return;
         if (++strokes === NUDGE) say('Happy with it? Press Finish & share to save it or show someone.');
-        brushes.delete(e.pointerId);
         changed();
-        if (e.pointerType !== 'mouse') tool.hide();
-        if (b.skin) {
-          free(b.skin.now);
-          free(b.skin.next);
-        }
+        if (e.pointerType !== 'mouse' && !b.held) tool.hide();
       });
+    function endStroke(id) {
+      const b = brushes.get(id);
+      brushes.delete(id);
+      if (b?.skin) {
+        free(b.skin.now);
+        free(b.skin.next);
+      }
+      return b;
+    }
 
     function undo() {
       const s = history.pop();
@@ -779,6 +843,7 @@ export function mountPaint(root) {
       tab.setAttribute('aria-expanded', String(!away));
       $('[data-loaded]').style.background = colors[picked('paint')];
       openPanel(null);
+      showResting();
     });
     // Colors saved in the paint mixer join the end of the paint box.
     const shelf = $('[data-colors]');
@@ -820,6 +885,7 @@ export function mountPaint(root) {
       const pick = found < 0 ? Math.max(0, colors.indexOf(want ?? before)) : PAINTS.length + found;
       shelf.querySelector(`input[value="${pick}"]`).checked = true;
       $('[data-loaded]').style.background = colors[pick];
+      showResting();
     }
     showMixes();
     onMixes(showMixes);
@@ -858,6 +924,7 @@ export function mountPaint(root) {
       return input;
     }
     // Holding a color isn't something people would guess, so mention it the first time they pick one.
+    shelf.addEventListener('change', showResting);
     shelf.addEventListener(
       'change',
       () => {
@@ -869,6 +936,7 @@ export function mountPaint(root) {
     // The mixer is another page, so put the painting away before leaving for it.
     let leaveAnyway = false;
     mixLink.addEventListener('click', async (e) => {
+      if (!e.metaKey && !e.ctrlKey && !e.shiftKey) keepHold(side);
       if (e.metaKey || e.ctrlKey || e.shiftKey || leaveAnyway || (!touched && !page)) return;
       e.preventDefault();
       if (await keep()) location.href = mixLink.href;
@@ -885,6 +953,7 @@ export function mountPaint(root) {
       $('[data-brush-tip]').replaceChildren(tip.nextElementSibling.firstElementChild.cloneNode(true));
       $('[data-brush-size]').style.cssText = size.nextElementSibling.style.cssText;
       brushButton.setAttribute('aria-label', `Brush: ${tip.ariaLabel}, ${size.ariaLabel}`);
+      showResting();
     }
     panels[1][1].addEventListener('change', showBrush);
     showBrush(); // browsers can restore an earlier choice on reload
@@ -1446,6 +1515,7 @@ export function mountPaint(root) {
       }
     }
     resize();
+    layDown();
     if (keptPainting()) {
       root.inert = true;
       bringBack()
