@@ -963,6 +963,34 @@ export function mountPaint(root) {
     let older = [],
       made = {};
     const codes = () => [...unkept, ...readMixes()].map(({ code }) => code);
+    /** With a painter's paints out, name them, and draw a line around the colors mixed for this picture. The sample of the picture has a matching one. */
+    function markSets(ready) {
+      for (const old of shelf.querySelectorAll('.set, .mixed')) old.remove();
+      mixLink.style.gridArea = '';
+      const theirs = setup && !regular,
+        columns = theirs ? Math.max(9, tubes.length) : 9; // the painter's own paints stay in one row
+      shelf.style.setProperty('--columns', columns);
+      if (!theirs) return;
+      const swatches = [...shelf.querySelectorAll('label')],
+        mark = (className, area) => {
+          const el = document.createElement('span');
+          el.className = className;
+          el.ariaHidden = 'true'; // each color says what it is
+          el.style.gridArea = area;
+          return el;
+        };
+      const name = mark('set', '1 / 1 / auto / -1');
+      name.textContent = `${setup.whose} paints`;
+      swatches[0].before(name);
+      if (ready) swatches[tubes.length].before(mark('mixed', `3 / 1 / auto / span ${ready}`));
+      const spot = (i) => `${Math.floor(i / columns) + 3} / ${(i % columns) + 1}`;
+      swatches.forEach((swatch, i) => (swatch.style.gridArea = i < tubes.length ? `2 / ${i + 1}` : spot(i - tubes.length)));
+      const after = swatches.length - tubes.length,
+        left = columns - (after % columns),
+        room = left < 4 ? 1 : left < columns ? 4 : 9;
+      mixLink.dataset.room = { 1: 'none', 4: 'some', 9: 'plenty' }[room];
+      mixLink.style.gridArea = `${spot(after)} / auto / span ${room}`;
+    }
     /** want: the recipe or hex to put on the brush. Without it, the color on the brush stays there. */
     function showMixes(want) {
       const onBrush = shown[picked('paint') - tubes.length],
@@ -1002,6 +1030,7 @@ export function mountPaint(root) {
       });
       const inRow = (tubes.length + shown.length) % 9;
       mixLink.dataset.room = inRow > 5 ? 'none' : inRow ? 'some' : 'plenty';
+      markSets(ready.length);
       const found = shown.findIndex(wanted);
       const pick = found < 0 ? Math.max(0, colors.indexOf(want ?? before)) : tubes.length + found;
       shelf.querySelector(`input[value="${pick}"]`).checked = true;
