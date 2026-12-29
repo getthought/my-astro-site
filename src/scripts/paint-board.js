@@ -20,6 +20,19 @@ const smooth = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
+/** A way to mix a pile without a pointer: path(t) spirals out to its edge and back in, twice, as t goes from 0 to 1. */
+export function stirring({ x, y, radius }, cell) {
+  const turns = 5 + Math.round((radius * cell) / 25);
+  return {
+    pace: 0.06 / turns, // how much of it to do in each frame
+    path(t) {
+      const a = t * turns * 2 * Math.PI,
+        r = radius * (0.15 + 0.75 * Math.abs(Math.sin(t * Math.PI * 2)));
+      return [x + r * Math.cos(a), y + r * Math.sin(a)];
+    },
+  };
+}
+
 export class Board {
   /** width and height in specks; cell is the size of a speck in CSS px; scale enlarges the dabs and the blade. */
   constructor(width, height, cell, scale = 1) {
@@ -273,12 +286,9 @@ export class Board {
 
   /** Measure all the paint joined to one speck. */
   flood(start, seen) {
-    const { width, height, paint, thick, used } = this;
+    const { width, height, thick } = this;
     const queue = [start];
     seen[start] = 1;
-    const amounts = new Array(COUNT).fill(0);
-    let sx = 0,
-      sy = 0;
     const visit = (i) => {
       if (!seen[i] && thick[i] > FILM) {
         seen[i] = 1;
@@ -288,27 +298,45 @@ export class Board {
     for (let at = 0; at < queue.length; at++) {
       const i = queue[at],
         x = i % width;
-      sx += x;
-      sy += (i - x) / width;
-      for (const k of used) amounts[k] += paint[i * COUNT + k];
       if (x > 0) visit(i - 1);
       if (x < width - 1) visit(i + 1);
       if (i >= width) visit(i - width);
       if (i < width * (height - 1)) visit(i + width);
     }
+    return this.measure(queue);
+  }
+
+  /** The same measurements for all the paint on the board, however it is spread, or null if there is none. */
+  whole() {
+    const specks = [];
+    this.thick.forEach((h, i) => h > FILM && specks.push(i));
+    return specks.length ? this.measure(specks) : null;
+  }
+
+  measure(specks) {
+    const { width, paint, thick, used } = this;
+    const amounts = new Array(COUNT).fill(0);
+    let sx = 0,
+      sy = 0;
+    for (const i of specks) {
+      const x = i % width;
+      sx += x;
+      sy += (i - x) / width;
+      for (const k of used) amounts[k] += paint[i * COUNT + k];
+    }
     // Mid-stroke, some of the pile is riding on the blade.
     this.stroke?.held.forEach((v, i) => (amounts[i % COUNT] += v));
     const total = amounts.reduce((s, v) => s + v, 0);
     let uneven = 0;
-    for (const i of queue) for (const k of used) uneven += Math.abs(paint[i * COUNT + k] - (thick[i] * amounts[k]) / total);
+    for (const i of specks) for (const k of used) uneven += Math.abs(paint[i * COUNT + k] - (thick[i] * amounts[k]) / total);
     // The same sum for paints that haven't met at all.
     const apart = amounts.reduce((s, v) => s + 2 * v * (1 - v / total), 0);
     return {
       amounts: amounts.map((v) => v / this.load),
       uneven: apart > 0 ? uneven / apart : 0,
-      x: sx / queue.length,
-      y: sy / queue.length,
-      radius: Math.sqrt(queue.length / Math.PI),
+      x: sx / specks.length,
+      y: sy / specks.length,
+      radius: Math.sqrt(specks.length / Math.PI),
     };
   }
 
