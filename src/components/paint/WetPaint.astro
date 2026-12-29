@@ -696,13 +696,36 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
   }
   .colors {
     display: grid;
-    grid-template-columns: repeat(9, 38px);
+    grid-template-columns: repeat(var(--columns, 9), 38px);
   }
   .colors label {
     width: auto;
     height: 38px;
     user-select: none;
     -webkit-touch-callout: none;
+  }
+  /* The colors mixed for a painter's picture and the sample of it share an edge. */
+  .colors :global(.mixed),
+  .reference {
+    outline: 1px solid var(--color-orange);
+  }
+  .colors :global(.mixed) {
+    margin: 1px;
+    border-radius: 8px;
+    pointer-events: none;
+  }
+  .colors:has(:global(.mixed)) {
+    row-gap: 4px; /* the ring around the color in use needs the room */
+  }
+  /* The name of a painter's own paints, in their setup. */
+  .colors :global(.set) {
+    overflow: hidden;
+    padding: 1px 0 4px 6px;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .colors :global(label.fresh i) {
     animation: land 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
@@ -1229,7 +1252,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       width: 40px;
     }
     .colors {
-      grid-template-columns: repeat(9, minmax(0, 38px));
+      grid-template-columns: repeat(var(--columns, 9), minmax(0, 38px));
       width: 100%;
       justify-content: center;
     }
