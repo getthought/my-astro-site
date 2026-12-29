@@ -1,7 +1,7 @@
 ---
 // The wet paint toy. It fills whatever box it is put in.
 import { PAINTS } from '../../scripts/paints.js';
-import { FIRST_PAINT, FIRST_SIZE, GROUNDS, PLACES, SIZES, TIPS } from '../../scripts/wet-paint.js';
+import { BODIES, FIRST_BODY, FIRST_PAINT, FIRST_SIZE, GROUNDS, PLACES, SIZES, TIPS } from '../../scripts/wet-paint.js';
 import bouquet from '../../assets/starters/bouquet.svg?url';
 import canal from '../../assets/starters/canal.svg?url';
 import cat from '../../assets/starters/cat.svg?url';
@@ -139,7 +139,20 @@ const STARTERS = [
           ))
         }
       </fieldset>
-      <fieldset class="holds" data-holds>
+      <fieldset class="chips bodies" aria-describedby="paint-body-note">
+        <legend>Paint thickness</legend>
+        <span class="title" aria-hidden="true">Paint thickness</span>
+        {
+          BODIES.map(({ name }, i) => (
+            <label>
+              <input type="radio" autocomplete="off" name="body" value={i} checked={name === FIRST_BODY} />
+              <span>{name}</span>
+            </label>
+          ))
+        }
+      </fieldset>
+      <p class="note" id="paint-body-note" data-body-note>{BODIES.find(({ name }) => name === FIRST_BODY).note}</p>
+      <fieldset class="chips" data-holds>
         <legend>Hold the brush by</legend>
         {
           [
@@ -154,7 +167,7 @@ const STARTERS = [
           ))
         }
       </fieldset>
-      <p class="hold-note" data-hold-note hidden>Press where the black band is. Paint lands at the tip.</p>
+      <p class="note" data-hold-note hidden>Press where the black band is. Paint lands at the tip.</p>
     </div>
     <div class="panel grounds" id="paint-grounds" role="group" aria-label="Canvas" data-grounds hidden>
       <div class="grounds-top">
@@ -738,33 +751,53 @@ const STARTERS = [
     width: 100%;
     height: 100%;
   }
-  .holds {
+  .chips {
     gap: 4px;
   }
-  .holds label {
+  .chips label {
     width: auto;
   }
-  .holds span {
+  .bodies {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 4px;
+  }
+  .bodies,
+  [data-holds] {
+    width: 100%;
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-line);
+  }
+  [data-holds] {
+    justify-content: center;
+  }
+  .bodies .title {
+    width: 100%;
+    font-size: 0.875rem;
+    text-align: center;
+  }
+  .chips label span {
     padding: 6px 10px;
     border: 1px solid var(--color-line);
     border-radius: 8px;
     font-size: 0.875rem;
     white-space: nowrap;
   }
-  .holds input:checked + span {
+  .chips input:checked + span {
     border-color: var(--color-ink);
     background: var(--color-ink);
     color: #fff;
   }
-  .holds input:focus-visible + span {
+  .chips input:focus-visible + span {
     outline: 3px solid var(--color-focus);
   }
-  .hold-note {
+  .note {
     padding: 0 8px 4px;
     font-size: 0.875rem;
     text-align: center;
   }
-  .hold-note[hidden] {
+  .note[hidden] {
     display: none;
   }
   .sizes i {
@@ -1010,6 +1043,9 @@ const STARTERS = [
       grid-template-columns: repeat(9, minmax(0, 38px));
       width: 100%;
       justify-content: center;
+    }
+    .bodies label span {
+      padding: 6px 8px;
     }
     .sizes label {
       width: min(40px, calc((100vw - 44px) / 8));
