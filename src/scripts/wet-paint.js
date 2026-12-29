@@ -1098,7 +1098,7 @@ export function mountPaint(root) {
       const input = chosen('paint');
       input.closest('label').classList.add('fresh');
       input.focus({ preventScroll: true });
-      say('Your mix is on the brush.');
+      say('Added to your palette, and on your brush.');
     }
     const paintUnder = (e) => mixing() && e.target.closest?.('label')?.querySelector('input[name="paint"]');
     // These run before anything else on the paint box hears of the press, so it neither loads the brush nor opens tints.
