@@ -26,6 +26,7 @@ Most drawing tools on the web lay down flat color. This one behaves more like a 
 - **Dry.** One button dries everything at once, so the next color sits on top instead of mixing in.
 - **Something to keep.** Finish shows the painting on its own, ready to share, save or print. On a phone it goes to any app you have. On a computer the picture is copied, ready to paste into a post. It is made in your browser and only leaves it when you share it.
 - **Three tips.** The round brush keeps an even width, the flat one turns to follow the stroke, and the angled one holds a 45° slant, so its line swells and thins. Each comes in eight sizes, down to one fine enough for the corners of a drawing.
+- **Five thicknesses of paint.** A wash is watery, runs and lets what is under it show. Impasto stands up in stiff ridges and stays where you leave it. Paint keeps its thickness once it is down, so a thick stroke holds still while a thin one drips beside it. You'll find them with the brushes.
 - **A palette knife.** No bristles, just a blade: it lays smooth, thick slabs with a ridge at each side, scrapes wet paint along and breaks up as it empties.
 - **Held by the handle, if you like.** The paint lands at the tip, clear of your finger, and the edge that touches the paper is outlined at its true size and angle. Near the edges of the paper the brush swings round, so the corners are still in reach.
 - **An artist's palette.** Eighteen paints cover the usual basics, from titanium white and yellow ochre to burnt umber and ivory black.

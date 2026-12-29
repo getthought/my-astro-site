@@ -23,6 +23,18 @@ export const TIPS = [
   // The knife has no bristles: it lays a smooth, thick slab, scrapes what is under it and keeps more of what it picks up.
   ['Palette knife', { wide: 1.25, deep: 0.17, power: 10, turn: true, gap: 0.08, knife: true }],
 ];
+// How thick the paint is mixed, from watery to stiff. Paint keeps its thickness on the canvas, so thick strokes stay
+// put when the next color is thin.
+// stiff: how firmly it holds its place, in doublings. Regular is 0; at -1 it runs when half as deep.
+// amount: how much goes on in a stroke. marks: how deep the bristle marks are, and past 1, how coarse. reach: how far a loaded brush goes.
+export const BODIES = [
+  { name: 'Wash', stiff: -4, amount: 0.14, marks: 0.3, reach: 2, note: 'Watery. It runs, and what is under it shows through.' },
+  { name: 'Thin', stiff: -2, amount: 0.45, marks: 0.65, reach: 1.4, note: 'Flows a little, smooths itself out and drips easily.' },
+  { name: 'Regular', stiff: 0, amount: 1, marks: 1, reach: 1, note: 'Straight from the tube. It only drips where it is heaped up.' },
+  { name: 'Thick', stiff: 1.5, amount: 1.4, marks: 1.4, reach: 0.75, note: 'Holds its bristle marks and hardly ever drips.' },
+  { name: 'Impasto', stiff: 4, amount: 1.9, marks: 1.95, reach: 0.5, note: 'Stiff ridges that stay where you leave them.' },
+];
+export const FIRST_BODY = 'Regular';
 // Canvas colors to paint on, after the toned grounds painters start from. The first is the plain paper.
 // chalk: too dark for black outlines, so a drawing's lines are light instead.
 // warm: close enough to the orange logo to hide it, so the logo goes black.
@@ -59,6 +71,7 @@ const RUNNY = 0.16; // how fast a drip falls
 const GRIP = 1.45; // how thick paint must be before it starts to run
 const PICKUP = 0.1; // how readily the brush takes up wet paint it crosses
 const SMEAR = 0.42; // how far the brush drags wet paint along with it
+const LEVEL = 0.05; // how quickly the thinnest paint smooths itself out
 const DRYING = 0.00045; // lower stays workable for longer
 const GHOST = 0.7; // how strongly a drawing's outline shows through one coat of paint
 const BURY = [1.4, 3]; // paint this thick starts to hide the outline, then covers it
@@ -115,12 +128,13 @@ export function mountPaint(root) {
     const VERT = `#version 300 es
   void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position=vec4(p*2.-1.,0,1); }`;
     // Wet paint: rgb = pigment x thickness, a = thickness.
+    // Beside it, body = stiffness x thickness, so paint takes its stiffness along when it moves.
     // Dry paint: rgb = pigment of the surface, a = height of the relief.
     // Pigment is stored as Kubelka-Munk absorption over scattering (K/S), the model paint
     // makers use, softened by a power so dark paints don't swamp light ones.
     const HEAD = `#version 300 es
   precision highp float; precision highp sampler2D;
-  uniform sampler2D wet, dry; uniform vec2 res; uniform float unit;
+  uniform sampler2D wet, dry, body; uniform vec2 res; uniform float unit;
   float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
@@ -145,69 +159,93 @@ export function mountPaint(root) {
       brush:
         HEAD +
         `
-    uniform sampler2D skin; uniform vec2 at,dir,axis; uniform vec3 tip; uniform float radius,load,seed,still,travel,knife; out vec4 o;
+    uniform sampler2D skin; uniform vec2 at,dir,axis; uniform vec3 tip; uniform float radius,load,seed,still,travel,knife,stiff,amount,marks;
+    layout(location=0) out vec4 o; layout(location=1) out float ob;
     void main(){
       vec2 p=gl_FragCoord.xy, q=p-at;
       // axis runs along the wide edge of the tip; tip = half width, half depth, squareness.
       vec2 t=abs(vec2(dot(q,axis),dot(q,vec2(-axis.y,axis.x))))/(radius*tip.xy);
       float r=max(t.x,t.y)>1.2?2.:pow(pow(t.x,tip.z)+pow(t.y,tip.z),1./tip.z);
       vec4 w=texelFetch(wet,ivec2(p),0);
-      if(r>1.15){ o=w; return; }
+      float b=texelFetch(body,ivec2(p),0).r;
+      if(r>1.15){ o=w; ob=b; return; }
+      // Thin paint tints what is under it more than it replaces it.
+      float tint=min(1.,.2+.8*amount);
       float side=dot(q,vec2(-dir.y,dir.x))/unit, along=dot(p,dir)/unit;
       float hair=noise(vec2(side*.5+seed*31.,along*.01+seed*7.));
+      // Stiff paint clumps between the bristles, so it leaves fewer, wider ridges that come and go along the stroke.
+      float clump=noise(vec2(side*.2+seed*17.,along*.022+seed*3.))*.8+noise(vec2(side*.34,along*.09)+seed*23.)*.2;
+      hair=mix(hair,smoothstep(.15,.85,clump),clamp(marks-1.,0.,.85));
       float rag=noise(vec2(side*.9,along*.06)+seed*13.);
       float edge=1.-smoothstep(.78+.14*rag,.98+.12*rag,r);
       float bristle=mix(smoothstep(1.-load*1.25,1.12-load,hair),1.,clamp(load*1.5-.55,0.,1.))*edge;
       vec3 paint=texture(skin,q/radius/2.9+.5).rgb;
       if(knife>.5){
-        if(still>.5){ o=w; return; }
+        if(still>.5){ o=w; ob=b; return; }
         // A clean-edged slab that breaks up over the paper as the knife empties.
         float across=dot(q,axis)/(radius*tip.x);
         float blade=1.-smoothstep(.92,1.04,r);
         float broken=smoothstep(1.05-load*1.15,1.3-load*1.15,noise(p/unit*.16+seed*9.)*.75+noise(p/unit*.5+seed*5.)*.35);
         float cover=blade*mix(broken,1.,smoothstep(.62,.9,load));
         // Paint squeezed out at the ends of the blade stands up in a ridge.
-        float want=${f1(BODY)}*(.62+.5*load+.9*smoothstep(.74,.93,abs(across))+.16*(hair-.5));
+        float want=amount*${f1(BODY)}*(.62+.5*load+.9*smoothstep(.74,.93,abs(across))+(.16+.5*max(0.,marks-1.))*(hair-.5));
         vec4 back=texture(wet,(p-dir*travel*2.)/res);
-        w=mix(w,back,.62*blade*smoothstep(.05,.5,back.a)*smoothstep(.02,.3,w.a));
-        w.rgb=mix(w.rgb,paint*w.a,.34*cover);
+        float drag=.62*blade*smoothstep(.05,.5,back.a)*smoothstep(.02,.3,w.a);
+        w=mix(w,back,drag); b=mix(b,texture(body,(p-dir*travel*2.)/res).r,drag);
+        w.rgb=mix(w.rgb,paint*w.a,.34*tint*cover); b=mix(b,stiff*w.a,.34*tint*cover);
         float a=mix(w.a,want,cover*(want>w.a?.34:.2));
-        vec3 body=w.a>1e-3?w.rgb/w.a:paint;
-        o=a>w.a?w+vec4(paint,1.)*(a-w.a):vec4(body,1.)*a;
+        vec3 mixed=w.a>1e-3?w.rgb/w.a:paint;
+        o=a>w.a?w+vec4(paint,1.)*(a-w.a):vec4(mixed,1.)*a;
+        ob=a>w.a?b+stiff*(a-w.a):b*a/max(w.a,1e-4);
         return;
       }
-      if(still>.5){ float add=.05*edge*step(w.a,9.); o=w+vec4(paint,1.)*add; return; }
+      if(still>.5){ float add=.05*amount*edge*step(w.a,9.); o=w+vec4(paint,1.)*add; ob=b+stiff*add; return; }
       // Drag what is wet along the stroke, unevenly, so it streaks instead of blurring.
       vec4 back=texture(wet,(p-dir*travel*1.6)/res);
-      w=mix(w,back,${f1(SMEAR)}*bristle*(.25+.75*hair)*smoothstep(.05,.5,back.a)*smoothstep(.02,.3,w.a));
-      w.rgb=mix(w.rgb,paint*w.a,.17*bristle*(.35+.9*hair));
-      float want=${f1(BODY)}*(.45+.55*load)*(.45+1.1*hair)*bristle;
-      o=w+vec4(paint,1.)*max(.012*bristle*step(w.a,4.),.3*(want-w.a));
+      float drag=${f1(SMEAR)}*bristle*(.25+.75*hair)*smoothstep(.05,.5,back.a)*smoothstep(.02,.3,w.a);
+      w=mix(w,back,drag); b=mix(b,texture(body,(p-dir*travel*1.6)/res).r,drag);
+      float swap=.17*tint*bristle*(.35+.9*hair);
+      w.rgb=mix(w.rgb,paint*w.a,swap); b=mix(b,stiff*w.a,swap);
+      float want=amount*${f1(BODY)}*(.45+.55*load)*max(.12,1.+marks*(1.1*hair-.55))*bristle;
+      float add=max(.012*amount*bristle*step(w.a,min(4.*amount,4.5)),.3*(want-w.a));
+      o=w+vec4(paint,1.)*add; ob=b+stiff*add;
     }`,
       // Gravity, spreading and drying of the wet layer.
       flow:
         HEAD +
         `
-    uniform float dryRate; uniform sampler2D grip; out vec4 o;
-    vec4 W(ivec2 p){ return (p.x<0||p.y<0||p.x>=int(res.x)||p.y>=int(res.y))?vec4(0):texelFetch(wet,p,0); }
+    uniform float dryRate; uniform sampler2D grip;
+    layout(location=0) out vec4 o; layout(location=1) out float ob;
+    bool off(ivec2 p){ return p.x<0||p.y<0||p.x>=int(res.x)||p.y>=int(res.y); }
+    vec4 W(ivec2 p){ return off(p)?vec4(0):texelFetch(wet,p,0); }
+    float B(ivec2 p){ return off(p)?0.:texelFetch(body,p,0).r; }
+    float stiffness(float b,float a){ return a>1e-4?clamp(b/a,-6.,6.):0.; }
     float hold(ivec2 p){ return texelFetch(grip,p,0).r; }
+    // h is how deep the paint would have to be to push as hard at regular stiffness.
     float fall(ivec2 p,float h){ float e=max(0.,h-hold(p)); return ${f1(RUNNY)}*e*e/(e*e+1.2); }
     float leak(float h){ return .012*smoothstep(1.5,5.,h); }
     // Paint creeps sideways into the channels where drips form.
     float pull(ivec2 from,ivec2 to,float h){ if(to.x<0||to.x>=int(res.x)) return 0.;
       return leak(h)+.3*clamp(hold(from)-hold(to),0.,.24)*smoothstep(1.5,3.5,h); }
     void main(){
-      ivec2 p=ivec2(gl_FragCoord.xy);
-      vec4 c=W(p), up=W(p+ivec2(0,1)), l=W(p+ivec2(-1,0)), r=W(p+ivec2(1,0)), dn=W(p+ivec2(0,-1));
-      ivec2 L=p+ivec2(-1,0), R=p+ivec2(1,0);
-      vec4 s=c*(1.-fall(p,c.a)-2.*leak(c.a)-pull(p,L,c.a)-pull(p,R,c.a));
-      s+=up*(fall(p+ivec2(0,1),up.a)+leak(up.a))+l*pull(L,p,l.a)+r*pull(R,p,r.a)+dn*leak(dn.a);
-      // Where two wet colors touch, pigment creeps across even though the paint stays put.
-      #define SEEP(n) if(c.a>.05&&n.a>.05) s.rgb+=.0016*min(min(c.a,n.a),1.5)*(n.rgb/n.a-c.rgb/c.a);
-      SEEP(up) SEEP(dn) SEEP(l) SEEP(r)
+      ivec2 p=ivec2(gl_FragCoord.xy), U=p+ivec2(0,1), D=p+ivec2(0,-1), L=p+ivec2(-1,0), R=p+ivec2(1,0);
+      vec4 c=W(p), up=W(U), l=W(L), r=W(R), dn=W(D);
+      if(c.a+up.a+l.a+r.a+dn.a<=0.){ o=vec4(0); ob=0.; return; }
+      float bc=B(p), bu=B(U), bl=B(L), br=B(R), bd=B(D);
+      float kc=stiffness(bc,c.a), ku=stiffness(bu,up.a), kl=stiffness(bl,l.a), kr=stiffness(br,r.a), kd=stiffness(bd,dn.a);
+      float hc=c.a*exp2(-kc), hu=up.a*exp2(-ku), hl=l.a*exp2(-kl), hr=r.a*exp2(-kr), hd=dn.a*exp2(-kd);
+      float stay=1.-fall(p,hc)-2.*leak(hc)-pull(p,L,hc)-pull(p,R,hc);
+      float iu=fall(U,hu)+leak(hu), il=pull(L,p,hl), ir=pull(R,p,hr), id=leak(hd);
+      vec4 s=c*stay+up*iu+l*il+r*ir+dn*id;
+      float b=bc*stay+bu*iu+bl*il+br*ir+bd*id;
+      // Where two wet colors touch, pigment creeps across even though the paint stays put. Stiff paint creeps less.
+      // Paint thinner than regular also evens out, which softens its bristle marks.
+      #define SEEP(n,bn,kn) if(c.a>.05&&n.a>.05) s.rgb+=.0016*exp2(-max(0.,max(kc,kn)))*min(min(c.a,n.a),1.5)*(n.rgb/n.a-c.rgb/c.a); \
+        if(c.a>.01&&n.a>.01){ float even=${f1(LEVEL)}*clamp(-max(kc,kn)*.25,0.,1.); s+=even*(n-c); b+=even*(bn-bc); }
+      SEEP(up,bu,ku) SEEP(dn,bd,kd) SEEP(l,bl,kl) SEEP(r,br,kr)
       float loss=min(s.a,dryRate*(.35+.65*smoothstep(0.,1.5,s.a)));
-      s*=s.a>1e-4?(s.a-loss)/s.a:0.;
-      o=s;
+      float left=s.a>1e-4?(s.a-loss)/s.a:0.;
+      o=s*left; ob=b*left;
     }`,
       // What the wet layer lost becomes part of the dry one, with no visible jump.
       set:
@@ -233,9 +271,10 @@ export function mountPaint(root) {
       o=vec4(${f1(GRIP)}+2.6*smoothstep(.12,.85,n)+.3*m); }`,
       copy:
         HEAD +
-        `uniform sampler2D src; uniform vec2 off; out vec4 o;
+        `uniform sampler2D src, srcBody; uniform vec2 off; layout(location=0) out vec4 o; layout(location=1) out float ob;
     void main(){ ivec2 p=ivec2(gl_FragCoord.xy+off), s=textureSize(src,0);
-      o=(p.x<0||p.y<0||p.x>=s.x||p.y>=s.y)?vec4(0):texelFetch(src,p,0); }`,
+      bool none=p.x<0||p.y<0||p.x>=s.x||p.y>=s.y;
+      o=none?vec4(0):texelFetch(src,p,0); ob=none?0.:texelFetch(srcBody,p,0).r; }`,
       show:
         HEAD +
         `
@@ -303,29 +342,40 @@ export function mountPaint(root) {
     gl.bindTexture(gl.TEXTURE_2D, outline);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-    const layer = (w, h) => {
-      const tex = gl.createTexture(),
-        fbo = gl.createFramebuffer();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
-      for (const [k, v] of [
-        [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
-        [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
-        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-      ])
-        gl.texParameteri(gl.TEXTURE_2D, k, v);
+    /** kind 'wet' adds the second sheet that holds the paint's stiffness. */
+    const layer = (w, h, kind) => {
+      const fbo = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      const sheet = (slot, inside, format) => {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, inside, w, h, 0, format, gl.HALF_FLOAT, null);
+        for (const [k, v] of [
+          [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+          [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+          [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+          [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+        ])
+          gl.texParameteri(gl.TEXTURE_2D, k, v);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, slot, gl.TEXTURE_2D, tex, 0);
+        return tex;
+      };
+      const tex = sheet(gl.COLOR_ATTACHMENT0, gl.RGBA16F, gl.RGBA);
+      let body = null;
+      if (kind === 'wet') {
+        body = sheet(gl.COLOR_ATTACHMENT1, gl.R16F, gl.RED);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      }
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      return { tex, fbo, w, h };
+      return { tex, body, fbo, w, h };
     };
     const free = (l) => {
       gl.deleteTexture(l.tex);
+      gl.deleteTexture(l.body);
       gl.deleteFramebuffer(l.fbo);
     };
-    const pair = (w, h) => ({ now: layer(w, h), next: layer(w, h) });
+    const pair = (w, h, kind) => ({ now: layer(w, h, kind), next: layer(w, h, kind) });
     const swap = (q) => {
       [q.now, q.next] = [q.next, q.now];
     };
@@ -344,10 +394,14 @@ export function mountPaint(root) {
       };
       bind('wet', wet.now.tex, 0);
       bind('dry', dry.now.tex, 1);
-      if (set.src) bind('src', set.src.tex, 2);
+      if (set.src) {
+        bind('src', set.src.tex, 2);
+        bind('srcBody', set.src.body ?? set.src.tex, 7);
+      }
       if (grip) bind('grip', grip.tex, 3);
       if (set.skin) bind('skin', set.skin.tex, 4);
       bind('outline', outline, 5);
+      bind('body', wet.now.body, 6);
       if (at.res) gl.uniform2f(at.res, W, H);
       if (at.unit) gl.uniform1f(at.unit, scale);
       for (const [k, v] of Object.entries(set)) {
@@ -391,7 +445,7 @@ export function mountPaint(root) {
       const old = wet && { wet, dry, H };
       W = w;
       H = h;
-      wet = pair(w, h);
+      wet = pair(w, h, 'wet');
       dry = pair(w, h);
       if (grip) free(grip);
       grip = null;
@@ -436,7 +490,7 @@ export function mountPaint(root) {
     }
 
     function remember() {
-      const s = { wet: layer(W, H), dry: layer(W, H), page, painted, damp };
+      const s = { wet: layer(W, H, 'wet'), dry: layer(W, H), page, painted, damp };
       run('copy', s.wet, { src: wet.now, off: [0, 0] });
       run('copy', s.dry, { src: dry.now, off: [0, 0] });
       history.push(s);
@@ -479,11 +533,20 @@ export function mountPaint(root) {
         still: still ? 1 : 0,
         knife: b.tip.knife ? 1 : 0,
         travel,
+        stiff: b.body.stiff,
+        amount: b.body.amount,
+        marks: b.body.marks,
       });
       gl.disable(gl.SCISSOR_TEST);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, wet.now.tex);
-      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x0, y0, w, h);
+      for (const [slot, tex] of [
+        [gl.COLOR_ATTACHMENT1, wet.now.body],
+        [gl.COLOR_ATTACHMENT0, wet.now.tex],
+      ]) {
+        gl.readBuffer(slot);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x0, y0, w, h);
+      }
     }
     function dab(b, x, y, still) {
       if (!b.skin) {
@@ -522,15 +585,16 @@ export function mountPaint(root) {
           m = Math.hypot(ux, uy);
         b.dir = m > 0.2 ? [ux / m, uy / m] : [dx / dist, dy / dist];
         b.at = [b.at[0] + (dx / dist) * gap, b.at[1] + (dy / dist) * gap];
-        b.load = Math.max(0.36, b.load - gap / scale / (520 + b.radius * 38)); // the brush runs low as you go
+        b.load = Math.max(0.36, b.load - gap / scale / (520 + b.radius * 38) / b.body.reach); // the brush runs low as you go
         press(b, ...b.at, b.dir, gap);
         dx = to[0] - b.at[0];
         dy = to[1] - b.at[1];
         dist = Math.hypot(dx, dy);
       }
     }
-    const newBrush = (paint, radius, tip) => ({
+    const newBrush = (paint, radius, tip, body = BODIES.find(({ name }) => name === FIRST_BODY)) => ({
       paint,
+      body,
       radius,
       tip: TIPS[tip][1],
       set: false,
@@ -649,7 +713,7 @@ export function mountPaint(root) {
         touched = true;
         setTimeout(() => hint.classList.add('gone'), 1800);
       }
-      const b = newBrush(picked('paint'), SIZES[picked('size')], picked('tip'));
+      const b = newBrush(picked('paint'), SIZES[picked('size')], picked('tip'), BODIES[picked('body')]);
       b.held = holding(b.tip, b.radius);
       const box = canvas.getBoundingClientRect();
       if (b.held && e.pointerType === 'touch') {
@@ -968,13 +1032,18 @@ export function mountPaint(root) {
     // The brush button wears the brush it will paint with.
     function showBrush() {
       const tip = chosen('tip'),
-        size = chosen('size');
+        size = chosen('size'),
+        body = BODIES[picked('body')];
+      $('[data-body-note]').textContent = body.note;
       $('[data-brush-tip]').replaceChildren(tip.nextElementSibling.firstElementChild.cloneNode(true));
       $('[data-brush-size]').style.cssText = size.nextElementSibling.style.cssText;
-      brushButton.setAttribute('aria-label', `Brush: ${tip.ariaLabel}, ${size.ariaLabel}`);
+      brushButton.setAttribute('aria-label', `Brush: ${tip.ariaLabel}, ${size.ariaLabel}, ${body.name.toLowerCase()} paint`);
       showResting();
     }
-    panels[1][1].addEventListener('change', showBrush);
+    panels[1][1].addEventListener('change', () => {
+      showBrush();
+      changed(); // the brush and paint come back with the painting
+    });
     showBrush(); // browsers can restore an earlier choice on reload
 
     // ---- The canvas: its color shows wherever the paint is thin or missing, so it can change at any time ----
@@ -1454,6 +1523,15 @@ export function mountPaint(root) {
         gl.readPixels(0, 0, l.w, l.h, gl.RGBA, half ? gl.HALF_FLOAT : gl.FLOAT, cells);
         return cells;
       };
+      // One number per cell. Four plain floats is the one format every browser will read it in.
+      const readBody = (l) => {
+        const cells = new Float32Array(l.w * l.h * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo);
+        gl.readBuffer(gl.COLOR_ATTACHMENT1);
+        gl.readPixels(0, 0, l.w, l.h, gl.RGBA, gl.FLOAT, cells);
+        gl.readBuffer(gl.COLOR_ATTACHMENT0);
+        return new Float32Array(l.w * l.h).map((_, i) => cells[i * 4]);
+      };
       const painting = {
         w: W,
         h: H,
@@ -1468,6 +1546,8 @@ export function mountPaint(root) {
         color: colors[picked('paint')],
         size: picked('size'),
         tip: picked('tip'),
+        body: BODIES[picked('body')].name,
+        stiffness: readBody(wet.now),
       };
       const small = document.createElement('canvas');
       small.width = 144;
@@ -1521,14 +1601,21 @@ export function mountPaint(root) {
         [kept.wet, wet],
         [kept.dry, dry],
       ]) {
-        const from = layer(kept.w, kept.h);
+        const from = layer(kept.w, kept.h, to === wet && 'wet');
         gl.bindTexture(gl.TEXTURE_2D, from.tex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, kept.w, kept.h, 0, gl.RGBA, kept.half ? gl.HALF_FLOAT : gl.FLOAT, cells);
+        if (from.body && kept.stiffness) {
+          gl.bindTexture(gl.TEXTURE_2D, from.body);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, kept.w, kept.h, 0, gl.RED, gl.FLOAT, kept.stiffness);
+        }
         run('copy', to.now, { src: from, off: [0, kept.h - H] });
         free(from);
       }
       $(`input[name="size"][value="${kept.size}"]`).checked = true;
       $(`input[name="tip"][value="${kept.tip}"]`).checked = true;
+      const body = BODIES.findIndex(({ name }) => name === kept.body);
+      if (body >= 0) $(`input[name="body"][value="${body}"]`).checked = true;
       showBrush();
       $(`input[name="ground"][value="${Math.max(0, GROUNDS.findIndex(({ name }) => name === kept.ground))}"]`).checked = true;
       showGround();
