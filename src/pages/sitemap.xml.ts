@@ -2,14 +2,15 @@ import type { APIRoute } from 'astro';
 import { PAINTERS } from '../lib/painters';
 import { getPieces, getPosts } from '../lib/pieces';
 
-// Every page worth finding. Sections join once they have something in them, as in the menu.
+// Every page worth finding. Sections join once they have something in them, as in the menu,
+// and experiments once there is something to try.
 export const GET: APIRoute = async ({ site }) => {
   const [art, experiments, posts] = await Promise.all([getPieces('art'), getPieces('experiments'), getPosts()]);
   const paths = [
     '/',
     '/about/',
     '/experiments/',
-    ...experiments.flatMap(({ id, data }) =>
+    ...experiments.filter(({ data }) => data.status !== 'coming-soon').flatMap(({ id, data }) =>
       data.fullscreen ? [`/experiments/${id}/`, `/experiments/${id}/notes/`] : [`/experiments/${id}/`],
     ),
     ...PAINTERS.map(({ path }) => path),
