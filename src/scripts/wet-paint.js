@@ -101,7 +101,6 @@ export function mountPaint(root) {
     brushButton = panels[1][0],
     starters = [...drawings.querySelectorAll(':scope > button')],
     linesButton = $('[data-lines]'),
-    artEdge = $('[data-art-edge]'),
     clearButton = $('[data-clear]'),
     finishButton = $('[data-finish]'),
     dryButton = $('[data-dry]'),
@@ -852,7 +851,6 @@ export function mountPaint(root) {
     // Offer only the controls that would do something.
     function refresh() {
       const label = lines ? 'Hide lines' : 'Show lines';
-      showEdge();
       for (const b of [linesButton, finishedLines]) {
         b.hidden = !page;
         b.textContent = label;
@@ -889,13 +887,6 @@ export function mountPaint(root) {
         const k = canvas.width / root.clientWidth,
           [x, y, w, h] = page.drawn;
         c.setTransform(k * page.zoom, 0, 0, k * page.zoom, k * page.x, k * page.y);
-        // On the page, a painter's picture has a colored edge instead of the black one it comes with.
-        if (page.framed && faded) {
-          const edge = 7;
-          c.beginPath();
-          c.rect(x + edge, y + edge, w - 2 * edge, h - 2 * edge);
-          c.clip();
-        }
         c.drawImage(page.img, x, y, w, h);
         // On very wide sheets, carry the scenery on by mirroring it at each side.
         for (const side of page.photo || page.framed ? [] : [x, x + w]) {
@@ -922,23 +913,10 @@ export function mountPaint(root) {
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, sheet);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      showEdge();
       canvas.setAttribute('aria-label', page ? `${page.alt}, in outline. Drag to paint.` : 'Paper to paint on. Drag to paint.');
       for (const b of [...starters, ...works.children]) b.setAttribute('aria-pressed', String((b.dataset.src ?? '') === (page?.src ?? '')));
       photoButton.setAttribute('aria-pressed', String(page?.src === 'photo'));
       selfieButton.setAttribute('aria-pressed', String(page?.src === 'selfie'));
-    }
-    /** The colored edge around a painter's picture. */
-    function showEdge() {
-      artEdge.hidden = !page?.framed || !lines;
-      if (artEdge.hidden) return;
-      const [x, y, w, h] = page.frame;
-      Object.assign(artEdge.style, {
-        left: `${Math.round(page.x + x * page.zoom)}px`,
-        top: `${Math.round(page.y + y * page.zoom)}px`,
-        width: `${Math.round(w * page.zoom)}px`,
-        height: `${Math.round(h * page.zoom)}px`,
-      });
     }
     function openPanel(button) {
       tints.close();
@@ -985,34 +963,6 @@ export function mountPaint(root) {
     let older = [],
       made = {};
     const codes = () => [...unkept, ...readMixes()].map(({ code }) => code);
-    /** With a painter's paints out, name them, and draw a line around the colors mixed for this picture. The picture has a matching one. */
-    function markSets(ready) {
-      for (const old of shelf.querySelectorAll('.set, .mixed')) old.remove();
-      mixLink.style.gridArea = '';
-      const theirs = setup && !regular,
-        columns = theirs ? Math.max(9, tubes.length) : 9; // the painter's own paints stay in one row
-      shelf.style.setProperty('--columns', columns);
-      if (!theirs) return;
-      const swatches = [...shelf.querySelectorAll('label')],
-        mark = (className, area) => {
-          const el = document.createElement('span');
-          el.className = className;
-          el.ariaHidden = 'true'; // each color says what it is
-          el.style.gridArea = area;
-          return el;
-        };
-      const name = mark('set', '1 / 1 / auto / -1');
-      name.textContent = `${setup.whose} paints`;
-      swatches[0].before(name);
-      if (ready) swatches[tubes.length].before(mark('mixed', `3 / 1 / auto / span ${ready}`));
-      const spot = (i) => `${Math.floor(i / columns) + 3} / ${(i % columns) + 1}`;
-      swatches.forEach((swatch, i) => (swatch.style.gridArea = i < tubes.length ? `2 / ${i + 1}` : spot(i - tubes.length)));
-      const after = swatches.length - tubes.length,
-        left = columns - (after % columns),
-        room = left < 4 ? 1 : left < columns ? 4 : 9;
-      mixLink.dataset.room = { 1: 'none', 4: 'some', 9: 'plenty' }[room];
-      mixLink.style.gridArea = `${spot(after)} / auto / span ${room}`;
-    }
     /** want: the recipe or hex to put on the brush. Without it, the color on the brush stays there. */
     function showMixes(want) {
       const onBrush = shown[picked('paint') - tubes.length],
@@ -1052,7 +1002,6 @@ export function mountPaint(root) {
       });
       const inRow = (tubes.length + shown.length) % 9;
       mixLink.dataset.room = inRow > 5 ? 'none' : inRow ? 'some' : 'plenty';
-      markSets(ready.length);
       const found = shown.findIndex(wanted);
       const pick = found < 0 ? Math.max(0, colors.indexOf(want ?? before)) : tubes.length + found;
       shelf.querySelector(`input[value="${pick}"]`).checked = true;
