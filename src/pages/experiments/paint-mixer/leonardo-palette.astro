@@ -12,6 +12,7 @@ import Artwork from '../../../components/paint/Artwork.astro';
 import MixList from '../../../components/paint/MixList.astro';
 import PaintList from '../../../components/paint/PaintList.astro';
 import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import SetupList from '../../../components/paint/SetupList.astro';
 import { paletteNamed } from '../../../lib/recipes';
 
 const title = 'Leonardo da Vinci’s palette, brushes and materials';
@@ -98,6 +99,15 @@ const robes = [
       <div><dt>Solvent</dt><dd>His notes mention turpentine distilled twice, for sealing a panel.</dd></div>
       <div><dt>Known for</dt><dd>Sfumato, which is soft shading built from many thin layers.</dd></div>
     </dl>
+
+    <h2>Paint with Leonardo’s setup</h2>
+    <p class="max-w-[60ch]">
+      Pick a painting and <a href="/experiments/wet-paint/" class="underline decoration-orange decoration-2 underline-offset-4">Wet paint</a> opens
+      with its outline on a smooth white gesso panel. The nine paints are out, along with a few colors mixed from them for
+      that picture. The paint is thin and see-through, so build the shadows up slowly, drying each layer before the next.
+      The three soft brushes are our guess, since nobody knows which ones he used.
+    </p>
+    <SetupList painter="leonardo" />
   </Fragment>
 
   <h2>Nine of his paints</h2>

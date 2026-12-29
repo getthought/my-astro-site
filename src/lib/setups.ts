@@ -3,9 +3,15 @@
 // or use drawing=blank for a bare canvas. Only draw from paintings that are out of copyright.
 import type { ImageMetadata } from 'astro';
 import { getImage } from 'astro:assets';
+import ginevraPainting from '../assets/painters/leonardo-ginevra.jpg';
+import monaLisaPainting from '../assets/painters/leonardo-mona-lisa.jpg';
+import virginPainting from '../assets/painters/leonardo-virgin-of-the-rocks.jpg';
 import impressionPainting from '../assets/painters/monet-impression-sunrise.jpg';
 import stacksPainting from '../assets/painters/monet-stacks-of-wheat.jpg';
 import waterLiliesPainting from '../assets/painters/monet-water-lilies-1906.jpg';
+import floraPainting from '../assets/painters/rembrandt-flora.jpg';
+import nightWatchPainting from '../assets/painters/rembrandt-night-watch-detail.jpg';
+import rembrandtPainting from '../assets/painters/rembrandt-self-portrait-1660.jpg';
 import bedroomPainting from '../assets/painters/van-gogh-bedroom.jpg';
 import starryNightPainting from '../assets/painters/van-gogh-starry-night.jpg';
 import sunflowersPainting from '../assets/painters/van-gogh-sunflowers-vase.jpg';
@@ -13,13 +19,19 @@ import dancePainting from '../assets/painters/zorn-midsummer-dance.jpg';
 import mrsBaconPainting from '../assets/painters/zorn-mrs-bacon.jpg';
 import selfPortraitPainting from '../assets/painters/zorn-self-portrait-model.jpg';
 import bedroom from '../assets/setups/bedroom.svg?url';
+import flora from '../assets/setups/flora.svg?url';
+import ginevra from '../assets/setups/ginevra.svg?url';
 import impression from '../assets/setups/impression-sunrise.svg?url';
 import dance from '../assets/setups/midsummer-dance.svg?url';
+import monaLisa from '../assets/setups/mona-lisa.svg?url';
 import mrsBacon from '../assets/setups/mrs-bacon.svg?url';
+import nightWatch from '../assets/setups/night-watch.svg?url';
+import rembrandt from '../assets/setups/rembrandt-self-portrait.svg?url';
 import selfPortrait from '../assets/setups/self-portrait.svg?url';
 import stacks from '../assets/setups/stacks-of-wheat.svg?url';
 import starryNight from '../assets/setups/starry-night.svg?url';
 import sunflowers from '../assets/setups/sunflowers.svg?url';
+import virgin from '../assets/setups/virgin-of-the-rocks.svg?url';
 import waterLilies from '../assets/setups/water-lilies.svg?url';
 import { PAINTERS } from './painters';
 import { paletteNamed } from './recipes';
@@ -252,6 +264,148 @@ export const SETUPS: Setup[] = [
           'Coat in shadow': { 'Lead white': 2, 'Yellow ochre': 1, 'Ivory black': 3 },
           'Dark studio': { 'Yellow ochre': 1, Vermilion: 1, 'Ivory black': 12 },
           'Wooden floor': { 'Yellow ochre': 3, Vermilion: 1, 'Ivory black': 5 },
+        },
+      },
+    ],
+  },
+  {
+    id: 'rembrandt',
+    whose: 'Rembrandt’s',
+    ground: 'Brown ground',
+    // He drew with a brush and thin dark paint, kept the shadows thin and built the lights up thickly.
+    brushes: [
+      { name: 'Thin darks', tip: 'Flat', width: 50, body: 'Thin' },
+      { name: 'Thick lights', tip: 'Flat', width: 28, body: 'Impasto' },
+      { name: 'Fine touches', tip: 'Round', width: 10, body: 'Regular' },
+    ],
+    drawings: [
+      {
+        id: 'night-watch',
+        name: 'The Night Watch',
+        details: 'the middle of the painting, 1642, Rijksmuseum, Amsterdam',
+        alt: 'A captain in black with a red sash beside a lieutenant in pale yellow, with a girl lit up behind them',
+        src: nightWatch,
+        size: [1280, 1145],
+        painting: nightWatchPainting,
+        source: 'https://commons.wikimedia.org/wiki/File:The_Night_Watch_-_HD.jpg',
+        mixes: {
+          'Pale yellow coat': { 'Lead white': 10, 'Lead-tin yellow': 1, 'Yellow ochre': 1, 'Burnt umber': 1 },
+          'Red sash': { Vermilion: 2, 'Red ochre': 2, 'Burnt umber': 1 },
+          'Rust red coat': { 'Red ochre': 2, 'Burnt umber': 2, 'Bone black': 1 },
+          'Lit skin': { 'Lead white': 8, 'Yellow ochre': 1, 'Red ochre': 1, 'Burnt umber': 1 },
+          'Black suit': { 'Bone black': 6, 'Cassel earth': 2 },
+          'Dark wall': { 'Cassel earth': 3, 'Yellow ochre': 1, 'Bone black': 4 },
+          'Floor in the light': { 'Lead white': 2, 'Yellow ochre': 1, 'Burnt umber': 2, 'Bone black': 1 },
+        },
+      },
+      {
+        id: 'self-portrait',
+        name: 'Self-Portrait',
+        details: '1660, The Met, New York',
+        alt: 'Rembrandt at 54 with gray curls and a wide black beret, looking straight out',
+        src: rembrandt,
+        size: [1280, 1536],
+        painting: rembrandtPainting,
+        source: 'https://www.metmuseum.org/art/collection/search/437397',
+        credit: 'from The Met',
+        mixes: {
+          Forehead: { 'Lead white': 12, 'Yellow ochre': 2, 'Red ochre': 2 },
+          Cheek: { 'Lead white': 6, 'Yellow ochre': 2, 'Red ochre': 2, 'Burnt umber': 2 },
+          'Shadow side': { 'Yellow ochre': 1, 'Red ochre': 1, 'Burnt umber': 3, 'Bone black': 1 },
+          'Gray curls': { 'Lead white': 3, 'Burnt umber': 1, 'Bone black': 2 },
+          'Black beret': { 'Bone black': 6, 'Cassel earth': 1 },
+          'Brown coat': { 'Burnt umber': 2, 'Cassel earth': 3, 'Bone black': 2 },
+          Background: { 'Yellow ochre': 1, 'Burnt umber': 2, 'Bone black': 3 },
+        },
+      },
+      {
+        id: 'flora',
+        name: 'Flora',
+        details: 'about 1654, The Met, New York',
+        alt: 'A woman in profile with a flowered hat and a full white blouse, holding out a handful of flowers',
+        src: flora,
+        size: [1280, 1393],
+        painting: floraPainting,
+        source: 'https://www.metmuseum.org/art/collection/search/437398',
+        credit: 'from The Met',
+        mixes: {
+          'White blouse': { 'Lead white': 14, 'Burnt umber': 1 },
+          'Blouse in shadow': { 'Lead white': 5, 'Burnt umber': 1, 'Bone black': 1 },
+          'Yellow apron': { 'Lead-tin yellow': 2, 'Yellow ochre': 4, 'Burnt umber': 2 },
+          'Light skin': { 'Lead white': 12, 'Yellow ochre': 1, 'Red ochre': 1 },
+          'Red-brown hair': { 'Burnt sienna': 1, 'Burnt umber': 2, 'Bone black': 1 },
+          Leaves: { 'Yellow ochre': 2, 'Burnt umber': 1, 'Bone black': 3 },
+          Background: { 'Burnt umber': 3, 'Bone black': 2 },
+        },
+      },
+    ],
+  },
+  {
+    id: 'leonardo',
+    whose: 'Leonardo’s',
+    ground: 'Gesso panel',
+    // Nobody knows his brushes. These are soft, thin and see-through, to build shading up in layers as he did.
+    brushes: [
+      { name: 'Soft glaze', tip: 'Round', width: 48, body: 'Wash' },
+      { name: 'Soft round', tip: 'Round', width: 24, body: 'Thin' },
+      { name: 'Fine round', tip: 'Round', width: 9, body: 'Thin' },
+    ],
+    drawings: [
+      {
+        id: 'mona-lisa',
+        name: 'Mona Lisa',
+        details: 'begun about 1503, Louvre, Paris',
+        alt: 'A seated woman with folded hands and a faint smile in front of winding roads, rocks and water',
+        src: monaLisa,
+        size: [1280, 1907],
+        painting: monaLisaPainting,
+        source: 'https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg',
+        mixes: {
+          'Skin in light': { 'Lead white': 4, 'Lead-tin yellow': 8, Vermilion: 1, 'Cassel earth': 2 },
+          'Skin in half shadow': { 'Lead white': 1, 'Lead-tin yellow': 6, Vermilion: 1, 'Cassel earth': 5 },
+          'Dark hair and dress': { 'Cassel earth': 5, 'Charcoal black': 3 },
+          'Golden sleeves': { 'Lead-tin yellow': 4, Vermilion: 1, 'Cassel earth': 7, 'Charcoal black': 1 },
+          'Greenish sky': { 'Lead white': 6, 'Lead-tin yellow': 4, Verdigris: 1, 'Cassel earth': 2, 'Charcoal black': 1 },
+          'Far mountains': { 'Lead white': 2, 'Lead-tin yellow': 1, Azurite: 2, 'Cassel earth': 2, 'Charcoal black': 1 },
+          'Near rocks': { 'Lead-tin yellow': 3, Vermilion: 1, 'Cassel earth': 5 },
+        },
+      },
+      {
+        id: 'ginevra',
+        name: 'Ginevra de’ Benci',
+        details: 'about 1474–78, National Gallery of Art, Washington',
+        alt: 'A pale young woman with tight curls in front of a juniper bush, with trees and water behind',
+        src: ginevra,
+        size: [1280, 1357],
+        painting: ginevraPainting,
+        source: 'https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_-_Ginevra_de%27_Benci_-_Google_Art_Project.jpg',
+        mixes: {
+          'Pale skin': { 'Lead white': 24, 'Lead-tin yellow': 1, 'Cassel earth': 1 },
+          'Skin in shadow': { 'Lead white': 8, 'Lead-tin yellow': 1, 'Cassel earth': 2 },
+          'Golden curls': { 'Lead-tin yellow': 5, Vermilion: 1, 'Cassel earth': 6 },
+          'Brown dress': { 'Lead white': 2, Vermilion: 1, 'Cassel earth': 5, 'Charcoal black': 1 },
+          'Dark juniper': { 'Lead-tin yellow': 1, 'Cassel earth': 6, 'Charcoal black': 4 },
+          Sky: { 'Lead white': 8, Azurite: 3 },
+          'Blue distance': { 'Lead white': 3, Azurite: 3, Verdigris: 1 },
+        },
+      },
+      {
+        id: 'virgin-of-the-rocks',
+        name: 'The Virgin of the Rocks',
+        details: 'about 1491–1508, National Gallery, London',
+        alt: 'Mary, an angel and two small children among tall rocks, with blue mountains in the distance',
+        src: virgin,
+        size: [1280, 1973],
+        painting: virginPainting,
+        source: 'https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_Virgin_of_the_Rocks_(National_Gallery_London).jpg',
+        mixes: {
+          'Blue robe': { 'Lead white': 1, Ultramarine: 4, Azurite: 2, 'Charcoal black': 1 },
+          'Blue in shadow': { Ultramarine: 2, 'Charcoal black': 3 },
+          'Golden lining': { 'Lead-tin yellow': 4, Vermilion: 1, 'Cassel earth': 5 },
+          'Pale skin': { 'Lead white': 24, 'Lead-tin yellow': 4, 'Madder lake': 1, 'Cassel earth': 5 },
+          'Brown rocks': { 'Lead white': 1, 'Cassel earth': 5, 'Charcoal black': 3 },
+          Moss: { 'Lead-tin yellow': 4, Verdigris: 1, 'Cassel earth': 6, 'Charcoal black': 2 },
+          'Blue mountains': { 'Lead white': 5, Azurite: 4, Verdigris: 1 },
         },
       },
     ],

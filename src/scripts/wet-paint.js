@@ -52,6 +52,8 @@ export const GROUNDS = [
   { name: 'Jute', hex: '#b89a6b', weave: 1, setups: ['van-gogh'] }, // the rough sacking he and Gauguin shared in Arles
   { name: 'Gray priming', hex: '#d6cfca', weave: 0.35, setups: ['monet'] }, // the pale pinkish gray under his river scene in Dublin
   { name: 'White priming', hex: '#f3f0e8', weave: 0.35, setups: ['zorn'] }, // left showing through thin paint as the light
+  { name: 'Brown ground', hex: '#ab8f6c', weave: 0.35, warm: true, setups: ['rembrandt'] }, // the toned layer he let show in the shadows, kept light enough for the outline
+  { name: 'Gesso panel', hex: '#f5f1e6', setups: ['leonardo'] }, // smooth white gesso on poplar, so no threads
 ];
 // Where a painting can be posted from a computer. Links can't carry a picture, so it goes along on the clipboard,
 // or as a saved file where pasting isn't an option.

@@ -12,6 +12,7 @@ import Artwork from '../../../components/paint/Artwork.astro';
 import MixList from '../../../components/paint/MixList.astro';
 import PaintList from '../../../components/paint/PaintList.astro';
 import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import SetupList from '../../../components/paint/SetupList.astro';
 import { paletteNamed } from '../../../lib/recipes';
 
 const title = 'Rembrandt’s palette, brushes and materials';
@@ -99,6 +100,16 @@ const darks = [
       <div><dt>Equipment</dt><dd>An easel, wooden palettes, a stone for grinding paint, and a stick to steady the hand.</dd></div>
       <div><dt>First drawing</dt><dd>Painted straight onto the ground with a brush and dark, thin paint.</dd></div>
     </dl>
+
+    <h2>Paint with Rembrandt’s setup</h2>
+    <p class="max-w-[60ch]">
+      Pick a painting and <a href="/experiments/wet-paint/" class="underline decoration-orange decoration-2 underline-offset-4">Wet paint</a> opens
+      with its outline on a toned brown ground. The nine paints are out, along with a few colors mixed from them for that
+      picture. You start with a wide brush and thin paint for the darks. The second brush is loaded thick for the lights,
+      so the brightest spots stand up. We kept the brown light enough for the outline to show.{' '}
+      <em>The Night Watch</em> is cropped to the captain, the lieutenant and the people around them.
+    </p>
+    <SetupList painter="rembrandt" />
   </Fragment>
 
   <h2>Nine of his paints</h2>
