@@ -10,6 +10,7 @@ import photo from '../../../assets/painters/zorn-photo-1901.jpg';
 import selfPortrait from '../../../assets/painters/zorn-self-portrait-model.jpg';
 import Artwork from '../../../components/paint/Artwork.astro';
 import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import SetupList from '../../../components/paint/SetupList.astro';
 import { paletteNamed } from '../../../lib/recipes';
 import { PAINTS } from '../../../scripts/paints.js';
 
@@ -113,6 +114,16 @@ const gray = recipe('Gray', [1, 0, 0, 1]).hex;
       <div><dt>Thinner and oil</dt><dd>Turpentine, linseed oil and a drier appear in his early orders. His later paint was very thin.</dd></div>
       <div><dt>First marks</dt><dd>Thin washes of dark, earthy paint, with no pencil drawing underneath.</dd></div>
     </dl>
+
+    <h2>Paint with Zorn’s setup</h2>
+    <p class="max-w-[60ch]">
+      Pick a painting and <a href="/experiments/wet-paint/" class="underline decoration-orange decoration-2 underline-offset-4">Wet paint</a> opens
+      with its outline on a white priming. The four paints are out, along with a few colors mixed from them for that
+      picture. You start with a wide brush and a thin wash, because Zorn began with thin, dark paint. A stiffer brush
+      and a soft fine one are there for the rest. He didn’t draw in pencil first, so the blank canvas is closest to how he
+      worked. The model in the shadows of his self-portrait is left out of its outline.
+    </p>
+    <SetupList painter="zorn" />
   </Fragment>
 
   <h2>The four paints</h2>

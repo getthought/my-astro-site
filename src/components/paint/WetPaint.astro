@@ -27,7 +27,8 @@ const STARTERS = [
   { name: 'Peacock', src: peacock, alt: 'A peacock with its tail fanned out in a garden', frame: '20 120 960 800' },
   { name: 'Hills', src: hills, alt: 'Sunflowers below a farmhouse in rolling hills', frame: '40 0 920 960' },
 ];
-const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
+const artists = await setupsForToy();
+const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
 ---
 
 <div class="paint" data-wet-paint>
@@ -191,15 +192,42 @@ const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
       <fieldset class="ground-colors">
         <legend>Canvas color</legend>
         {
-          GROUNDS.map(({ name, hex, setup }, i) => (
-            <label hidden={!!setup}>
-              <input type="radio" autocomplete="off" name="ground" value={i} checked={i === 0} data-setup-ground={setup} />
+          GROUNDS.map(({ name, hex, setups }, i) => (
+            <label hidden={!!setups}>
+              <input type="radio" autocomplete="off" name="ground" value={i} checked={i === 0} data-setup-ground={setups?.join(' ')} />
               <i style={`background:${hex}`} />
               <span>{name}</span>
             </label>
           ))
         }
       </fieldset>
+    </div>
+    <div class="panel artists" id="paint-artists" role="group" aria-label="Artists' setups" data-artists hidden>
+      <div class="grounds-top">
+        <p>Their colors, brushes and canvas.</p>
+        <button type="button" class="close" aria-label="Close artists" title="Close" data-close>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+      </div>
+      {
+        artists.map(({ id, whose, ground, drawings }) => (
+          <div role="group" aria-label={`${whose} setup`}>
+            <h2>{whose} setup</h2>
+            <div class="works">
+              {drawings.map((work) => (
+                <button type="button" data-artist={id} data-work={work.id}>
+                  <img src={work.thumb} alt="" loading="lazy" />
+                  {work.name}
+                </button>
+              ))}
+              <button type="button" data-artist={id} data-work="blank">
+                <i style={`background:${GROUNDS.find(({ name }) => name === ground)!.hex}`} />
+                Blank canvas
+              </button>
+            </div>
+          </div>
+        ))
+      }
     </div>
     <div class="box" data-box>
       <button type="button" class="tab" aria-expanded="true" aria-controls="paint-tray" aria-label="Paint controls" data-tab>
@@ -210,7 +238,7 @@ const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
         <p class="setup" data-setup hidden>
           <a data-setup-name></a>
           <button type="button" aria-expanded="false" data-picture-toggle>See the painting</button>
-          <button type="button" data-setup-leave>Regular paints</button>
+          <button type="button" data-paints-swap>Regular paints</button>
         </p>
         <fieldset class="colors" data-colors>
           <legend>Color</legend>
@@ -234,6 +262,7 @@ const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
             <svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
           </button>
           <button type="button" aria-expanded="false" aria-controls="paint-drawings" data-drawings-toggle>Drawings</button>
+          <button type="button" aria-expanded="false" aria-controls="paint-artists" data-artists-toggle>Artists</button>
           <button type="button" class="ground-toggle" aria-label="Canvas color" aria-expanded="false" aria-controls="paint-grounds" data-ground-toggle>
             <span class="ground-now" data-ground-now></span>
             Canvas
@@ -526,6 +555,26 @@ const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
     grid-template-columns: repeat(3, 1fr);
     gap: 4px;
   }
+  .artists {
+    width: min(100%, 560px);
+  }
+  .artists .works {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .artists h2 {
+    margin: 0;
+    padding: 6px 8px 2px;
+    font-size: 1rem;
+    font-weight: 650;
+  }
+  .works i {
+    display: block;
+    width: 100%;
+    height: 104px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  .artists .works button,
   .drawings .works :global(button) {
     display: grid;
     gap: 6px;
@@ -647,13 +696,36 @@ const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
   }
   .colors {
     display: grid;
-    grid-template-columns: repeat(9, 38px);
+    grid-template-columns: repeat(var(--columns, 9), 38px);
   }
   .colors label {
     width: auto;
     height: 38px;
     user-select: none;
     -webkit-touch-callout: none;
+  }
+  /* The colors mixed for a painter's picture and the sample of it share an edge. */
+  .colors :global(.mixed),
+  .reference {
+    outline: 1px solid var(--color-orange);
+  }
+  .colors :global(.mixed) {
+    margin: 1px;
+    border-radius: 8px;
+    pointer-events: none;
+  }
+  .colors:has(:global(.mixed)) {
+    row-gap: 4px; /* the ring around the color in use needs the room */
+  }
+  /* The name of a painter's own paints, in their setup. */
+  .colors :global(.set) {
+    overflow: hidden;
+    padding: 1px 0 4px 6px;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .colors :global(label.fresh i) {
     animation: land 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
@@ -1110,10 +1182,16 @@ const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
     }
     .setup button,
     .setup a {
-      padding: 0 min(7px, 1.4vw);
+      padding: 0 min(7px, 1.2vw);
+      font-size: min(0.875rem, 3.5vw); /* Van Gogh has the longest name */
     }
-    .works :global(img) {
+    .works :global(img),
+    .works i {
       height: 72px;
+    }
+    .artists .works button {
+      padding: 4px;
+      font-size: 0.8125rem;
     }
     .setup-brushes {
       padding: 44px 0 0;
@@ -1128,13 +1206,13 @@ const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
       grid-template-columns: repeat(4, 1fr);
       width: 100%;
     }
-    .actions .main {
-      grid-column: span 2;
+    .actions:has([data-lines]:not([hidden])) {
+      grid-template-columns: repeat(5, auto);
     }
     .actions:has([data-lines]:not([hidden])) .main {
-      grid-column: auto;
+      grid-column: span 2;
     }
-    .actions:has([data-lines]:not([hidden])) .and-share {
+    .actions:not(:has([data-lines]:not([hidden]))) .and-share {
       display: none;
     }
     .ground-toggle {
@@ -1174,7 +1252,7 @@ const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
       width: 40px;
     }
     .colors {
-      grid-template-columns: repeat(9, minmax(0, 38px));
+      grid-template-columns: repeat(var(--columns, 9), minmax(0, 38px));
       width: 100%;
       justify-content: center;
     }

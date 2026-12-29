@@ -47,9 +47,11 @@ export const GROUNDS = [
   { name: 'Blue gray', hex: '#93a3b1' },
   { name: 'Warm gray', hex: '#aea69b' },
   { name: 'Charcoal', hex: '#37373b', chalk: true },
-  // Only offered with a painter's setup. weave: how strongly the threads show.
-  { name: 'Primed canvas', hex: '#eee8da', weave: 0.35, setup: 'van-gogh' }, // lead white and chalk, bought ready to use
-  { name: 'Jute', hex: '#b89a6b', weave: 1, setup: 'van-gogh' }, // the rough sacking he and Gauguin shared in Arles
+  // Only offered with these painters' setups. weave: how strongly the threads show.
+  { name: 'Primed canvas', hex: '#eee8da', weave: 0.35, setups: ['van-gogh', 'monet'] }, // lead white and chalk, bought ready to use
+  { name: 'Jute', hex: '#b89a6b', weave: 1, setups: ['van-gogh'] }, // the rough sacking he and Gauguin shared in Arles
+  { name: 'Gray priming', hex: '#d6cfca', weave: 0.35, setups: ['monet'] }, // the pale pinkish gray under his river scene in Dublin
+  { name: 'White priming', hex: '#f3f0e8', weave: 0.35, setups: ['zorn'] }, // left showing through thin paint as the light
 ];
 // Where a painting can be posted from a computer. Links can't carry a picture, so it goes along on the clipboard,
 // or as a saved file where pasting isn't an option.
@@ -94,8 +96,8 @@ export function mountPaint(root) {
       [$('[data-drawings-toggle]'), drawings],
       [$('[data-brush-toggle]'), $('[data-brush]')],
       [$('[data-ground-toggle]'), $('[data-grounds]')],
+      [$('[data-artists-toggle]'), $('[data-artists]')],
     ],
-    drawingsButton = panels[0][0],
     brushButton = panels[1][0],
     starters = [...drawings.querySelectorAll(':scope > button')],
     linesButton = $('[data-lines]'),
@@ -433,7 +435,8 @@ export function mountPaint(root) {
     let ground = GROUNDS[0]; // the color of the canvas
     const setups = JSON.parse($('[data-setups]').textContent),
       works = $('[data-works]'); // the drawings that come with a setup
-    let setup = null; // the painter whose things are out, if any
+    let setup = null, // the painter whose things are out, if any
+      regular = false; // whether the regular paints are standing in for theirs
 
     function resize() {
       const cw = root.clientWidth,
@@ -505,7 +508,7 @@ export function mountPaint(root) {
 
     /** swap: another setup is about to come out, so undo has to bring this one back. */
     function remember(swap = false) {
-      const s = { wet: layer(W, H, 'wet'), dry: layer(W, H), page, painted, damp, setup, ground, swap };
+      const s = { wet: layer(W, H, 'wet'), dry: layer(W, H), page, painted, damp, setup, regular, ground, swap };
       run('copy', s.wet, { src: wet.now, off: [0, 0] });
       run('copy', s.dry, { src: dry.now, off: [0, 0] });
       history.push(s);
@@ -800,7 +803,7 @@ export function mountPaint(root) {
       damp = s.damp;
       if (s.swap) {
         // The canvas belongs with the setup. On its own, its color isn't something undo changes.
-        useSetup(s.setup);
+        useSetup(s.setup, s.regular);
         pickGround(s.ground.name);
         hint.classList.add('gone');
       }
@@ -955,19 +958,56 @@ export function mountPaint(root) {
     const mixLink = $('[data-mix-link]');
     let shown = [], // the colors on the shelf after the tubes
       unkept = []; // tints this browser refused to store
+    // A setup shows only the painter's colors, and what the visitor mixes while using it.
+    // older: the codes of the visitor's other mixes, which stay out of sight. made: the ones that belong, by setup.
+    let older = [],
+      made = {};
+    const codes = () => [...unkept, ...readMixes()].map(({ code }) => code);
+    /** With a painter's paints out, name them, and draw a line around the colors mixed for this picture. The sample of the picture has a matching one. */
+    function markSets(ready) {
+      for (const old of shelf.querySelectorAll('.set, .mixed')) old.remove();
+      mixLink.style.gridArea = '';
+      const theirs = setup && !regular,
+        columns = theirs ? Math.max(9, tubes.length) : 9; // the painter's own paints stay in one row
+      shelf.style.setProperty('--columns', columns);
+      if (!theirs) return;
+      const swatches = [...shelf.querySelectorAll('label')],
+        mark = (className, area) => {
+          const el = document.createElement('span');
+          el.className = className;
+          el.ariaHidden = 'true'; // each color says what it is
+          el.style.gridArea = area;
+          return el;
+        };
+      const name = mark('set', '1 / 1 / auto / -1');
+      name.textContent = `${setup.whose} paints`;
+      swatches[0].before(name);
+      if (ready) swatches[tubes.length].before(mark('mixed', `3 / 1 / auto / span ${ready}`));
+      const spot = (i) => `${Math.floor(i / columns) + 3} / ${(i % columns) + 1}`;
+      swatches.forEach((swatch, i) => (swatch.style.gridArea = i < tubes.length ? `2 / ${i + 1}` : spot(i - tubes.length)));
+      const after = swatches.length - tubes.length,
+        left = columns - (after % columns),
+        room = left < 4 ? 1 : left < columns ? 4 : 9;
+      mixLink.dataset.room = { 1: 'none', 4: 'some', 9: 'plenty' }[room];
+      mixLink.style.gridArea = `${spot(after)} / auto / span ${room}`;
+    }
     /** want: the recipe or hex to put on the brush. Without it, the color on the brush stays there. */
     function showMixes(want) {
       const onBrush = shown[picked('paint') - tubes.length],
         before = colors[picked('paint')];
-      const mixes = [...unkept, ...readMixes()];
+      let mixes = [...unkept, ...readMixes()];
       // A link from the mixer names the mix to start with, which can be an old one.
       const asked = mixes.find(({ code }) => location.hash === `#paint=${code}`);
+      if (setup && !regular) {
+        older = older.filter((code) => code !== asked?.code && code !== want);
+        mixes = mixes.filter(({ code }) => !older.includes(code));
+      }
       const wanted = want ? ({ code, hex }) => code === want || hex === want : (mix) => mix === asked;
       // A photo's own colors come first. Then tints of them and the visitor's mixes, as many as fit,
       // starting with the ones that have to be there: the one to pick, and the one in use.
       const photo = page?.photo ?? [],
         own = photo.slice(0, PHOTO_COLORS).map((hex, i) => ({ hex, title: `From your photo, color ${i + 1}` })),
-        ready = page?.mixes ?? [], // a painting's colors, mixed from the painter's own paints
+        ready = (!regular && page?.mixes) || [], // a painting's colors, mixed from the painter's own paints
         rest = [...photo.slice(PHOTO_COLORS).map((hex) => ({ hex, title: 'Tint of a photo color' })), ...mixes],
         inUse = onBrush && rest.find(({ code, hex }) => code === onBrush.code && hex === onBrush.hex);
       shown = [...own, ...ready, ...[...new Set([rest.find(wanted), inUse, ...rest])].filter(Boolean)
@@ -990,6 +1030,7 @@ export function mountPaint(root) {
       });
       const inRow = (tubes.length + shown.length) % 9;
       mixLink.dataset.room = inRow > 5 ? 'none' : inRow ? 'some' : 'plenty';
+      markSets(ready.length);
       const found = shown.findIndex(wanted);
       const pick = found < 0 ? Math.max(0, colors.indexOf(want ?? before)) : tubes.length + found;
       shelf.querySelector(`input[value="${pick}"]`).checked = true;
@@ -1010,10 +1051,14 @@ export function mountPaint(root) {
       colorAt: (input) => {
         const i = +input.value,
           mix = shown[i - tubes.length];
-        return { hex: colors[i], tube: i < tubes.length ? tubes[i][0] : null, code: mix?.code };
+        return { hex: colors[i], tube: i < tubes.length ? tubes[i][0] : null, code: mix?.code, white: tubes.find(([name]) => name.endsWith(' white'))?.[0] };
       },
       pick: addTint,
     });
+    // A mix that came in by link has had its turn.
+    function linkDone() {
+      if (location.hash.startsWith('#paint=')) window.history.replaceState(window.history.state, '', location.pathname + location.search);
+    }
     // A tint joins the paint box and goes on the brush.
     function addTint({ hex, code, name, white, of }) {
       if (code) {
@@ -1026,8 +1071,7 @@ export function mountPaint(root) {
         const [own, extra] = [page.photo.slice(0, PHOTO_COLORS), page.photo.slice(PHOTO_COLORS)];
         page.photo = [...own, ...[hex, ...extra.filter((old) => old !== hex)].slice(0, MIXES)];
       }
-      // A mix that came in by link has had its turn.
-      if (location.hash.startsWith('#paint=')) window.history.replaceState(window.history.state, '', location.pathname + location.search);
+      linkDone();
       showMixes(code ?? hex);
       changed();
       const input = chosen('paint');
@@ -1090,6 +1134,7 @@ export function mountPaint(root) {
     // ---- A painter's setup: their paints, brushes and canvas, and drawings of their paintings ----
     // The setups come from src/lib/setups.ts. A link picks one: #setup=van-gogh&drawing=sunflowers
     const setupBar = $('[data-setup]'),
+      paintsButton = $('[data-paints-swap]'),
       setupBrushes = $('[data-setup-brushes]'),
       pictureButton = $('[data-picture-toggle]'),
       reference = $('[data-reference]'),
@@ -1106,17 +1151,21 @@ export function mountPaint(root) {
       $(`input[name="ground"][value="${Math.max(0, GROUNDS.findIndex((g) => g.name === name))}"]`).checked = true;
       showGround();
     };
-    /** Lay out a setup's things, or put the regular ones back. The paper and its paint stay as they are. */
-    function useSetup(next) {
-      if (next === setup) return;
+    /** Lay out a setup's things, with the regular paints if asked, or put them all away. The paper and its paint stay as they are. */
+    function useSetup(next, withRegular = false) {
+      if (next === setup && withRegular === regular) return;
+      if (setup && !regular) made[setup.id] = codes().filter((code) => !older.includes(code));
       setup = next;
+      regular = withRegular;
+      const theirs = setup && !regular;
+      if (theirs) older = codes().filter((code) => !made[setup.id]?.includes(code));
       setupBar.hidden = setupBrushes.hidden = !setup;
-      mixLink.href = setup ? `${plainMix}#palette=${setup.id}` : plainMix;
-      for (const input of root.querySelectorAll('[data-setup-ground]')) input.closest('label').hidden = input.dataset.setupGround !== setup?.id;
+      mixLink.href = theirs ? `${plainMix}#palette=${setup.id}` : plainMix;
+      for (const input of root.querySelectorAll('[data-setup-ground]')) input.closest('label').hidden = !input.dataset.setupGround.split(' ').includes(setup?.id);
       // The tubes.
-      tubes = setup?.paints ?? PAINTS;
+      tubes = theirs ? setup.paints : PAINTS;
       for (const label of shelf.querySelectorAll('label')) label.remove();
-      const labels = !setup
+      const labels = !theirs
         ? ownLabels
         : tubes.map(([name, hex], i) => {
             const label = ownLabels[0].cloneNode(true),
@@ -1131,17 +1180,18 @@ export function mountPaint(root) {
       mixLink.before(...labels);
       shown = [];
       colors = tubes.map(([, hex]) => hex);
-      labels[setup ? 1 : PAINTS.findIndex(([name]) => name === FIRST_PAINT)].querySelector('input').checked = true;
+      labels[theirs ? 1 : PAINTS.findIndex(([name]) => name === FIRST_PAINT)].querySelector('input').checked = true;
       showMixes();
       works.hidden = !setup;
       works.replaceChildren();
       if (!setup) return;
       $('[data-setup-name]').textContent = `${setup.whose} setup`;
       $('[data-setup-name]').href = setup.page;
+      paintsButton.textContent = regular ? `${setup.whose} paints` : 'Regular paints';
       works.append(
         ...setup.drawings.map((work) => {
           const thumb = document.createElement('img');
-          thumb.src = work.picture;
+          thumb.src = work.thumb;
           thumb.alt = '';
           const b = button(thumb, () => pickDrawing(framed(work)));
           b.dataset.src = work.src;
@@ -1177,7 +1227,10 @@ export function mountPaint(root) {
       showBrush();
     }
     // The painting itself, small, to look at while you work.
-    const besidePage = () => !!page && page.x > Math.min(root.clientWidth * 0.23, 300) + 30;
+    const besidePage = () => {
+      reference.hidden = false; // so it has a width
+      return !!page && page.x > reference.offsetLeft + reference.offsetWidth + 12;
+    };
     /** Unless told otherwise, it is out only where it fits beside the canvas. */
     function showPicture(open = besidePage()) {
       pictureButton.hidden = !page?.picture;
@@ -1190,29 +1243,35 @@ export function mountPaint(root) {
       reference.querySelector('figcaption').textContent = `${page.name}, ${page.details}`;
     }
     pictureButton.addEventListener('click', () => showPicture(reference.hidden));
-    $('[data-setup-leave]').addEventListener('click', () => {
-      remember(true);
-      useSetup(null);
-      pickBody(FIRST_BODY);
-      showBrush();
-      pickGround(GROUNDS[0].name);
-      if (page?.framed) turnTo(null, true);
+    // Swap the painter's colors for the regular ones, or back. Everything else stays as it is.
+    const lastColor = {}; // what was on the brush, for each
+    paintsButton.addEventListener('click', () => {
+      lastColor[regular] = colors[picked('paint')];
+      tints.close();
+      linkDone();
+      useSetup(setup, !regular);
+      if (colors.includes(lastColor[regular])) showMixes(lastColor[regular]);
       changed();
-      say('The regular paints are back. Undo returns to the setup.');
+      say(regular ? 'The regular paints are out.' : `${setup.whose} paints are out.`);
     });
     /** Open the setup a link asks for. Resolves to whether there was one. */
     async function setupFromLink() {
       const [, id, drawing] = /^#setup=([a-z-]+)(?:&drawing=([a-z-]+))?$/.exec(location.hash) ?? [],
         next = setups.find((one) => one.id === id);
       if (!next) return false;
-      const before = touched && (painted || page);
-      if (before) remember(true);
       // Its turn is over once it is laid out, or a reload would start the painting again.
       window.history.replaceState(window.history.state, '', location.pathname + location.search);
+      await layOut(next, drawing);
+      return true;
+    }
+    /** Bring out a painter's things with one of their pictures, or a bare canvas for 'blank'. */
+    async function layOut(next, drawing) {
+      const before = touched && (painted || page);
+      if (before) remember(true);
       useSetup(next);
       pickGround(next.ground);
       const work = next.drawings.find((one) => one.id === drawing) ?? next.drawings[0];
-      if (!(await pickDrawing(drawing === 'blank' ? null : framed(work), before))) return true;
+      if (!(await pickDrawing(drawing === 'blank' ? null : framed(work), before))) return;
       takeBrush(next.brushes[0]);
       touched = true;
       if (before) say('Press Undo to go back to your last painting.');
@@ -1220,9 +1279,13 @@ export function mountPaint(root) {
         history.splice(0).forEach((s) => [s.wet, s.dry].forEach(free));
         undoButton.disabled = true;
       }
-      return true;
     }
     addEventListener('hashchange', setupFromLink);
+    for (const b of root.querySelectorAll('[data-artist]'))
+      b.addEventListener('click', () => {
+        const next = setups.find(({ id }) => id === b.dataset.artist);
+        layOut(next, b.dataset.work);
+      });
 
     for (const b of starters)
       b.addEventListener('click', () => {
@@ -1253,7 +1316,13 @@ export function mountPaint(root) {
     function turnTo(next, remembered) {
       script = [];
       // Undo brings back the old drawing and the paint that was on it.
-      if (!remembered) remember();
+      // With the regular paints out, a picture that isn't the painter's puts the rest of the setup away too.
+      const leaving = regular && !next?.framed;
+      if (!remembered) remember(leaving);
+      if (leaving) {
+        useSetup(null);
+        if (ground.setups) pickGround(GROUNDS[0].name);
+      }
       page = next;
       lines = true;
       if (page) hint.classList.add('gone');
@@ -1264,9 +1333,9 @@ export function mountPaint(root) {
       showPicture();
       printPage();
       show();
-      const fromPanel = drawings.contains(document.activeElement);
+      const from = panels.find(([, panel]) => panel.contains(document.activeElement));
       openPanel(null);
-      if (fromPanel) drawingsButton.focus({ preventScroll: true });
+      from?.[0].focus({ preventScroll: true });
     }
     // Your own photo, as a light sketch. It is read here in the browser and never uploaded.
     async function sketch(file, kind) {
@@ -1719,6 +1788,9 @@ export function mountPaint(root) {
         lines,
         ground: ground.name,
         setup: setup?.id,
+        regular,
+        older,
+        made,
         color: colors[picked('paint')],
         size: picked('size'),
         tip: picked('tip'),
@@ -1772,7 +1844,9 @@ export function mountPaint(root) {
       ({ painted, damp, lines } = kept);
       page = drawing;
       touched = true;
-      useSetup(setups.find(({ id }) => id === kept.setup) ?? null);
+      const theirs = setups.find(({ id }) => id === kept.setup) ?? null;
+      useSetup(theirs, !!theirs && !!kept.regular);
+      if (Array.isArray(kept.older)) ({ older, made } = kept); // as they were, so a mix made since then shows
       showPicture();
       resize();
       for (const [cells, to] of [
