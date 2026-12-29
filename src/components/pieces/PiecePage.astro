@@ -21,6 +21,7 @@ const d = piece.data;
   image={d.image}
   imageAlt={d.imageAlt}
   cropImage={piece.collection !== 'art'}
+  noindex={d.status === 'coming-soon'}
   type={d.fullscreen ? 'article' : 'website'}
   structuredData={(site, image) => (d.fullscreen ? [] : [pieceData(piece, site, image)])}
 >
