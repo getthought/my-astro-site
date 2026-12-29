@@ -238,7 +238,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
         <p class="setup" data-setup hidden>
           <a data-setup-name></a>
           <button type="button" aria-expanded="false" data-picture-toggle>See the painting</button>
-          <button type="button" data-setup-leave>Regular paints</button>
+          <button type="button" data-paints-swap>Regular paints</button>
         </p>
         <fieldset class="colors" data-colors>
           <legend>Color</legend>
@@ -1159,7 +1159,8 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     }
     .setup button,
     .setup a {
-      padding: 0 min(7px, 1.4vw);
+      padding: 0 min(7px, 1.2vw);
+      font-size: min(0.875rem, 3.5vw); /* Van Gogh has the longest name */
     }
     .works :global(img),
     .works i {
