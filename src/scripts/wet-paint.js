@@ -963,6 +963,50 @@ export function mountPaint(root) {
     let older = [],
       made = {};
     const codes = () => [...unkept, ...readMixes()].map(({ code }) => code);
+    /** With a painter's paints out, name each set of colors: theirs, the ones mixed for this picture, and the visitor's. */
+    function labelSets(photos, ready) {
+      for (const old of shelf.querySelectorAll('.set')) old.remove();
+      mixLink.style.gridArea = '';
+      const columns = setup && !regular ? Math.max(9, tubes.length) : 9; // the painter's own paints stay in one row
+      shelf.style.setProperty('--columns', columns);
+      if (!setup || regular) return;
+      const swatches = [...shelf.querySelectorAll('label')];
+      const sets = [
+        [`${setup.whose} paints`, swatches.splice(0, tubes.length)],
+        ['From your photo', swatches.splice(0, photos)],
+        [`Mixed for ${page?.name}`, swatches.splice(0, ready)],
+        ['Your mixes', swatches],
+      ].filter(([, set]) => set.length);
+      let row = 1, // of the current set's name. Its colors start on the next row.
+        column = 0, // the first free one after the last color
+        end = 1; // the row the last color is on
+      sets.forEach(([title, set], i) => {
+        // A set goes beside the last one if both fit on one row, with room for the plus button after the last set.
+        const beside = i && end === row + 1 && column + set.length + (i === sets.length - 1) <= columns;
+        if (!beside) {
+          row = i ? end + 1 : 1;
+          column = 0;
+        }
+        const name = document.createElement('span');
+        name.className = 'set';
+        name.ariaHidden = 'true'; // each color says what it is
+        name.textContent = name.title = title;
+        name.style.gridArea = `${row} / ${column + 1} / auto / ${Math.min(columns + 1, column + Math.max(set.length, i === sets.length - 1 ? columns : 0) + 1)}`;
+        set[0].before(name);
+        for (const swatch of set) {
+          end = row + 1 + Math.floor(column / columns);
+          swatch.style.gridArea = `${end} / ${(column++ % columns) + 1}`;
+        }
+        column = ((column - 1) % columns) + 1;
+      });
+      if (column === columns) {
+        end++;
+        column = 0;
+      }
+      const room = column > columns - 4 ? 1 : column ? 4 : 9;
+      mixLink.dataset.room = { 1: 'none', 4: 'some', 9: 'plenty' }[room];
+      mixLink.style.gridArea = `${end} / ${column + 1} / auto / span ${room}`;
+    }
     /** want: the recipe or hex to put on the brush. Without it, the color on the brush stays there. */
     function showMixes(want) {
       const onBrush = shown[picked('paint') - tubes.length],
@@ -1002,6 +1046,7 @@ export function mountPaint(root) {
       });
       const inRow = (tubes.length + shown.length) % 9;
       mixLink.dataset.room = inRow > 5 ? 'none' : inRow ? 'some' : 'plenty';
+      labelSets(own.length, ready.length);
       const found = shown.findIndex(wanted);
       const pick = found < 0 ? Math.max(0, colors.indexOf(want ?? before)) : tubes.length + found;
       shelf.querySelector(`input[value="${pick}"]`).checked = true;
