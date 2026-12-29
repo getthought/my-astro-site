@@ -145,7 +145,7 @@ const STARTERS = [
         {
           BODIES.map(({ name }, i) => (
             <label>
-              <input type="radio" autocomplete="off" name="body" value={i} checked={name === FIRST_BODY} />
+              <input type="radio" autocomplete="off" name="body" value={i} aria-label={name} checked={name === FIRST_BODY} />
               <span>{name}</span>
             </label>
           ))
