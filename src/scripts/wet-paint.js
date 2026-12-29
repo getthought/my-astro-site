@@ -96,8 +96,8 @@ export function mountPaint(root) {
       [$('[data-drawings-toggle]'), drawings],
       [$('[data-brush-toggle]'), $('[data-brush]')],
       [$('[data-ground-toggle]'), $('[data-grounds]')],
+      [$('[data-artists-toggle]'), $('[data-artists]')],
     ],
-    drawingsButton = panels[0][0],
     brushButton = panels[1][0],
     starters = [...drawings.querySelectorAll(':scope > button')],
     linesButton = $('[data-lines]'),
@@ -957,13 +957,21 @@ export function mountPaint(root) {
     const mixLink = $('[data-mix-link]');
     let shown = [], // the colors on the shelf after the tubes
       unkept = []; // tints this browser refused to store
+    // A setup shows only the painter's colors, and what the visitor mixes while using it.
+    // These are the codes of the mixes they had before, by setup.
+    let older = {};
     /** want: the recipe or hex to put on the brush. Without it, the color on the brush stays there. */
     function showMixes(want) {
       const onBrush = shown[picked('paint') - tubes.length],
         before = colors[picked('paint')];
-      const mixes = [...unkept, ...readMixes()];
+      let mixes = [...unkept, ...readMixes()];
       // A link from the mixer names the mix to start with, which can be an old one.
       const asked = mixes.find(({ code }) => location.hash === `#paint=${code}`);
+      if (setup) {
+        const left = older[setup.id].filter((code) => code !== asked?.code && code !== want);
+        older[setup.id] = left;
+        mixes = mixes.filter(({ code }) => !left.includes(code));
+      }
       const wanted = want ? ({ code, hex }) => code === want || hex === want : (mix) => mix === asked;
       // A photo's own colors come first. Then tints of them and the visitor's mixes, as many as fit,
       // starting with the ones that have to be there: the one to pick, and the one in use.
@@ -1012,7 +1020,7 @@ export function mountPaint(root) {
       colorAt: (input) => {
         const i = +input.value,
           mix = shown[i - tubes.length];
-        return { hex: colors[i], tube: i < tubes.length ? tubes[i][0] : null, code: mix?.code };
+        return { hex: colors[i], tube: i < tubes.length ? tubes[i][0] : null, code: mix?.code, white: tubes.find(([name]) => name.endsWith(' white'))?.[0] };
       },
       pick: addTint,
     });
@@ -1112,6 +1120,7 @@ export function mountPaint(root) {
     function useSetup(next) {
       if (next === setup) return;
       setup = next;
+      if (setup) older[setup.id] ??= [...unkept, ...readMixes()].map(({ code }) => code);
       setupBar.hidden = setupBrushes.hidden = !setup;
       mixLink.href = setup ? `${plainMix}#palette=${setup.id}` : plainMix;
       for (const input of root.querySelectorAll('[data-setup-ground]')) input.closest('label').hidden = !input.dataset.setupGround.split(' ').includes(setup?.id);
@@ -1143,7 +1152,7 @@ export function mountPaint(root) {
       works.append(
         ...setup.drawings.map((work) => {
           const thumb = document.createElement('img');
-          thumb.src = work.picture;
+          thumb.src = work.thumb;
           thumb.alt = '';
           const b = button(thumb, () => pickDrawing(framed(work)));
           b.dataset.src = work.src;
@@ -1210,14 +1219,19 @@ export function mountPaint(root) {
       const [, id, drawing] = /^#setup=([a-z-]+)(?:&drawing=([a-z-]+))?$/.exec(location.hash) ?? [],
         next = setups.find((one) => one.id === id);
       if (!next) return false;
-      const before = touched && (painted || page);
-      if (before) remember(true);
       // Its turn is over once it is laid out, or a reload would start the painting again.
       window.history.replaceState(window.history.state, '', location.pathname + location.search);
+      await layOut(next, drawing);
+      return true;
+    }
+    /** Bring out a painter's things with one of their pictures, or a bare canvas for 'blank'. */
+    async function layOut(next, drawing) {
+      const before = touched && (painted || page);
+      if (before) remember(true);
       useSetup(next);
       pickGround(next.ground);
       const work = next.drawings.find((one) => one.id === drawing) ?? next.drawings[0];
-      if (!(await pickDrawing(drawing === 'blank' ? null : framed(work), before))) return true;
+      if (!(await pickDrawing(drawing === 'blank' ? null : framed(work), before))) return;
       takeBrush(next.brushes[0]);
       touched = true;
       if (before) say('Press Undo to go back to your last painting.');
@@ -1225,9 +1239,13 @@ export function mountPaint(root) {
         history.splice(0).forEach((s) => [s.wet, s.dry].forEach(free));
         undoButton.disabled = true;
       }
-      return true;
     }
     addEventListener('hashchange', setupFromLink);
+    for (const b of root.querySelectorAll('[data-artist]'))
+      b.addEventListener('click', () => {
+        const next = setups.find(({ id }) => id === b.dataset.artist);
+        layOut(next, b.dataset.work);
+      });
 
     for (const b of starters)
       b.addEventListener('click', () => {
@@ -1269,9 +1287,9 @@ export function mountPaint(root) {
       showPicture();
       printPage();
       show();
-      const fromPanel = drawings.contains(document.activeElement);
+      const from = panels.find(([, panel]) => panel.contains(document.activeElement));
       openPanel(null);
-      if (fromPanel) drawingsButton.focus({ preventScroll: true });
+      from?.[0].focus({ preventScroll: true });
     }
     // Your own photo, as a light sketch. It is read here in the browser and never uploaded.
     async function sketch(file, kind) {
@@ -1724,6 +1742,7 @@ export function mountPaint(root) {
         lines,
         ground: ground.name,
         setup: setup?.id,
+        older,
         color: colors[picked('paint')],
         size: picked('size'),
         tip: picked('tip'),
@@ -1777,6 +1796,7 @@ export function mountPaint(root) {
       ({ painted, damp, lines } = kept);
       page = drawing;
       touched = true;
+      older = kept.older ?? {};
       useSetup(setups.find(({ id }) => id === kept.setup) ?? null);
       showPicture();
       resize();

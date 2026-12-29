@@ -8,7 +8,8 @@ const SLIP = 10; // moving further than this first means a scroll or a drag inst
 const PEEK = 2200; // how long the tints peek out for, in ms
 
 /**
- * colorAt(input) gives { hex, tube, code } for a color: a tube's name, a mix's recipe, or neither for a color from a photo.
+ * colorAt(input) gives { hex, tube, code, white } for a color: a tube's name, a mix's recipe, or neither for a color from a photo.
+ * white is the name of the white to lighten it with. A recipe that already has a white in it keeps that one.
  * pick({ hex, white, of, code, name }) is called with the chosen tint and returns its input. A photo color's tint has no code.
  */
 export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
@@ -134,7 +135,7 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
   }
 
   // Lightest first, so the strip reads upward from the color to nearly white.
-  function tintsOf({ TUBES, fromCode, mixHex, toCode, toParts, whiten }, { hex, tube: name, code }) {
+  function tintsOf({ TUBES, fromCode, mixHex, toCode, toParts, whiten }, { hex, tube: name, code, white: whiteName }) {
     const made = [],
       parts = code ? fromCode(code) : name && TUBES.map((tube) => +(tube.name === name));
     if (!parts) for (const white of LEVELS) made.unshift({ white, hex: whiten(hex, white), parts: null });
@@ -142,7 +143,7 @@ export function mountTints({ root, shelf, colorAt, pick, say, opening }) {
       const isWhite = (k) => TUBES[k].name.endsWith(' white');
       if (parts.every((n, k) => !n || isWhite(k))) return [];
       const own = parts.findIndex((n, k) => n && isWhite(k)),
-        tube = own < 0 ? TUBES.findIndex((_, k) => isWhite(k)) : own,
+        tube = own < 0 ? TUBES.findIndex((one, k) => (whiteName ? one.name === whiteName : isWhite(k))) : own,
         total = parts.reduce((sum, n) => sum + n, 0);
       for (const white of LEVELS) {
         const mix = toParts(parts.map((n, k) => (k === tube ? n + white * total : n)));

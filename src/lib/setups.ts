@@ -281,6 +281,7 @@ export const setupsForToy = () =>
             src,
             size,
             picture: (await getImage({ src: painting, width: 640 })).src,
+            thumb: (await getImage({ src: painting, width: 240 })).src,
             mixes: Object.entries(mixes).map(([title, amounts]) => {
               const { hex, parts, link } = recipe(title, amounts);
               return { hex, title: `${title}: ${parts}`, name: parts, code: link.split('&mix=')[1] };
