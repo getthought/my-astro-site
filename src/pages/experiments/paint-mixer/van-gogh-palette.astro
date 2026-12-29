@@ -11,6 +11,7 @@ import sunflowers from '../../../assets/painters/van-gogh-sunflowers.jpg';
 import wheatField from '../../../assets/painters/van-gogh-wheat-field.jpg';
 import Artwork from '../../../components/paint/Artwork.astro';
 import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import SetupList from '../../../components/paint/SetupList.astro';
 import { paletteNamed } from '../../../lib/recipes';
 
 const title = 'Van Gogh’s palette, brushes and materials';
@@ -115,6 +116,14 @@ const darks = [
       <div><dt>Varnish</dt><dd>Mixed evidence. He asked for it on some paintings and seems to have wanted others left matte.</dd></div>
       <div><dt>Drawing aid</dt><dd>A perspective frame, which is a wooden frame strung with wires.</dd></div>
     </dl>
+
+    <h2>Paint with Van Gogh’s setup</h2>
+    <p class="max-w-[60ch]">
+      Pick a painting and <a href="/experiments/wet-paint/" class="underline decoration-orange decoration-2 underline-offset-4">Wet paint</a> opens
+      with its outline on a primed canvas. His ten paints are out, along with a few colors mixed from them for that
+      picture. The brush starts as a flat one loaded with thick paint, and there are others for ridges and fine lines.
+    </p>
+    <SetupList painter="van-gogh" />
   </Fragment>
 
   <h2>Ten of his paints</h2>

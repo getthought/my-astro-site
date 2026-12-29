@@ -11,6 +11,7 @@ import koi from '../../assets/starters/koi.svg?url';
 import peacock from '../../assets/starters/peacock.svg?url';
 import toucan from '../../assets/starters/toucan.svg?url';
 import whale from '../../assets/starters/whale.svg?url';
+import { setupsForToy } from '../../lib/setups';
 
 // Every drawing shares one viewBox, with scenery well past the subject to fill wide and tall screens.
 // frame: the x, y, width and height that must stay in view.
@@ -26,9 +27,11 @@ const STARTERS = [
   { name: 'Peacock', src: peacock, alt: 'A peacock with its tail fanned out in a garden', frame: '20 120 960 800' },
   { name: 'Hills', src: hills, alt: 'Sunflowers below a farmhouse in rolling hills', frame: '40 0 920 960' },
 ];
+const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
 ---
 
 <div class="paint" data-wet-paint>
+  <script is:inline type="application/json" data-setups set:html={setups} />
   <canvas role="img" aria-label="Paper to paint on. Drag to paint."></canvas>
   <div class="tool" aria-hidden="true" data-tool>
     <svg viewBox="-360 -360 720 720">
@@ -67,6 +70,10 @@ const STARTERS = [
       </g>
     </svg>
   </div>
+  <figure class="reference" data-reference hidden>
+    <img alt="" />
+    <figcaption></figcaption>
+  </figure>
   {/* Safari needs its own name for user-select, and the build drops it from stylesheets, so it is set here. */}
   <div class="dock" style="-webkit-user-select: none">
     <p class="hint" data-hint>Drag to paint, or pick a drawing to color in.</p>
@@ -84,6 +91,7 @@ const STARTERS = [
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
         </button>
       </div>
+      <div class="works" role="group" aria-label="The painter's own pictures" data-works hidden></div>
       <button type="button" aria-pressed="true"><span class="thumb"></span>Blank</button>
       {
         STARTERS.map(({ name, src, alt, frame }) => (
@@ -101,6 +109,10 @@ const STARTERS = [
       <button type="button" class="close" aria-label="Close brushes" title="Close" data-close>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
       </button>
+      <div class="setup-brushes" role="group" aria-label="Brushes for this setup" data-setup-brushes hidden>
+        <p>Set up for</p>
+        <div data-setup-brushes-row></div>
+      </div>
       <fieldset class="tips">
         <legend>Brush type</legend>
         {
@@ -166,9 +178,9 @@ const STARTERS = [
       <fieldset class="ground-colors">
         <legend>Canvas color</legend>
         {
-          GROUNDS.map(({ name, hex }, i) => (
-            <label>
-              <input type="radio" autocomplete="off" name="ground" value={i} checked={i === 0} />
+          GROUNDS.map(({ name, hex, setup }, i) => (
+            <label hidden={!!setup}>
+              <input type="radio" autocomplete="off" name="ground" value={i} checked={i === 0} data-setup-ground={setup} />
               <i style={`background:${hex}`} />
               <span>{name}</span>
             </label>
@@ -182,6 +194,11 @@ const STARTERS = [
         <svg viewBox="0 0 16 8" aria-hidden="true"><path d="M2 2l6 4 6-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
       <div class="tray" id="paint-tray" role="group" aria-label="Paint box" data-tray>
+        <p class="setup" data-setup hidden>
+          <a data-setup-name></a>
+          <button type="button" aria-expanded="false" data-picture-toggle>See the painting</button>
+          <button type="button" data-setup-leave>Regular paints</button>
+        </p>
         <fieldset class="colors" data-colors>
           <legend>Color</legend>
           {
@@ -416,6 +433,107 @@ const STARTERS = [
   }
   .panel[hidden] {
     display: none;
+  }
+  /* Whose things are out. It takes the row of paints that a setup does without. */
+  .setup {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 0;
+    min-width: 100%; /* its own row, without stretching the box */
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+  .setup[hidden],
+  .setup-brushes[hidden],
+  .works[hidden],
+  .reference[hidden],
+  .ground-colors label[hidden] {
+    display: none;
+  }
+  .setup a {
+    padding: 8px;
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  .setup button {
+    height: 40px;
+    padding: 0 10px;
+  }
+  .setup-brushes {
+    display: grid;
+    justify-items: center;
+    padding: 6px 44px 0;
+    font-size: 0.875rem;
+  }
+  .setup-brushes div {
+    display: flex;
+    gap: 4px;
+  }
+  .setup-brushes :global(button) {
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .setup-brushes :global(button:hover) {
+    background: rgb(23 23 26 / 0.07);
+  }
+  /* The painting to look at. Strokes pass through it. */
+  .reference {
+    position: absolute;
+    top: calc(var(--header, 0px) + 12px);
+    left: 12px;
+    width: min(23vw, 300px);
+    padding: 6px;
+    background: #fff;
+    box-shadow: 0 1px 8px rgb(23 23 26 / 0.2);
+    pointer-events: none;
+  }
+  .reference img {
+    display: block;
+    width: 100%;
+    max-height: 45vh;
+    object-fit: contain;
+  }
+  .reference figcaption {
+    padding-top: 5px;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
+  .works {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .drawings .works :global(button) {
+    display: grid;
+    gap: 6px;
+    height: auto;
+    padding: 6px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+  .works :global(button:hover) {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .works :global(img) {
+    width: 100%;
+    height: 104px;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+  .works :global([aria-pressed='true'] img) {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 1px;
   }
   .drawings {
     display: grid;
@@ -951,6 +1069,22 @@ const STARTERS = [
     }
   }
   @media (max-width: 600px) {
+    .reference {
+      width: 44vw;
+    }
+    .setup {
+      gap: 0;
+    }
+    .setup button,
+    .setup a {
+      padding: 0 min(7px, 1.4vw);
+    }
+    .works :global(img) {
+      height: 72px;
+    }
+    .setup-brushes {
+      padding: 44px 0 0;
+    }
     .actions button {
       padding: 0 7px;
       font-size: 0.875rem;
