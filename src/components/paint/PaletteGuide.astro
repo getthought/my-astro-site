@@ -3,6 +3,7 @@
 import type { ImageMetadata } from 'astro';
 import { Image } from 'astro:assets';
 import Layout from '../../layouts/Layout.astro';
+import { PAINTERS } from '../../lib/painters';
 import { personData } from '../../lib/seo';
 
 interface Props {
@@ -51,6 +52,12 @@ const { title, searchTitle, description, image: picture, imageAlt, about, painte
     <slot name="materials" />
     <Image src={picture} alt={imageAlt} widths={[640, 1000, 1920]} sizes="(min-width: 64rem) 60rem, 90vw" class="mt-14 h-auto w-full" />
     <slot />
+    <nav aria-labelledby="more-painters">
+      <h2 id="more-painters">More painters’ palettes</h2>
+      <ul class="more">
+        {PAINTERS.filter(({ name }) => name !== painter.name).map(({ name, path }) => <li><a href={path}>{name}</a></li>)}
+      </ul>
+    </nav>
   </article>
 </Layout>
 
@@ -95,6 +102,7 @@ const { title, searchTitle, description, image: picture, imageAlt, about, painte
     color: var(--color-ink);
   }
   .guide .artwork a,
+  .guide .more a,
   .guide .glance a {
     text-decoration: underline;
     text-decoration-color: var(--color-orange);
@@ -120,6 +128,12 @@ const { title, searchTitle, description, image: picture, imageAlt, about, painte
     .guide .works img {
       align-self: end;
     }
+  }
+  .guide .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.75rem;
+    font-size: 1.125rem;
   }
   /* Text beside a picture. */
   .guide .beside {

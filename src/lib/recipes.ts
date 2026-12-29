@@ -2,12 +2,12 @@
 import { PALETTES } from '../scripts/paints.js';
 import { closest, describe, fromCode, mixHex, toCode, tubeNamed, TUBES } from '../scripts/pigment.js';
 
-/** A recipe's color, its parts in words, and a link that lays its paints out in the mixer. */
-const card = (name: string, parts: number[]) => ({
+/** A recipe's color, its parts in words, and a link that lays its paints out in the mixer with the palette it came from. */
+const card = (palette: string, name: string, parts: number[]) => ({
   name,
   hex: mixHex(parts),
   parts: describe(parts),
-  link: `/experiments/paint-mixer/#mix=${toCode(parts)}`,
+  link: `/experiments/paint-mixer/#palette=${palette}&mix=${toCode(parts)}`,
 });
 
 /** One of the mixer's palettes, with ways to mix from it. */
@@ -22,12 +22,12 @@ export function paletteNamed(id: string) {
         if (!paints.includes(paint)) throw new Error(`${paint} is not in the ${id} palette`);
         return `${TUBES[tubeNamed(paint)].id}.${n}`;
       });
-      return card(name, fromCode(code.join(','))!);
+      return card(id, name, fromCode(code.join(','))!);
     },
     /** The nearest these paints get to a color. */
     nearest(name: string, hex: string) {
       const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-      return card(name, closest(rgb, tubes).parts);
+      return card(id, name, closest(rgb, tubes).parts);
     },
   };
 }

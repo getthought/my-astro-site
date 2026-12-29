@@ -39,6 +39,12 @@ export const RARE_PAINTS = [
   ['Geranium lake', '#cf1a4c'],
   ['Prussian blue', '#14304f'],
   ['Emerald green', '#35a574'],
+  ['Azurite', '#3a73a3'],
+  ['Verdigris', '#2f8f7f'],
+  ['Charcoal black', '#25272b'],
+  ['Strontium yellow', '#f3e768'],
+  ['Manganese blue', '#168fc0'],
+  ['Aluminum', '#a7aaad'],
 ];
 
 // Every paint above, in the order a visitor picks from: whites, then around the color wheel, then earths and blacks.
@@ -48,6 +54,7 @@ export const PICKING_ORDER = [
   'Zinc white',
   'Lemon yellow',
   'Lemon chrome',
+  'Strontium yellow',
   'Lead-tin yellow',
   'Cadmium yellow',
   'Chrome yellow',
@@ -63,9 +70,12 @@ export const PICKING_ORDER = [
   'Violet',
   'Ultramarine',
   'Prussian blue',
+  'Azurite',
   'Cobalt blue',
   'Cerulean blue',
+  'Manganese blue',
   'Viridian',
+  'Verdigris',
   'Emerald green',
   'Green',
   'Sap green',
@@ -76,7 +86,9 @@ export const PICKING_ORDER = [
   'Burnt umber',
   'Cassel earth',
   'Bone black',
+  'Charcoal black',
   'Ivory black',
+  'Aluminum',
 ];
 
 // The palettes the mixer offers. Any name from the lists above works here.
@@ -174,6 +186,77 @@ export const PALETTES = [
       'Prussian blue',
       'Emerald green',
       'Viridian',
+    ],
+  },
+  {
+    // Found in the National Gallery's Virgin of the Rocks, Technical Bulletin 32:
+    // nationalgallery.org.uk/upload/pdf/keith_roy_morrison_schade2011.pdf
+    id: 'leonardo',
+    name: 'Leonardo da Vinci',
+    note: 'Pigments the National Gallery found in his Virgin of the Rocks.',
+    paints: [
+      'Lead white',
+      'Lead-tin yellow',
+      'Vermilion',
+      'Madder lake',
+      'Azurite',
+      'Ultramarine',
+      'Verdigris',
+      'Cassel earth',
+      'Charcoal black',
+    ],
+  },
+  {
+    // From two paintings. The Blue Room, 1901: doi.org/10.1186/s40494-017-0126-5
+    // Les Demoiselles d'Avignon, 1907: moma.org/research/conservation/demoiselles/analysis_1.html
+    id: 'picasso',
+    name: 'Picasso',
+    note: 'Paints from his early years, found in The Blue Room and Les Demoiselles d’Avignon.',
+    paints: [
+      'Lead white',
+      'Cadmium yellow',
+      'Yellow ochre',
+      'Red ochre',
+      'Vermilion',
+      'Prussian blue',
+      'Ultramarine',
+      'Cobalt blue',
+      'Viridian',
+      'Bone black',
+    ],
+  },
+  {
+    // Found in The Temptation of Saint Anthony, 1946: mdpi.com/2571-9408/9/2/85
+    // The study names earths, a chromium green and a carbon black in general terms, so the ones here stand in.
+    id: 'dali',
+    name: 'Dalí',
+    note: 'Based on a study of The Temptation of Saint Anthony: cool blues, earths and a pale yellow.',
+    paints: [
+      'Lead white',
+      'Zinc white',
+      'Strontium yellow',
+      'Yellow ochre',
+      'Red ochre',
+      'Burnt umber',
+      'Cerulean blue',
+      'Cobalt blue',
+      'Viridian',
+      'Charcoal black',
+    ],
+  },
+  {
+    // Found in Number 1A, 1948: doi.org/10.1186/s40494-016-0105-2. Red ochre stands in for its brick red.
+    id: 'pollock',
+    name: 'Pollock',
+    note: 'Colors from Number 1A, 1948, with aluminum paint and a blue that was only identified in 2025.',
+    paints: [
+      'Titanium white',
+      'Cadmium yellow',
+      'Cadmium red',
+      'Red ochre',
+      'Manganese blue',
+      'Aluminum',
+      'Bone black',
     ],
   },
 ];

@@ -1,0 +1,299 @@
+---
+// A guide to what Monet painted with, built around the short list of colors he gave in 1905.
+// Every color here is worked out by the paint mixer's own pigment model.
+import mixes from '../../../assets/pieces/monet-palette.jpg';
+import cliffWalk from '../../../assets/painters/monet-cliff-walk.jpg';
+import impression from '../../../assets/painters/monet-impression-sunrise.jpg';
+import photo from '../../../assets/painters/monet-photo-1899.jpg';
+import stacks from '../../../assets/painters/monet-stacks-of-wheat.jpg';
+import studioBoat from '../../../assets/painters/monet-studio-boat-manet.jpg';
+import waterLilies from '../../../assets/painters/monet-water-lilies-1906.jpg';
+import Artwork from '../../../components/paint/Artwork.astro';
+import MixList from '../../../components/paint/MixList.astro';
+import PaintList from '../../../components/paint/PaintList.astro';
+import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import { paletteNamed } from '../../../lib/recipes';
+
+const title = 'Monet’s palette, brushes and materials';
+const description =
+  'Monet’s Water Lilies paints to mix online, plus his brushes, canvas, white grounds, studio boat and varnish, with sources from museum studies.';
+const imageAlt =
+  'Six swirls of half-mixed paint on gray: violet with blue, yellow with green, orange with red, blue with white, red with white, and blue with green';
+
+const { recipe } = paletteNamed('monet');
+
+const notes: Record<string, string> = {
+  'Lead white': 'In almost everything, and in the priming underneath too.',
+  'Lemon yellow': 'A pale, cool yellow. The study found a zinc or barium yellow.',
+  'Cadmium yellow': 'His main warm yellow. It is on his 1905 list.',
+  'Cadmium orange': 'A strong orange, close to cadmium yellow with some red in it.',
+  Vermilion: 'A hot, opaque red. It is on his 1905 list.',
+  'Cobalt violet': 'A violet straight from the tube, so he didn’t have to mix one.',
+  'Cobalt blue': 'A clear middle blue. It is on his 1905 list.',
+  Ultramarine: 'A deeper blue that leans violet.',
+  Viridian: 'A cool, deep green. He called it emerald green, as the French do.',
+};
+
+const pond = [
+  recipe('Open water', { 'Lead white': 3, 'Cobalt blue': 2, Viridian: 1 }),
+  recipe('Deep water', { Ultramarine: 2, Viridian: 2 }),
+  recipe('Violet reflection', { 'Lead white': 3, 'Cobalt violet': 2, 'Cobalt blue': 1 }),
+  recipe('Lily pad', { 'Lead white': 1, Viridian: 2, 'Cadmium yellow': 1 }),
+  recipe('Sunlit pad', { 'Lead white': 2, 'Lemon yellow': 2, Viridian: 1 }),
+  recipe('Pink flower', { 'Lead white': 6, Vermilion: 1, 'Cobalt violet': 1 }),
+];
+const shadows = [
+  recipe('Violet shadow', { 'Lead white': 2, 'Cobalt violet': 1, Ultramarine: 1 }),
+  recipe('Blue shadow', { 'Lead white': 3, Ultramarine: 1 }),
+  recipe('Soft gray', { 'Lead white': 4, Viridian: 1, Vermilion: 1 }),
+  recipe('Nearly black', { Ultramarine: 2, Viridian: 1, Vermilion: 1 }),
+];
+---
+
+<PaletteGuide
+  title={title}
+  searchTitle="Monet’s palette, paints, brushes and canvas"
+  description={description}
+  image={mixes}
+  imageAlt={imageAlt}
+  about={['Oil painting technique', 'Impressionism', 'Pigments']}
+  painter={{ name: 'Claude Monet', born: '1840-11-14', died: '1926-12-05', sameAs: 'https://en.wikipedia.org/wiki/Claude_Monet' }}
+  start={{ link: '/experiments/paint-mixer/#palette=monet', label: 'Mix with his nine paints' }}
+>
+  <Fragment slot="intro">
+    <p class="mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Monet’s later palette was short and bright: white, cadmium yellow, vermilion, deep madder, cobalt blue and a cool
+      green. He named those colors in 1905 and said that was all. There was no black and no brown on the list.
+    </p>
+    <p class="notes mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Pick any mix below to open it in the <a href="/experiments/paint-mixer/">paint mixer</a>, with the paints on the
+      board ready to mix.
+    </p>
+  </Fragment>
+
+  <Artwork
+    slot="portrait"
+    src={studioBoat}
+    alt="Monet in a straw hat painting at an easel under the awning of a small boat, with a woman beside him"
+    title="Claude Monet Painting in His Studio Boat"
+    details="by Édouard Manet, 1874, oil on canvas, Neue Pinakothek, Munich"
+    source="https://commons.wikimedia.org/wiki/File:Monet_Painting_on_His_Studio_Boat_Edouard_Manet_1874.jpg"
+    credit="Public domain, via Wikimedia Commons"
+    loading="eager"
+  />
+
+  <Fragment slot="materials">
+    <h2>What Monet painted with</h2>
+    <dl class="glance">
+      <div><dt>Paint</dt><dd>Oil paint in tubes, often used straight from the tube.</dd></div>
+      <div><dt>Main colors</dt><dd>Lead white, cadmium yellow, vermilion, deep madder, cobalt blue and viridian, with ultramarine and cobalt violet in the late work.</dd></div>
+      <div><dt>Brushes</dt><dd>Flat brushes with metal collars. About 1 to 1.5 cm wide for the wheat stacks, and up to 3 cm for the big late canvases.</dd></div>
+      <div><dt>Surface</dt><dd>Linen canvas, usually bought already primed.</dd></div>
+      <div><dt>Ground</dt><dd>White, off-white or a pale gray, made with lead white and sometimes chalk.</dd></div>
+      <div><dt>Thinner and oil</dt><dd>Poppy oil in several of his paints. Some thin washes in the late work, probably thinned with a solvent.</dd></div>
+      <div><dt>Varnish</dt><dd>Several paintings that museums have studied are now shown without any.</dd></div>
+      <div><dt>Equipment</dt><dd>Easels outdoors, a floating studio on a boat, and a cart to carry canvases around his garden.</dd></div>
+    </dl>
+  </Fragment>
+
+  <h2>The Water Lilies paints</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      The National Gallery in London tested one of his late <em>Water-Lilies</em> and found{' '}
+      <a href="https://www.nationalgallery.org.uk/upload/pdf/roy2007.pdf">these kinds of paint</a>. Deep madder is the one
+      color on his 1905 list that isn’t in this set.
+    </p>
+  </div>
+  <PaintList palette="monet" notes={notes} />
+
+  <h2>Mix a lily pond</h2>
+  <p class="max-w-[60ch]">
+    The water takes its color from the sky and trees above it, so there is violet and green in it as well as blue. These
+    are one way to reach the colors, not a record of what he mixed.
+  </p>
+  <MixList mixes={pond} />
+
+  <h2>Shadows without black</h2>
+  <p class="max-w-[60ch]">
+    With no black to reach for, shadows have to be made from color. Violet and blue do most of it. Opposites mixed
+    together make the grays.
+  </p>
+  <MixList mixes={shadows} />
+
+  <h2>What colors were on Monet’s palette?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      He answered this himself in a letter in 1905. His list was{' '}
+      <a href="https://www.nationalgallery.org.uk/upload/pdf/roy2007.pdf">flake white, cadmium yellow, vermilion, deep
+      madder, cobalt blue and emerald green</a>. Flake white is lead white. Emerald green here means viridian, because he
+      used the French name for it.
+    </p>
+    <p>
+      The list was a little too tidy. Tests on his late paintings also found ultramarine, a light cobalt violet and a
+      second yellow.
+    </p>
+  </div>
+
+  <h2>What brushes did Monet use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Mostly flat ones, going by the marks they left. Conservators at the Art Institute of Chicago measured strokes in one of
+      the <em>Stacks of Wheat</em> from{' '}
+      <a href="https://publications.artic.edu/node/135599">brushes about 1 and 1.5 centimeters wide</a>.
+    </p>
+    <p>
+      Thirty years later he was working much larger. In <em>Irises</em>, from 1914 to 1917, the brushes were{' '}
+      <a href="https://publications.artic.edu/api/epub/135624/content.xhtml">1 to 3 centimeters wide</a>, and some marks
+      look like a palette knife.
+    </p>
+  </div>
+
+  <h2>What canvas did he use, and how was it prepared?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Commercially primed linen, much of the time. The <em>Stacks of Wheat</em> canvas was{' '}
+      <a href="https://publications.artic.edu/node/135599">cut from cloth that was already primed</a> with lead white and
+      chalk. The off-white surface was close to the light he wanted in the finished picture.
+    </p>
+    <p>
+      An earlier river scene in Dublin has a{' '}
+      <a href="https://www.nationalgallery.ie/sites/default/files/2017-11/Monet_ProjectReport_2017.pdf">pale pinkish-gray
+      priming</a>. Its canvas came from the Paris dealer Alexis Ottoz, in a standard size.
+    </p>
+  </div>
+
+  <h2>How did Monet put the paint on?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      In separate touches at first, called <em>taches</em>, made with a flat brush and{' '}
+      <a href="https://www.nationalgallery.ie/sites/default/files/2017-11/Monet_ProjectReport_2017.pdf">paint straight from
+      the tube</a>. He often worked wet into wet, so a new stroke picked up some of the color below it.
+    </p>
+    <p>
+      The later paintings took far longer than they look. <em>Irises</em> has{' '}
+      <a href="https://publications.artic.edu/api/epub/135624/content.xhtml">many layers of wet paint over dry</a>, built up
+      over repeated sessions.
+    </p>
+  </div>
+
+  <h2>Did Monet use turpentine or oil in his paint?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      A little of both, going by the paintings. The National Gallery found{' '}
+      <a href="https://www.nationalgallery.org.uk/upload/pdf/roy2007.pdf">poppy oil</a> in several of his paints, which
+      yellows less than linseed oil. In Chicago, the researchers saw places where he had{' '}
+      <a href="https://publications.artic.edu/node/135599">added extra oil or medium</a>, and thin washes in{' '}
+      <em>Irises</em> that a solvent probably made. Nobody has a record of which solvent he used there.
+    </p>
+  </div>
+
+  <h2>Did he varnish his paintings?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      The two Chicago paintings above <a href="https://publications.artic.edu/node/135599">have no varnish today</a>. The{' '}
+      <em>Stacks of Wheat</em> did have old varnish, which conservators removed. A matte surface keeps the pale colors light,
+      so it is worth leaving your own version unvarnished.
+    </p>
+  </div>
+
+  <h2>How did he paint outdoors?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      With help. On painting trips he worked on several canvases at once and changed them as the light changed. He{' '}
+      <a href="https://www.ngv.vic.gov.au/carting-the-canvas">paid a porter, or local children, to carry them</a>. At home in
+      Giverny he had a cart for the job.
+    </p>
+    <p>
+      In the 1870s he also had a <a href="https://ngv.vic.gov.au/monets-studio-boat">boat fitted out as a studio</a>, with a
+      small cabin. That is the one in Manet’s picture at the top of this page. It let him paint the river from the middle
+      of it.
+    </p>
+  </div>
+
+  <h2>How did cataracts change his colors?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      They made it hard for him to tell colors apart. He <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4408507/">read
+      the labels on the tubes and kept the paints in a strict order</a> on his palette. In early 1923 he had surgery on his
+      right eye. Afterward, he complained that things looked too blue.
+    </p>
+  </div>
+
+  <h2>Paintings by Monet</h2>
+  <div class="works">
+    <Artwork
+      src={impression}
+      alt="A small orange sun over a hazy blue-green harbor, with two rowing boats and an orange reflection"
+      title="Impression, Sunrise"
+      details="1872, oil on canvas, Musée Marmottan Monet, Paris"
+      source="https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg"
+      credit="Public domain, via Wikimedia Commons"
+    >
+      Impressionism got its name from this one.
+    </Artwork>
+    <Artwork
+      src={cliffWalk}
+      alt="Two small figures, one with a pink parasol, on a grassy cliff above a green sea with white sails"
+      title="Cliff Walk at Pourville"
+      details="1882, oil on canvas, The Art Institute of Chicago"
+      source="https://www.artic.edu/artworks/14620/cliff-walk-at-pourville"
+      credit="Public domain, from the Art Institute of Chicago"
+    />
+    <Artwork
+      src={stacks}
+      alt="Two round wheat stacks in a field of pink, violet and green strokes, with hills behind"
+      title="Stacks of Wheat (End of Summer)"
+      details="1890/91, oil on canvas, The Art Institute of Chicago"
+      source="https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Stacks_of_Wheat_(End_of_Summer)_-_1985.1103_-_Art_Institute_of_Chicago.jpg"
+      credit="Public domain, via Wikimedia Commons"
+    />
+    <Artwork
+      src={waterLilies}
+      alt="Lily pads and pink flowers on blue and violet water that reflects the sky and trees"
+      title="Water Lilies"
+      details="1906, oil on canvas, The Art Institute of Chicago"
+      source="https://www.artic.edu/artworks/16568/water-lilies"
+      credit="Public domain, from the Art Institute of Chicago"
+    />
+  </div>
+
+  <h2>Is there a photo of Monet?</h2>
+  <div class="beside">
+    <div class="notes max-w-[60ch]">
+      <p>
+        Yes, many. This portrait was taken in 1899, when he was 58. The photographer was Nadar, whose old studio in Paris had
+        hosted the first Impressionist exhibition 25 years before.
+      </p>
+    </div>
+    <div class="photo">
+      <Artwork
+        src={photo}
+        alt="Black and white photo of Monet with short white hair and a long beard, in a dark jacket"
+        title="Claude Monet"
+        details="1899, photo by Nadar"
+        source="https://commons.wikimedia.org/wiki/File:Claude_Monet_1899_Nadar_crop.jpg"
+        credit="Public domain, via Wikimedia Commons"
+        sizes="14rem"
+      />
+    </div>
+  </div>
+
+  <h2>What to buy to paint like Monet</h2>
+  <div class="notes max-w-[60ch]">
+    <p>These are modern suggestions, not his shopping list. His lead white and vermilion are toxic.</p>
+    <ul>
+      <li>Titanium white, cadmium yellow, cadmium red light, a permanent rose or madder, cobalt blue and viridian</li>
+      <li>Ultramarine and a violet, for the late water lilies</li>
+      <li>Flat bristle brushes about 1, 1.5 and 3 centimeters wide</li>
+      <li>A canvas primed white or very pale gray, not a dark one</li>
+      <li>No black, at least until you have tried to do without it</li>
+    </ul>
+    <p>Don’t sand or spray paints made with cobalt or cadmium. Breathing the dust is harmful.</p>
+  </div>
+
+  <h2>How these colors were made</h2>
+  <p class="max-w-[60ch]">
+    Every recipe comes from the mixer, which works out how each paint absorbs and scatters light instead of averaging
+    screen colors. The starting paint colors were chosen by eye. They are not measurements of the paintings.
+  </p>
+</PaletteGuide>

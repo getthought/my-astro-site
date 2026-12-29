@@ -1,0 +1,220 @@
+---
+// A guide to what Dalí painted with: tiny brushes, traced outlines and amber in the oil.
+// His paintings are still in copyright, so this page links to them instead of showing them.
+// Every color here is worked out by the paint mixer's own pigment model.
+import mixes from '../../../assets/pieces/dali-palette.jpg';
+import photo from '../../../assets/painters/dali-photo-1939.jpg';
+import Artwork from '../../../components/paint/Artwork.astro';
+import MixList from '../../../components/paint/MixList.astro';
+import PaintList from '../../../components/paint/PaintList.astro';
+import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import { paletteNamed } from '../../../lib/recipes';
+
+const title = 'Dalí’s palette, brushes and materials';
+const description =
+  'Ten paints based on a study of Dalí’s work to mix online, plus his small brushes, amber medium, tracing, panels and studio, with sources.';
+const imageAlt =
+  'Six swirls of half-mixed paint on gray: sky blue with white, two yellows, red brown with white, deep blue with white, yellow with green, and brown with ochre';
+
+const { recipe } = paletteNamed('dali');
+
+const notes: Record<string, string> = {
+  'Lead white': 'Found in the lower layers of the painting.',
+  'Zinc white': 'A cleaner white, found in the upper layers. Those are the parts that have aged badly.',
+  'Strontium yellow': 'A pale, cool yellow. The researchers were surprised by it, because he advised against using it.',
+  'Yellow ochre': 'The study found iron earths. This is the yellow one, for sand and stone.',
+  'Red ochre': 'The red kind of iron earth.',
+  'Burnt umber': 'An earth with manganese in it, which the study also found.',
+  'Cerulean blue': 'A light, slightly green blue. Good for the sky near the horizon.',
+  'Cobalt blue': 'A deeper blue for the top of the sky.',
+  Viridian: 'The study found a chromium green without saying which. This is one of them.',
+  'Charcoal black': 'The study found a carbon black, which charcoal is.',
+};
+
+const sky = [
+  recipe('Top of the sky', { 'Lead white': 2, 'Cobalt blue': 3 }),
+  recipe('Middle', { 'Lead white': 4, 'Cobalt blue': 1, 'Cerulean blue': 1 }),
+  recipe('Lower down', { 'Zinc white': 6, 'Cerulean blue': 1 }),
+  recipe('Horizon', { 'Zinc white': 8, 'Strontium yellow': 2, 'Yellow ochre': 1 }),
+];
+const ground = [
+  recipe('Sunlit sand', { 'Lead white': 4, 'Yellow ochre': 2 }),
+  recipe('Beach', { 'Lead white': 2, 'Yellow ochre': 2, 'Burnt umber': 1 }),
+  recipe('Rock', { 'Lead white': 1, 'Yellow ochre': 2, 'Red ochre': 1, 'Burnt umber': 1 }),
+  recipe('Long shadow', { 'Burnt umber': 3, 'Cobalt blue': 1 }),
+];
+const soft = [
+  recipe('Metal in light', { 'Zinc white': 8, 'Cobalt blue': 1, 'Burnt umber': 1 }),
+  recipe('Metal in shadow', { 'Lead white': 2, 'Cobalt blue': 1, 'Burnt umber': 1 }),
+  recipe('Flesh', { 'Lead white': 6, 'Yellow ochre': 1, 'Red ochre': 1 }),
+  recipe('Olive tree', { Viridian: 1, 'Yellow ochre': 2, 'Burnt umber': 1 }),
+];
+---
+
+<PaletteGuide
+  title={title}
+  searchTitle="Dalí’s palette, paints, brushes and technique"
+  description={description}
+  image={mixes}
+  imageAlt={imageAlt}
+  about={['Oil painting technique', 'Surrealism', 'Pigments']}
+  painter={{ name: 'Salvador Dalí', born: '1904-05-11', died: '1989-01-23', sameAs: 'https://en.wikipedia.org/wiki/Salvador_Dal%C3%AD' }}
+  start={{ link: '/experiments/paint-mixer/#palette=dali', label: 'Mix with these ten paints' }}
+>
+  <Fragment slot="intro">
+    <p class="mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Dalí painted strange things with old-fashioned care. He used oil paint, very small brushes, smooth white surfaces and
+      outlines that he often traced. He also mixed resins such as amber into his oil, and wrote a book about how to do it.
+    </p>
+    <p class="notes mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Pick any mix below to open it in the <a href="/experiments/paint-mixer/">paint mixer</a>, with the paints on the
+      board ready to mix.
+    </p>
+  </Fragment>
+
+  <Artwork
+    slot="portrait"
+    src={photo}
+    alt="Black and white photo of Dalí at 35 with slicked hair and a small mustache, looking straight at the camera"
+    title="Salvador Dalí"
+    details="29 November 1939, photo by Carl Van Vechten, Library of Congress"
+    source="https://commons.wikimedia.org/wiki/File:Salvador_Dal%C3%AD_1939.jpg"
+    credit="No known copyright restrictions, via Wikimedia Commons"
+    loading="eager"
+  />
+
+  <Fragment slot="materials">
+    <h2>What Dalí painted with</h2>
+    <dl class="glance">
+      <div><dt>Paint</dt><dd>Oil paint in tubes.</dd></div>
+      <div><dt>Main colors</dt><dd>Whites, cobalt, cerulean and ultramarine blue, a chromium green, earths and black in one painting from 1946.</dd></div>
+      <div><dt>Brushes</dt><dd>Very small ones for detail. His studio also had spatulas.</dd></div>
+      <div><dt>Surface</dt><dd>Canvas, and small wood panels.</dd></div>
+      <div><dt>Ground</dt><dd>Smooth and white. Titanium white and a chalky filler in oil, in the 1946 painting.</dd></div>
+      <div><dt>Medium</dt><dd>Linseed oil with resin in it. Dammar or mastic in the 1930s, amber in the 1940s.</dd></div>
+      <div><dt>Drawing aids</dt><dd>Tracing paper, grids, photographs and postcards.</dd></div>
+    </dl>
+  </Fragment>
+
+  <h2>Ten paints to start with</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      These are based on <a href="https://www.mdpi.com/2571-9408/9/2/85">a study of <em>The Temptation of Saint
+      Anthony</em></a>, from 1946. It is the best published test of his paint we found, but it is one painting. It also found
+      ultramarine, which is left out here to keep the set at ten.
+    </p>
+  </div>
+  <PaintList palette="dali" notes={notes} />
+
+  <h2>Mix a Dalí sky</h2>
+  <p class="max-w-[60ch]">
+    His skies often go from deep blue at the top to pale yellow at the horizon, with no visible steps. Mix these four and
+    blend each into the next. They are a starting point, not a record of his mixes.
+  </p>
+  <MixList mixes={sky} />
+
+  <h2>Mix an empty beach</h2>
+  <p class="max-w-[60ch]">
+    The bare plains and rocks come from the coast near his home in Catalonia. They are mostly earth colors and white.
+  </p>
+  <MixList mixes={ground} />
+
+  <h2>Mix soft watches</h2>
+  <MixList mixes={soft} />
+
+  <h2>What brushes did Dalí use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Very small ones, at least for the detail. The Tate studied <em>Forgotten Horizon</em>, a panel from 1936 that is only 27
+      centimeters wide, and found figures painted with{' '}
+      <a href="https://tate.org.uk/about-us/projects/salvador-dalis-forgotten-horizon">a very small brush and paint with resin
+      in it</a>. <em>The Persistence of Memory</em> is small too, at 24 by 33 centimeters.
+    </p>
+    <p>
+      The foundation that looks after his studio lists{' '}
+      <a href="https://salvador-dali.org/en/news/monographic-dali-raphael/in-dalis-studio">an easel, tubes of paint, brushes,
+      spatulas, and pots of oil and varnish</a>. It doesn’t give brands or sizes.
+    </p>
+  </div>
+
+  <h2>Did Dalí trace his drawings?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Often, yes. Infrared pictures of <em>Forgotten Horizon</em> show outlines{' '}
+      <a href="https://tate.org.uk/about-us/projects/salvador-dalis-forgotten-horizon">copied from a postcard</a>. In a
+      painting of two pieces of bread from 1940, the outlines were{' '}
+      <a href="https://thedali.org/wp-content/uploads/2018/05/Civil_Final.pdf">traced in pencil, then transferred</a>. Tracing
+      paper and grids were still in his studio years later. The skill went into the painting on top.
+    </p>
+  </div>
+
+  <h2>What was his amber medium?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Oil paint with dissolved amber in it, the same fossil resin used in jewelry. Dalí recommended it in{' '}
+      <em>50 Secrets of Magic Craftsmanship</em>, his book from 1948. Tests found{' '}
+      <a href="https://www.mdpi.com/2571-9408/9/2/85">Baltic amber</a> in <em>The Temptation of Saint Anthony</em>, so he
+      followed his own advice.
+    </p>
+    <p>
+      One recipe in the book is much odder. It{' '}
+      <a href="https://jlmc12.substack.com/p/50-secrets-of-magic-craftsmanship?r=e0m1f">adds three dead wasps to the oil</a>{' '}
+      and leaves it in the sun. With Dalí it is hard to know how serious to be about that one.
+    </p>
+  </div>
+
+  <h2>Are his paintings holding up?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Mostly, but <em>The Temptation of Saint Anthony</em> has problems. Researchers found{' '}
+      <a href="https://blog.mdpi.com/2026/04/17/analysis-of-iconic-dali-painting-shows-signs-of-early-degradation/">early signs
+      of damage</a> where zinc white was painted over lead white. Zinc white is known for turning brittle in oil. If you want
+      a painting to last, keep it out of the lower layers and use titanium white instead.
+    </p>
+  </div>
+
+  <h2>What was his studio like?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      His main one was in his house at Portlligat, on the coast of Catalonia. The windows{' '}
+      <a href="https://www.salvador-dali.org/media/upload/pdf/the-portlligat-studio-and-the-others_editora_84_17_3.pdf">faced
+      north for steady light</a>, and he worked regular hours until the sun went down. Large canvases could be{' '}
+      <a href="https://www.theartpilgrim.org/pilgrimages-1/casa-dali">lowered through the floor</a>, so he could reach any part
+      without a ladder. The house is a museum now, and{' '}
+      <a href="https://visitacostabrava.com/en/what-to-visit/retreats/salvador-dali-house-museum">his easels, brushes and
+      solvents are still there</a>.
+    </p>
+  </div>
+
+  <h2>Where can you see his paintings?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Dalí died in 1989 and his work is still in copyright, so none of it is shown here. These pages have pictures of the
+      paintings mentioned above.
+    </p>
+    <ul>
+      <li><a href="https://www.mdpi.com/2571-9408/9/2/85"><em>The Temptation of Saint Anthony</em>, 1946</a>, in the study of its paint</li>
+      <li><a href="https://tate.org.uk/about-us/projects/salvador-dalis-forgotten-horizon"><em>Forgotten Horizon</em>, 1936</a>, at the Tate</li>
+      <li><a href="https://thedali.org/wp-content/uploads/2018/05/Civil_Final.pdf"><em>Two Pieces of Bread Expressing the Sentiment of Love</em>, 1940</a>, in an essay for the Dalí Museum in Florida</li>
+    </ul>
+  </div>
+
+  <h2>What to buy to paint like Dalí</h2>
+  <div class="notes max-w-[60ch]">
+    <p>These are modern suggestions. The lead white and strontium yellow in his paintings are toxic.</p>
+    <ul>
+      <li>Titanium white, cadmium lemon, yellow ochre, red ochre and burnt umber</li>
+      <li>Cobalt blue, cerulean blue and viridian</li>
+      <li>Small soft round brushes, in sizes 0 to 2, and a wider soft one to blend skies</li>
+      <li>A small panel or fine canvas, primed white and sanded smooth</li>
+      <li>A modern alkyd medium, which is easier to find than amber and dries overnight</li>
+      <li>Tracing paper and a pencil</li>
+    </ul>
+  </div>
+
+  <h2>How these colors were made</h2>
+  <p class="max-w-[60ch]">
+    Every recipe comes from the mixer, which works out how each paint absorbs and scatters light instead of averaging
+    screen colors. The starting paint colors were chosen by eye. They are not measurements of the paintings.
+  </p>
+</PaletteGuide>

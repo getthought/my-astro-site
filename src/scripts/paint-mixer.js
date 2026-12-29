@@ -765,10 +765,10 @@ export function mountMixer(root) {
   drawList();
 
   const openLink = () => {
-    const wanted = /^#palette=([a-z-]+)$/.exec(location.hash);
+    const wanted = /^#palette=([a-z-]+)(?:&|$)/.exec(location.hash);
     const offered = wanted && PALETTES.find(({ id }) => id === wanted[1]);
     if (offered) setPalette(offered);
-    const shared = /^#mix=(.+)$/.exec(location.hash);
+    const shared = /[#&]mix=(.+)$/.exec(location.hash);
     const parts = shared && fromCode(shared[1].replace(/%2c/gi, ',')); // some apps encode the commas
     if (parts) lay(parts);
   };

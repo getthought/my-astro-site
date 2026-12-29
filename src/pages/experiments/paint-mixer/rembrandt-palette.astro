@@ -1,0 +1,292 @@
+---
+// A guide to what Rembrandt painted with: earth colors, layered grounds and thick lead white.
+// Every color here is worked out by the paint mixer's own pigment model.
+import mixes from '../../../assets/pieces/rembrandt-palette.jpg';
+import aristotle from '../../../assets/painters/rembrandt-aristotle.jpg';
+import inStudio from '../../../assets/painters/rembrandt-artist-in-studio.jpg';
+import flora from '../../../assets/painters/rembrandt-flora.jpg';
+import turban from '../../../assets/painters/rembrandt-man-in-turban.jpg';
+import nightWatch from '../../../assets/painters/rembrandt-night-watch.jpg';
+import selfPortrait from '../../../assets/painters/rembrandt-self-portrait-1660.jpg';
+import Artwork from '../../../components/paint/Artwork.astro';
+import MixList from '../../../components/paint/MixList.astro';
+import PaintList from '../../../components/paint/PaintList.astro';
+import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import { paletteNamed } from '../../../lib/recipes';
+
+const title = 'Rembrandt’s palette, brushes and materials';
+const description =
+  'Nine of Rembrandt’s paints to mix online, plus his brushes, grounds, canvas, oil and thick impasto, with sources from museum research.';
+const imageAlt =
+  'Six swirls of half-mixed paint on gray: a warm skin tone, brown with ochre, yellow with sienna, gray with white, two reds, and two dark browns';
+
+const { recipe } = paletteNamed('rembrandt');
+
+const notes: Record<string, string> = {
+  'Lead white': 'The backbone of his skin tones and his thickest highlights.',
+  'Lead-tin yellow': 'The brightest yellow he had. Good for gold and lit cloth.',
+  'Yellow ochre': 'A quiet, natural earth yellow.',
+  Vermilion: 'His strongest red, best used in small amounts.',
+  'Red ochre': 'An earth red for cheeks, lips and warm shadows.',
+  'Burnt sienna': 'A warm, clear reddish brown.',
+  'Burnt umber': 'A dark brown that dries fast.',
+  'Cassel earth': 'A very dark, slightly see-through brown, made from peat or soft coal.',
+  'Bone black': 'A warm black. He used it for costumes as well as shadows.',
+};
+
+const skin = [
+  recipe('Light on the forehead', { 'Lead white': 8, 'Yellow ochre': 2, 'Red ochre': 1 }),
+  recipe('Cheek', { 'Lead white': 5, 'Yellow ochre': 1, Vermilion: 1 }),
+  recipe('Middle tone', { 'Lead white': 3, 'Yellow ochre': 2, 'Red ochre': 1, 'Bone black': 1 }),
+  recipe('Shadow side', { 'Yellow ochre': 2, 'Burnt umber': 2, 'Red ochre': 1 }),
+];
+const gold = [
+  recipe('Highlight', { 'Lead white': 3, 'Lead-tin yellow': 3 }),
+  recipe('Gold', { 'Lead-tin yellow': 3, 'Yellow ochre': 2 }),
+  recipe('Old gold', { 'Yellow ochre': 3, 'Burnt sienna': 1 }),
+  recipe('Gold in shadow', { 'Yellow ochre': 2, 'Burnt umber': 2 }),
+];
+const darks = [
+  recipe('Warm dark', { 'Cassel earth': 3, 'Red ochre': 1 }),
+  recipe('Brown black', { 'Bone black': 2, 'Burnt umber': 2 }),
+  recipe('Gray that looks blue', { 'Lead white': 3, 'Bone black': 1 }),
+  recipe('Deep red', { Vermilion: 2, 'Cassel earth': 1 }),
+];
+---
+
+<PaletteGuide
+  title={title}
+  searchTitle="Rembrandt’s palette, paints, brushes and technique"
+  description={description}
+  image={mixes}
+  imageAlt={imageAlt}
+  about={['Oil painting technique', 'Chiaroscuro', 'Pigments']}
+  painter={{ name: 'Rembrandt', born: '1606-07-15', died: '1669-10-04', sameAs: 'https://en.wikipedia.org/wiki/Rembrandt' }}
+  start={{ link: '/experiments/paint-mixer/#palette=rembrandt', label: 'Mix with his nine paints' }}
+>
+  <Fragment slot="intro">
+    <p class="mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Rembrandt painted mostly with earth colors, bone black and lead white, and saved vermilion and lead-tin yellow for the
+      places he wanted you to look. He worked over a toned ground, kept the shadows thin and built up the lights thickly.
+    </p>
+    <p class="notes mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Pick any mix below to open it in the <a href="/experiments/paint-mixer/">paint mixer</a>, with the paints on the
+      board ready to mix.
+    </p>
+  </Fragment>
+
+  <Artwork
+    slot="portrait"
+    src={selfPortrait}
+    alt="Rembrandt at 54 with gray curls and a black beret, his lined face lit against a dark brown background"
+    title="Self-Portrait"
+    details="1660, oil on canvas, The Metropolitan Museum of Art, New York"
+    source="https://www.metmuseum.org/art/collection/search/437397"
+    credit="Public domain, from The Met"
+    loading="eager"
+  />
+
+  <Fragment slot="materials">
+    <h2>What Rembrandt painted with</h2>
+    <dl class="glance">
+      <div><dt>Paint</dt><dd>Oil paint ground by hand in the workshop. Paint tubes were not invented until 1841.</dd></div>
+      <div><dt>Main colors</dt><dd>Lead white, ochres, umbers, Cassel earth and bone black, with vermilion, red lakes, lead-tin yellow, azurite and smalt.</dd></div>
+      <div><dt>Brushes</dt><dd>His strokes run from fine to broad and coarse. He also scratched into wet paint with the wooden end.</dd></div>
+      <div><dt>Surface</dt><dd>Oak and other wood panels, and linen canvas. Large canvases were sewn from strips.</dd></div>
+      <div><dt>Ground</dt><dd>Chalk and a thin toned layer on panel. Two layers on canvas, or later a ground made mostly of quartz.</dd></div>
+      <div><dt>Oil</dt><dd>Mainly linseed oil, sometimes thickened by heating. The National Gallery found no resin in the paint it tested.</dd></div>
+      <div><dt>Equipment</dt><dd>An easel, wooden palettes, a stone for grinding paint, and a stick to steady the hand.</dd></div>
+      <div><dt>First drawing</dt><dd>Painted straight onto the ground with a brush and dark, thin paint.</dd></div>
+    </dl>
+  </Fragment>
+
+  <h2>Nine of his paints</h2>
+  <PaintList palette="rembrandt" notes={notes} />
+  <div class="notes mt-6 max-w-[60ch]">
+    <p>
+      This set follows <a href="https://www.naturalpigments.com/artist-materials/rembrandt-van-rijn-color-palette">a list by the
+      paint maker Natural Pigments</a>. It leaves out his blues and his red lakes, which he used less.
+    </p>
+  </div>
+
+  <h2>Mix a face in lamplight</h2>
+  <p class="max-w-[60ch]">
+    Most of the work happens between the light and the dark. The middle tone has some black in it, which cools it down
+    without needing a blue. These recipes are a starting point, not his.
+  </p>
+  <MixList mixes={skin} />
+
+  <h2>Gold without gold paint</h2>
+  <p class="max-w-[60ch]">
+    A gold chain is a few yellows and browns side by side, with one very light touch on top. Keep the lightest one
+    small.
+  </p>
+  <MixList mixes={gold} />
+
+  <h2>Darks that aren’t flat black</h2>
+  <p class="max-w-[60ch]">
+    Browns keep a dark background warm. Bone black with white makes a gray that can pass for blue next to all that
+    brown.
+  </p>
+  <MixList mixes={darks} />
+
+  <h2>What pigments did Rembrandt use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      A fairly ordinary set for Amsterdam at the time. The National Gallery found{' '}
+      <a href="https://www.nationalgallery.org.uk/upload/pdf/Wieseman_2010.pdf">lead white, yellow ochre, azurite, red lakes
+      and smalt</a> when it studied his paintings. Smalt is ground blue glass. It often loses its color with age, so some
+      browns and grays in his pictures were bluer once.
+    </p>
+    <p>
+      He could still surprise people. In 2024 researchers found that he had mixed{' '}
+      <a href="https://hims.uva.nl/content/news/2024/07/how-rembrandt-combined-special-pigments-for-golden-details-of-the-night-watch.html">rare
+      arsenic pigments</a> into the golden embroidery in <em>The Night Watch</em>.
+    </p>
+  </div>
+
+  <h2>How did he make paint so thick?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      With lead white and a changed oil. Tests on three paintings found{' '}
+      <a href="https://www.eurekalert.org/news-releases/619772">a rare lead compound called plumbonacrite</a> in the raised
+      paint. It points to lead oxide added to the oil, which makes a stiff paste that holds its shape. Thick paint that
+      stands off the surface is called impasto.
+    </p>
+  </div>
+
+  <h2>What oil or medium did Rembrandt use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      People have looked for a secret recipe for a long time. The National Gallery’s tests found{' '}
+      <a href="https://nationalgallery.org.uk/technical-bulletin/white_kirby1994">drying oil, mostly linseed</a>, some of it
+      thickened by heat, and no resin.
+    </p>
+    <p>
+      Firm evidence for which thinner he used, or how much, is hard to find. Be careful with recipes online that claim to
+      know.
+    </p>
+  </div>
+
+  <h2>What brushes did Rembrandt use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      The marks on the paintings are the best evidence. One tool is certain. He turned the brush
+      around and used the end of the handle to <a href="https://www.metmuseum.org/art/collection/search/437397">scratch curls
+      of hair into the wet paint</a>. He did it in the self-portrait above, and in{' '}
+      <a href="https://www.nga.gov/research/publications/online-editions/dutch-paintings-seventeenth-century-self-portrait-1659">another
+      from 1659</a>.
+    </p>
+    <p>
+      Artists who copy his methods suggest <a
+      href="https://www.artrenewal.org/articles/the-technical-innovations-of-rembrandt/112">hog bristle for the thick
+      passages</a> and a knife as well. That is an informed guess.
+    </p>
+  </div>
+
+  <h2>What did he paint on, and how was it prepared?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Wood early on, and more canvas later. A panel got{' '}
+      <a href="https://rembrandtdatabase.org/rembrandt-database-in-focus/materials-and-technique/examination-of-grounds.html">a
+      layer of chalk, then a thin toned layer of oil paint</a>. Canvas usually had two layers of ground.
+    </p>
+    <p>
+      From about 1642 some of his canvases have a ground made mostly of quartz, which is close to fine sand. So far it has
+      only been found in paintings by Rembrandt and his workshop.
+    </p>
+    <p>
+      <em>The Night Watch</em> has something else under the quartz. Researchers found{' '}
+      <a href="https://www.rijksmuseum.nl/en/press/press-releases/rembrandt-used-a-lead-containing-layer-to-protect-the-night-watch-from-moisture">oil
+      rich in lead, soaked into the canvas</a>. It was probably there to protect the picture from a damp wall.
+    </p>
+  </div>
+
+  <h2>What did his studio look like?</h2>
+  <div class="beside">
+    <div class="notes max-w-[60ch]">
+      <p>
+        He painted one when he was about 22. A young painter stands well back from a large panel on an easel, holding his
+        palette, brushes and a long stick called a maulstick, which steadies the hand. A spare palette hangs on the wall.
+        There are bottles on the table, and behind him is the heavy stone used for grinding paint.
+      </p>
+      <p>
+        We can’t see the picture he is working on. The painter may be Rembrandt himself or one of his pupils.
+      </p>
+    </div>
+    <Artwork
+      src={inStudio}
+      alt="A small painter in a wide hat stands at the back of a bare room, facing a large easel seen from behind"
+      title="Artist in His Studio"
+      details="about 1628, oil on panel, Museum of Fine Arts, Boston"
+      source="https://commons.wikimedia.org/wiki/File:Rembrandt_The_Artist_in_his_studio.jpg"
+      credit="Public domain, via Wikimedia Commons"
+      sizes="(min-width: 52rem) 22rem, 90vw"
+    />
+  </div>
+
+  <h2>How to layer a painting his way</h2>
+  <ol class="steps max-w-[60ch]">
+    <li>Tone the canvas a middle brown or gray and let it dry.</li>
+    <li>Draw with a brush and thin dark brown paint.</li>
+    <li>Keep the shadows thin, so the ground shows through a little.</li>
+    <li>Paint the lights with thicker paint, and the brightest spots thickest of all.</li>
+    <li>When it is dry, warm the shadows with a thin, clear brown.</li>
+  </ol>
+
+  <h2>Paintings by Rembrandt</h2>
+  <div class="works">
+    <Artwork
+      src={nightWatch}
+      alt="A crowd of armed men led by a captain in black and a lieutenant in pale yellow, with a girl lit up behind them"
+      title="The Night Watch"
+      details="1642, oil on canvas, Rijksmuseum, Amsterdam"
+      source="https://commons.wikimedia.org/wiki/File:The_Night_Watch_-_HD.jpg"
+      credit="Public domain, via Wikimedia Commons"
+    />
+    <Artwork
+      src={turban}
+      alt="A man in a white turban and a heavy gold cloak, lit from the left against a dark background"
+      title="Man in a Turban"
+      details="1632, oil on canvas, The Metropolitan Museum of Art, New York"
+      source="https://www.metmuseum.org/art/collection/search/437385"
+      credit="Public domain, from The Met"
+    />
+    <Artwork
+      src={aristotle}
+      alt="Aristotle in white sleeves and a gold chain rests his hand on a stone bust of Homer"
+      title="Aristotle with a Bust of Homer"
+      details="1653, oil on canvas, The Metropolitan Museum of Art, New York"
+      source="https://www.metmuseum.org/art/collection/search/437394"
+      credit="Public domain, from The Met"
+    >
+      The chain is the gold section above in practice.
+    </Artwork>
+    <Artwork
+      src={flora}
+      alt="A woman in profile with a flowered hat and a full white blouse, holding flowers in her yellow apron"
+      title="Flora"
+      details="about 1654, oil on canvas, The Metropolitan Museum of Art, New York"
+      source="https://www.metmuseum.org/art/collection/search/437398"
+      credit="Public domain, from The Met"
+    />
+  </div>
+
+  <h2>What to buy to paint like Rembrandt</h2>
+  <div class="notes max-w-[60ch]">
+    <p>These are modern suggestions. His lead white, lead-tin yellow and vermilion are toxic.</p>
+    <ul>
+      <li>Titanium or a lead-free warm white, yellow ochre, red ochre, burnt sienna, burnt umber and ivory black</li>
+      <li>Cadmium red light and a pale Naples yellow hue, in small tubes</li>
+      <li>Bristle brushes for the lights, soft brushes for the shadows, and one with a handle you can scratch with</li>
+      <li>A canvas or panel toned brown or gray before you start</li>
+      <li>Linseed oil, and a thick impasto medium if you want the paint to stand up</li>
+    </ul>
+  </div>
+
+  <h2>How these colors were made</h2>
+  <p class="max-w-[60ch]">
+    Every recipe comes from the mixer, which works out how each paint absorbs and scatters light instead of averaging
+    screen colors. The starting paint colors were chosen by eye. They are not measurements of the paintings.
+  </p>
+</PaletteGuide>
