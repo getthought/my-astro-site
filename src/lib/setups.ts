@@ -59,6 +59,7 @@ export const SETUPS: Setup[] = [
         mixes: {
           'Night blue': { Ultramarine: 3, 'Prussian blue': 1 },
           'Swirling blue': { 'Zinc white': 2, 'Cobalt blue': 3 },
+          'Dusky blue': { 'Zinc white': 4, Ultramarine: 2, Viridian: 1 },
           'Pale sky': { 'Zinc white': 8, 'Cobalt blue': 1, 'Emerald green': 1 },
           Starlight: { 'Zinc white': 5, 'Lemon chrome': 3 },
           Moon: { 'Chrome yellow': 6, Vermilion: 1 },
