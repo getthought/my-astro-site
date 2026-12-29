@@ -12,6 +12,7 @@ import Artwork from '../../../components/paint/Artwork.astro';
 import MixList from '../../../components/paint/MixList.astro';
 import PaintList from '../../../components/paint/PaintList.astro';
 import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import SetupList from '../../../components/paint/SetupList.astro';
 import { paletteNamed } from '../../../lib/recipes';
 
 const title = 'Monet’s palette, brushes and materials';
@@ -95,6 +96,15 @@ const shadows = [
       <div><dt>Varnish</dt><dd>Several paintings that museums have studied are now shown without any.</dd></div>
       <div><dt>Equipment</dt><dd>Easels outdoors, a floating studio on a boat, and a cart to carry canvases around his garden.</dd></div>
     </dl>
+
+    <h2>Paint with Monet’s setup</h2>
+    <p class="max-w-[60ch]">
+      Pick a painting and <a href="/experiments/wet-paint/" class="underline decoration-orange decoration-2 underline-offset-4">Wet paint</a> opens
+      with its outline on an off-white primed canvas. Nine of his paints are out, along with a few colors mixed from
+      them for that picture, and no black. The flat brushes are sized from strokes measured in his paintings, with
+      thick paint for separate touches, stiffer paint for ridges and thinner paint that flows.
+    </p>
+    <SetupList painter="monet" />
   </Fragment>
 
   <h2>The Water Lilies paints</h2>

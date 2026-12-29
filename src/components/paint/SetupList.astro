@@ -12,14 +12,14 @@ const { drawings } = SETUPS.find(({ id }) => id === painter)!;
 
 <ul class="setups">
   {
-    drawings.map(({ id, name, details, alt, painting, source }) => (
+    drawings.map(({ id, name, details, alt, painting, source, credit = 'via Wikimedia Commons' }) => (
       <li>
         <a href={setupLink(painter, id)}>
           <Image src={painting} alt={alt} widths={[360, 640]} sizes="(min-width: 40rem) 19rem, 90vw" />
           <strong>Paint {name}</strong>
         </a>
         <p>
-          {details}. <a href={source}>Public domain, via Wikimedia Commons</a>
+          {details}. <a href={source}>Public domain, {credit}</a>
         </p>
       </li>
     ))
@@ -44,6 +44,7 @@ const { drawings } = SETUPS.find(({ id }) => id === painter)!;
     width: 100%;
     height: 15rem;
     object-fit: cover;
+    object-position: 50% 12%; /* faces are near the top of the tall ones */
   }
   .setups strong {
     display: block;

@@ -191,9 +191,9 @@ const setups = JSON.stringify(await setupsForToy()).replaceAll('<', '\\u003c');
       <fieldset class="ground-colors">
         <legend>Canvas color</legend>
         {
-          GROUNDS.map(({ name, hex, setup }, i) => (
-            <label hidden={!!setup}>
-              <input type="radio" autocomplete="off" name="ground" value={i} checked={i === 0} data-setup-ground={setup} />
+          GROUNDS.map(({ name, hex, setups }, i) => (
+            <label hidden={!!setups}>
+              <input type="radio" autocomplete="off" name="ground" value={i} checked={i === 0} data-setup-ground={setups?.join(' ')} />
               <i style={`background:${hex}`} />
               <span>{name}</span>
             </label>

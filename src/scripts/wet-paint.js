@@ -47,9 +47,11 @@ export const GROUNDS = [
   { name: 'Blue gray', hex: '#93a3b1' },
   { name: 'Warm gray', hex: '#aea69b' },
   { name: 'Charcoal', hex: '#37373b', chalk: true },
-  // Only offered with a painter's setup. weave: how strongly the threads show.
-  { name: 'Primed canvas', hex: '#eee8da', weave: 0.35, setup: 'van-gogh' }, // lead white and chalk, bought ready to use
-  { name: 'Jute', hex: '#b89a6b', weave: 1, setup: 'van-gogh' }, // the rough sacking he and Gauguin shared in Arles
+  // Only offered with these painters' setups. weave: how strongly the threads show.
+  { name: 'Primed canvas', hex: '#eee8da', weave: 0.35, setups: ['van-gogh', 'monet'] }, // lead white and chalk, bought ready to use
+  { name: 'Jute', hex: '#b89a6b', weave: 1, setups: ['van-gogh'] }, // the rough sacking he and Gauguin shared in Arles
+  { name: 'Gray priming', hex: '#d6cfca', weave: 0.35, setups: ['monet'] }, // the pale pinkish gray under his river scene in Dublin
+  { name: 'White priming', hex: '#f3f0e8', weave: 0.35, setups: ['zorn'] }, // left showing through thin paint as the light
 ];
 // Where a painting can be posted from a computer. Links can't carry a picture, so it goes along on the clipboard,
 // or as a saved file where pasting isn't an option.
@@ -1112,7 +1114,7 @@ export function mountPaint(root) {
       setup = next;
       setupBar.hidden = setupBrushes.hidden = !setup;
       mixLink.href = setup ? `${plainMix}#palette=${setup.id}` : plainMix;
-      for (const input of root.querySelectorAll('[data-setup-ground]')) input.closest('label').hidden = input.dataset.setupGround !== setup?.id;
+      for (const input of root.querySelectorAll('[data-setup-ground]')) input.closest('label').hidden = !input.dataset.setupGround.split(' ').includes(setup?.id);
       // The tubes.
       tubes = setup?.paints ?? PAINTS;
       for (const label of shelf.querySelectorAll('label')) label.remove();
@@ -1177,7 +1179,10 @@ export function mountPaint(root) {
       showBrush();
     }
     // The painting itself, small, to look at while you work.
-    const besidePage = () => !!page && page.x > Math.min(root.clientWidth * 0.23, 300) + 30;
+    const besidePage = () => {
+      reference.hidden = false; // so it has a width
+      return !!page && page.x > reference.offsetLeft + reference.offsetWidth + 12;
+    };
     /** Unless told otherwise, it is out only where it fits beside the canvas. */
     function showPicture(open = besidePage()) {
       pictureButton.hidden = !page?.picture;
