@@ -1,6 +1,6 @@
 // The paint mixer: load a palette knife, put the paint down, and drag to mix.
 // paint-board.js moves the paint and pigment.js works out its color and recipe.
-import { Board } from './paint-board.js';
+import { Board, stirring as spiral } from './paint-board.js';
 import { lightBoard } from './board-view.js';
 import { mountPicker } from './color-match.js';
 import { keptPainting } from './kept-painting.js';
@@ -583,15 +583,7 @@ export function mountMixer(root) {
   /** Mix the last pile without a pointer. */
   function stir() {
     remember();
-    const { x: cx, y: cy, radius } = board.pileAt(...last);
-    const turns = 5 + Math.round((radius * board.cell) / 25);
-    const pace = 0.06 / turns;
-    // Spiral out to the edge of the pile and back in, twice.
-    const path = (t) => {
-      const a = t * turns * 2 * Math.PI,
-        r = radius * (0.15 + 0.75 * Math.abs(Math.sin(t * Math.PI * 2)));
-      return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-    };
+    const { path, pace } = spiral(board.pileAt(...last), board.cell);
     board.startStroke(...path(0));
     let t = 0;
     const step = () => {

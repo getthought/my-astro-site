@@ -99,6 +99,7 @@ export function mountPaint(root) {
       [$('[data-brush-toggle]'), $('[data-brush]')],
       [$('[data-ground-toggle]'), $('[data-grounds]')],
       [$('[data-artists-toggle]'), $('[data-artists]')],
+      [$('[data-mix-toggle]'), $('[data-mini]')],
     ],
     brushButton = panels[1][0],
     starters = [...drawings.querySelectorAll(':scope > button')],
@@ -824,7 +825,8 @@ export function mountPaint(root) {
     addEventListener('keydown', (e) => {
       if (visible && !finished.open && !camera.open && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        undo();
+        if (mixing()) mini?.undo();
+        else undo();
       }
     });
     // Takes the paint off. A drawing stays, ready to color again.
@@ -922,11 +924,15 @@ export function mountPaint(root) {
     }
     function openPanel(button) {
       tints.close();
+      if (mixing() && button !== mixButton) mixPanel.style.setProperty('--from', `${mixPanel.parentElement.clientHeight - mixPanel.offsetTop - mixPanel.offsetHeight}px`);
       for (const [b, panel] of panels) {
         panel.hidden = b !== button;
         b.setAttribute('aria-expanded', String(b === button));
       }
       hint.hidden = !!button || tray.inert;
+      shelf.classList.toggle('mixing', mixing());
+      countParts();
+      if (mixing()) startMixer();
     }
     for (const [b, panel] of panels) b.addEventListener('click', () => openPanel(panel.hidden ? b : null));
     for (const [b, panel] of panels)
@@ -957,7 +963,8 @@ export function mountPaint(root) {
     });
     // Colors saved in the paint mixer join the end of the paint box.
     const shelf = $('[data-colors]');
-    const mixLink = $('[data-mix-link]');
+    const [mixButton, mixPanel] = panels[4],
+      mixLink = $('[data-mix-link]'); // to the full mixer
     let shown = [], // the colors on the shelf after the tubes
       unkept = []; // tints this browser refused to store
     // A setup shows only the painter's colors, and what the visitor mixes while using it.
@@ -968,7 +975,7 @@ export function mountPaint(root) {
     /** With a painter's paints out, name them, and draw a line around the colors mixed for this picture. The sample of the picture has a matching one. */
     function markSets(ready) {
       for (const old of shelf.querySelectorAll('.set, .mixed')) old.remove();
-      mixLink.style.gridArea = '';
+      mixButton.style.gridArea = '';
       const theirs = setup && !regular,
         columns = theirs ? Math.max(9, tubes.length) : 9; // the painter's own paints stay in one row
       shelf.style.setProperty('--columns', columns);
@@ -990,8 +997,8 @@ export function mountPaint(root) {
       const after = swatches.length - tubes.length,
         left = columns - (after % columns),
         room = left < 4 ? 1 : left < columns ? 4 : 9;
-      mixLink.dataset.room = { 1: 'none', 4: 'some', 9: 'plenty' }[room];
-      mixLink.style.gridArea = `${spot(after)} / auto / span ${room}`;
+      mixButton.dataset.room = { 1: 'none', 4: 'some', 9: 'plenty' }[room];
+      mixButton.style.gridArea = `${spot(after)} / auto / span ${room}`;
     }
     /** want: the recipe or hex to put on the brush. Without it, the color on the brush stays there. */
     function showMixes(want) {
@@ -1028,17 +1035,98 @@ export function mountPaint(root) {
         input.ariaLabel = label.title;
         input.checked = false;
         label.querySelector('i').style.background = hex;
-        mixLink.before(label);
+        mixButton.before(label);
       });
       const inRow = (tubes.length + shown.length) % 9;
-      mixLink.dataset.room = inRow > 5 ? 'none' : inRow ? 'some' : 'plenty';
+      mixButton.dataset.room = inRow > 5 ? 'none' : inRow ? 'some' : 'plenty';
       markSets(ready.length);
       const found = shown.findIndex(wanted);
       const pick = found < 0 ? Math.max(0, colors.indexOf(want ?? before)) : tubes.length + found;
       shelf.querySelector(`input[value="${pick}"]`).checked = true;
       $('[data-loaded]').style.background = colors[pick];
+      countParts();
       showResting();
     }
+    /** What a color in the paint box is: a tube, a mix with a recipe, or neither. */
+    function colorAt(input) {
+      const i = +input.value,
+        mix = shown[i - tubes.length];
+      return { hex: colors[i], tube: i < tubes.length ? tubes[i][0] : null, code: mix?.code, white: tubes.find(([name]) => name.endsWith(' white'))?.[0] };
+    }
+
+    // ---- The small mixer ----
+    // While it is open, pressing a paint adds a part of it to the board instead of loading the brush.
+    let mini = null,
+      loading = null;
+    function mixing() {
+      return !mixPanel.hidden;
+    }
+    function startMixer() {
+      // Its code is only fetched once someone wants to mix.
+      loading ??= import('./mini-mixer.js')
+        .then(({ mountMiniMixer }) => {
+          mini = mountMiniMixer({ panel: mixPanel, use: useMix, changed: countParts });
+        })
+        .catch(() => {
+          loading = null;
+          $('[data-mini-say]').textContent = "The mixer didn't load. Close it and try again.";
+        });
+      return loading;
+    }
+    /** Show on each paint how many parts of it are on the board. */
+    function countParts() {
+      for (const label of shelf.querySelectorAll('label')) {
+        const input = label.querySelector('input'),
+          count = (mixing() && mini?.count(colorAt(input))) || 0;
+        if (count) label.dataset.parts = count;
+        else delete label.dataset.parts;
+        if (mixing()) input.setAttribute('aria-description', count ? `${count} on the board. Press Space to add a part` : 'Press Space to add a part');
+        else input.setAttribute('aria-description', 'Press Enter for tints');
+      }
+    }
+    async function addPart(input) {
+      await startMixer();
+      const refused = mini?.add(colorAt(input));
+      if (refused) $('[data-mini-say]').textContent = refused;
+    }
+    function useMix(mix) {
+      keepMix(mix);
+      openPanel(null);
+      linkDone();
+      showMixes(mix.code);
+      changed();
+      const input = chosen('paint');
+      input.closest('label').classList.add('fresh');
+      input.focus({ preventScroll: true });
+      say('Your mix is on the brush.');
+    }
+    const paintUnder = (e) => mixing() && e.target.closest?.('label')?.querySelector('input[name="paint"]');
+    // These run before anything else on the paint box hears of the press, so it neither loads the brush nor opens tints.
+    for (const type of ['pointerdown', 'contextmenu'])
+      shelf.addEventListener(type, (e) => {
+        if (!paintUnder(e)) return;
+        e.stopPropagation();
+        if (type === 'contextmenu') e.preventDefault();
+      }, true);
+    shelf.addEventListener('click', (e) => {
+      const input = paintUnder(e);
+      if (!input) return;
+      e.preventDefault();
+      e.stopPropagation();
+      addPart(input);
+    }, true);
+    // Arrow keys would pick each color they pass, which here would add it too. So they only move along.
+    shelf.addEventListener('keydown', (e) => {
+      const input = paintUnder(e);
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!input || (!step && e.key !== 'Enter')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!step) return e.repeat || addPart(input);
+      const all = [...shelf.querySelectorAll('input[name="paint"]')];
+      all.at((all.indexOf(input) + step) % all.length).focus();
+    }, true);
+
     showMixes();
     onMixes(showMixes);
     addEventListener('hashchange', () => showMixes());
@@ -1050,25 +1138,24 @@ export function mountPaint(root) {
         openPanel(null);
         hint.classList.add('gone'); // the strip would cover part of it
       },
-      colorAt: (input) => {
-        const i = +input.value,
-          mix = shown[i - tubes.length];
-        return { hex: colors[i], tube: i < tubes.length ? tubes[i][0] : null, code: mix?.code, white: tubes.find(([name]) => name.endsWith(' white'))?.[0] };
-      },
+      colorAt,
       pick: addTint,
     });
     // A mix that came in by link has had its turn.
     function linkDone() {
       if (location.hash.startsWith('#paint=')) window.history.replaceState(window.history.state, '', location.pathname + location.search);
     }
+    /** Save a mix with the visitor's others, the ones the full mixer lists too. */
+    function keepMix(mix) {
+      const others = (list) => list.filter(({ code }) => code !== mix.code);
+      writeMixes([mix, ...others(readMixes())]);
+      unkept = others(unkept);
+      if (!readMixes().some(({ code }) => code === mix.code)) unkept.unshift(mix);
+    }
     // A tint joins the paint box and goes on the brush.
     function addTint({ hex, code, name, white, of }) {
-      if (code) {
-        const mix = { code, hex, name };
-        writeMixes([mix, ...readMixes().filter((old) => old.code !== code)]);
-        unkept = unkept.filter((old) => old.code !== code);
-        if (!readMixes().some((old) => old.code === code)) unkept.unshift(mix);
-      } else {
+      if (code) keepMix({ code, hex, name });
+      else {
         // A photo color has no recipe, so its tints stay with the picture, newest first.
         const [own, extra] = [page.photo.slice(0, PHOTO_COLORS), page.photo.slice(PHOTO_COLORS)];
         page.photo = [...own, ...[hex, ...extra.filter((old) => old !== hex)].slice(0, MIXES)];
@@ -1087,9 +1174,13 @@ export function mountPaint(root) {
       if (panels.every(([, panel]) => panel.hidden)) tints.peekAt(e.target);
     });
     addEventListener('pageshow', (e) => e.persisted && showMixes());
-    // The mixer is another page, so put the painting away before leaving for it.
+    // The full mixer is another page, so put the painting away before leaving for it. What is on the small board goes along.
     let leaveAnyway = false;
     mixLink.addEventListener('click', async (e) => {
+      const theirs = setup && !regular && `palette=${setup.id}`,
+        mix = mini?.code() && `mix=${mini.code()}`,
+        hash = [theirs, mix].filter(Boolean).join('&');
+      mixLink.href = plainMix + (hash && `#${hash}`);
       if (!e.metaKey && !e.ctrlKey && !e.shiftKey) keepHold(side);
       if (e.metaKey || e.ctrlKey || e.shiftKey || leaveAnyway || (!touched && !page)) return;
       e.preventDefault();
@@ -1162,7 +1253,7 @@ export function mountPaint(root) {
       const theirs = setup && !regular;
       if (theirs) older = codes().filter((code) => !made[setup.id]?.includes(code));
       setupBar.hidden = setupBrushes.hidden = !setup;
-      mixLink.href = theirs ? `${plainMix}#palette=${setup.id}` : plainMix;
+      mini?.wipe(true); // it may hold paints that are being put away
       for (const input of root.querySelectorAll('[data-setup-ground]')) input.closest('label').hidden = !input.dataset.setupGround.split(' ').includes(setup?.id);
       // The tubes.
       tubes = theirs ? setup.paints : PAINTS;
@@ -1179,7 +1270,7 @@ export function mountPaint(root) {
             label.querySelector('i').style.background = hex;
             return label;
           });
-      mixLink.before(...labels);
+      mixButton.before(...labels);
       shown = [];
       colors = tubes.map(([, hex]) => hex);
       labels[theirs ? 1 : PAINTS.findIndex(([name]) => name === FIRST_PAINT)].querySelector('input').checked = true;

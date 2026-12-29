@@ -1,5 +1,6 @@
 ---
 // The wet paint toy. It fills whatever box it is put in.
+import KnifeArt from './KnifeArt.astro';
 import { PAINTS } from '../../scripts/paints.js';
 import { BODIES, FIRST_BODY, FIRST_PAINT, FIRST_SIZE, GROUNDS, PLACES, SIZES, TIPS } from '../../scripts/wet-paint.js';
 import bouquet from '../../assets/starters/bouquet.svg?url';
@@ -229,6 +230,28 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
         ))
       }
     </div>
+    <div class="panel mini" id="paint-mini" role="group" aria-label="Mix a color" data-mini hidden>
+      <div class="mini-top">
+        <h2>Mix a color</h2>
+        <a href="/experiments/paint-mixer/" data-mix-link>Open the full mixer</a>
+        <button type="button" class="close" aria-label="Close the mixer" title="Close" data-close>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+      </div>
+      <div class="mini-table">
+        <canvas tabindex="0" role="application" aria-label="Mixing board. Add paints from the paint box, then drag or press Enter to mix them." data-mini-board></canvas>
+        <div class="mini-knife" aria-hidden="true" data-knife><KnifeArt /></div>
+      </div>
+      <div class="mini-readout">
+        <span class="mini-swatch" data-mini-swatch></span>
+        <p aria-live="polite" data-mini-say></p>
+        <div class="mini-actions">
+          <button type="button" data-mini-undo disabled>Undo</button>
+          <button type="button" data-mini-wipe disabled>Wipe</button>
+          <button type="button" class="main" data-mini-use disabled>Paint with it</button>
+        </div>
+      </div>
+    </div>
     <div class="box" data-box>
       <button type="button" class="tab" aria-expanded="true" aria-controls="paint-tray" aria-label="Paint controls" data-tab>
         <span class="loaded" data-loaded></span>
@@ -250,10 +273,10 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
               </label>
             ))
           }
-          <a class="mix-link" href="/experiments/paint-mixer/" aria-label="Mix your own color in the paint mixer" title="Mix your own color" data-room="plenty" data-mix-link>
+          <button type="button" class="mix-link" aria-label="Mix a color" title="Mix a color" aria-expanded="false" aria-controls="paint-mini" data-room="plenty" data-mix-toggle>
             <span class="plus" aria-hidden="true"></span>
-            <span class="words">Mix your own color</span>
-          </a>
+            <span class="words">Mix a color</span>
+          </button>
         </fieldset>
         <div class="actions">
           <button type="button" class="brush-now" aria-label="Brush" aria-expanded="false" aria-controls="paint-brush" data-brush-toggle>
@@ -329,7 +352,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     height: 100%;
     overflow: hidden;
   }
-  canvas {
+  .paint > canvas {
     position: absolute;
     inset: 0;
     display: block;
@@ -391,6 +414,8 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
   }
   /* The tab rides on top of the paint box. Sliding the box down leaves only the tab, on the bottom edge. */
   .box {
+    position: relative;
+    z-index: 1; /* the mixer slides up from behind it */
     flex: none;
     --tab: 28px;
     display: grid;
@@ -801,7 +826,8 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     border-radius: 8px;
     white-space: nowrap;
   }
-  .mix-link:hover {
+  .mix-link:hover,
+  .mix-link[aria-expanded='true'] {
     background: rgb(23 23 26 / 0.07);
   }
   .mix-link[data-room='some'] {
@@ -812,15 +838,149 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     justify-content: center;
     padding: 0;
   }
-  .mix-link[data-room='some'] .words {
-    font-size: 0;
-  }
-  .mix-link[data-room='some'] .words::after {
-    content: 'Mix a color';
-    font-size: 1rem;
-  }
   .mix-link[data-room='none'] .words {
     display: none;
+  }
+  /* The small mixer. It comes up from behind the paint box, and goes back down the same way. */
+  .mini {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(100%, 540px);
+    transition:
+      translate 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+      display 0.32s allow-discrete;
+  }
+  @starting-style {
+    .mini:not([hidden]) {
+      translate: 0 calc(100% + 60px);
+    }
+  }
+  .mini[hidden] {
+    position: absolute; /* so nothing waits for it to leave */
+    bottom: var(--from, 0);
+    translate: 0 calc(100% + 60px);
+    pointer-events: none;
+  }
+  .dock:has(.panel:not([hidden])) .mini[hidden] {
+    transition: none; /* another panel is taking its place */
+  }
+  .mini-top {
+    display: flex;
+    align-items: center;
+    padding-left: 6px;
+  }
+  .mini-top h2 {
+    margin-right: auto;
+    font-size: 1rem;
+  }
+  .mini-top a {
+    padding: 10px 8px;
+    font-size: 0.875rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  /* The same gray as the full mixer's table. */
+  .mini-table {
+    position: relative;
+    flex: 0 1 180px;
+    min-height: 130px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #bebdb9;
+  }
+  .mini-table canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: crosshair;
+    -webkit-touch-callout: none;
+  }
+  .mini-table canvas:focus-visible {
+    border-radius: 8px;
+    outline: 3px solid var(--color-focus);
+    outline-offset: -3px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .mini-table canvas {
+      cursor: none;
+    }
+  }
+  .mini-knife {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 110px;
+    pointer-events: none;
+  }
+  .mini-knife :global(svg) {
+    display: block;
+    width: 100%;
+    max-width: none;
+  }
+  .mini-readout {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mini-readout p {
+    flex: 1;
+    min-height: 2.6em; /* room for two lines, so the board stays put */
+    align-content: center;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+  .mini-swatch {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 1.5px dashed #85858a;
+    border-radius: 8px;
+  }
+  .mini-swatch:global(.ready) {
+    border: 0;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+  }
+  .mini-actions {
+    display: flex;
+    gap: 2px;
+    white-space: nowrap;
+  }
+  /* While mixing, each paint shows how many parts of it are on the board, and the brush's color keeps out of the way. */
+  .colors:global(.mixing) label {
+    touch-action: manipulation; /* quick taps add parts, not zoom */
+  }
+  .colors:global(.mixing) input:checked + i {
+    scale: 1;
+    outline: 0;
+  }
+  .colors:global(.mixing) label::after,
+  .colors:global(.mixing) label:has(input:checked)::after {
+    display: none;
+  }
+  .colors:global(.mixing) label[data-parts]::after {
+    content: attr(data-parts);
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: auto;
+    display: block;
+    width: auto;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: var(--color-ink);
+    color: #fff;
+    font-size: 0.6875rem;
+    font-weight: 650;
+    line-height: 17px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .colors:global(.mixing) :global(.from-photo) {
+    opacity: 0.35;
   }
   .plus {
     flex: none;
@@ -1174,6 +1334,24 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     }
   }
   @media (max-width: 600px) {
+    .mini-table {
+      flex-basis: 160px;
+      min-height: 84px;
+    }
+    /* There isn't room for everything, and only the paints are any use while mixing. */
+    .dock:has(.mini:not([hidden])) :is(.actions, .setup, .mix-link[data-room='plenty']) {
+      display: none;
+    }
+    .mini-readout {
+      flex-wrap: wrap;
+      gap: 6px 10px;
+    }
+    .mini-actions {
+      width: 100%;
+    }
+    .mini-actions button {
+      flex: 1 0 auto;
+    }
     .reference {
       width: 44vw;
     }
@@ -1276,6 +1454,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
   @media (prefers-reduced-motion: reduce) {
     .hint,
     .box,
+    .mini,
     .tab svg,
     i {
       transition: none;
