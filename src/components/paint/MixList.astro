@@ -1,0 +1,21 @@
+---
+// Recipes from a painter's palette. Each one opens in the mixer.
+interface Props {
+  mixes: { name: string; hex: string; parts: string; link: string }[];
+}
+const { mixes } = Astro.props;
+---
+
+<ul class="swatches">
+  {
+    mixes.map(({ name, hex, parts, link }) => (
+      <li>
+        <a href={link}>
+          <span class="swatch" style={`background:${hex}`} />
+          <strong>{name}</strong>
+          <span class="parts">{parts}</span>
+        </a>
+      </li>
+    ))
+  }
+</ul>

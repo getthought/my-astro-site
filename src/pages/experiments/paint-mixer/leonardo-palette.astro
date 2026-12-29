@@ -1,0 +1,290 @@
+---
+// A guide to what Leonardo da Vinci painted with, from walnut oil on poplar to the failed experiment of The Last Supper.
+// Every color here is worked out by the paint mixer's own pigment model.
+import mixes from '../../../assets/pieces/leonardo-palette.jpg';
+import ginevra from '../../../assets/painters/leonardo-ginevra.jpg';
+import lastSupper from '../../../assets/painters/leonardo-last-supper.jpg';
+import monaLisa from '../../../assets/painters/leonardo-mona-lisa.jpg';
+import melzi from '../../../assets/painters/leonardo-portrait-melzi.jpg';
+import selfPortrait from '../../../assets/painters/leonardo-self-portrait.jpg';
+import rocks from '../../../assets/painters/leonardo-virgin-of-the-rocks.jpg';
+import Artwork from '../../../components/paint/Artwork.astro';
+import MixList from '../../../components/paint/MixList.astro';
+import PaintList from '../../../components/paint/PaintList.astro';
+import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import { paletteNamed } from '../../../lib/recipes';
+
+const title = 'Leonardo da Vinci’s palette, brushes and materials';
+const description =
+  'Nine of Leonardo da Vinci’s paints to mix online, plus his walnut oil, poplar panels, gesso, sfumato layers and The Last Supper, with sources.';
+const imageAlt =
+  'Six swirls of half-mixed paint on gray: pale blue, yellow with green, a warm skin tone, deep blue with white, red with white, and brown with yellow';
+
+const { recipe } = paletteNamed('leonardo');
+
+const notes: Record<string, string> = {
+  'Lead white': 'The main white in European painting for centuries.',
+  'Lead-tin yellow': 'A pale, opaque yellow. It is in one of the priming layers as well.',
+  Vermilion: 'A bright red, used in small amounts in skin.',
+  'Madder lake': 'A clear, deep red. The study found a red lake, and madder stands in for it here.',
+  Azurite: 'A greenish blue mineral, cheaper than ultramarine. He put it underneath.',
+  Ultramarine: 'Ground from lapis lazuli and very expensive. He used it on top, where it shows.',
+  Verdigris: 'A blue-green made from copper. It can turn brown over time.',
+  'Cassel earth': 'A dark, slightly see-through brown.',
+  'Charcoal black': 'A cool black. He used it for shadows and underpainting.',
+};
+
+const smoke = [
+  recipe('Light', { 'Lead white': 10, 'Lead-tin yellow': 2, Vermilion: 1 }),
+  recipe('Half light', { 'Lead white': 6, 'Lead-tin yellow': 2, Vermilion: 1, 'Cassel earth': 1 }),
+  recipe('Half shadow', { 'Lead white': 3, 'Lead-tin yellow': 2, Vermilion: 1, 'Cassel earth': 2 }),
+  recipe('Shadow', { 'Lead white': 1, 'Lead-tin yellow': 1, Vermilion: 1, 'Cassel earth': 3 }),
+];
+const distance = [
+  recipe('Near', { Verdigris: 2, 'Lead-tin yellow': 1, 'Cassel earth': 2 }),
+  recipe('Middle', { 'Lead white': 2, Verdigris: 2, Azurite: 1 }),
+  recipe('Far', { 'Lead white': 4, Azurite: 2 }),
+  recipe('Farthest', { 'Lead white': 8, Azurite: 1 }),
+];
+const robes = [
+  recipe('Blue robe in light', { 'Lead white': 2, Ultramarine: 2 }),
+  recipe('Blue robe in shadow', { Ultramarine: 3, 'Charcoal black': 1 }),
+  recipe('Golden lining', { 'Lead-tin yellow': 4, 'Cassel earth': 1, Vermilion: 1 }),
+  recipe('Rose', { 'Lead white': 3, 'Madder lake': 1 }),
+];
+---
+
+<PaletteGuide
+  title={title}
+  searchTitle="Leonardo da Vinci’s palette, paints and techniques"
+  description={description}
+  image={mixes}
+  imageAlt={imageAlt}
+  about={['Oil painting technique', 'Sfumato', 'Pigments']}
+  painter={{ name: 'Leonardo da Vinci', born: '1452-04-15', died: '1519-05-02', sameAs: 'https://en.wikipedia.org/wiki/Leonardo_da_Vinci' }}
+  start={{ link: '/experiments/paint-mixer/#palette=leonardo', label: 'Mix with his nine paints' }}
+>
+  <Fragment slot="intro">
+    <p class="mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Leonardo painted mostly in oil on wood panels. He bound his colors with walnut and linseed oil and built them up in very
+      thin layers, so light turns into shadow without a visible edge. That soft effect is called sfumato.
+    </p>
+    <p class="notes mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Pick any mix below to open it in the <a href="/experiments/paint-mixer/">paint mixer</a>, with the paints on the
+      board ready to mix.
+    </p>
+  </Fragment>
+
+  <Artwork
+    slot="portrait"
+    src={melzi}
+    alt="Red chalk drawing of Leonardo in profile, with long wavy hair and a full beard"
+    title="Portrait of Leonardo"
+    details="attributed to his pupil Francesco Melzi, about 1515–17, red chalk, Royal Collection, Windsor"
+    source="https://commons.wikimedia.org/wiki/File:Francesco_Melzi_-_Portrait_of_Leonardo.png"
+    credit="Public domain, via Wikimedia Commons"
+    loading="eager"
+  />
+
+  <Fragment slot="materials">
+    <h2>What Leonardo painted with</h2>
+    <dl class="glance">
+      <div><dt>Paint</dt><dd>Mostly oil paint, made with walnut oil and linseed oil. Egg tempera for <em>The Last Supper</em>.</dd></div>
+      <div><dt>Main colors</dt><dd>Lead white, lead-tin yellow, vermilion, a red lake, azurite, ultramarine, verdigris, dark brown and black.</dd></div>
+      <div><dt>Brushes</dt><dd>Little is known. Many of his surfaces show no brushstrokes at all, and he blended with his hands too.</dd></div>
+      <div><dt>Surface</dt><dd>Wood panels, poplar for the <em>Mona Lisa</em>. Dry plaster for <em>The Last Supper</em>.</dd></div>
+      <div><dt>Ground</dt><dd>White gesso and glue, then a thin priming of lead white in oil.</dd></div>
+      <div><dt>Solvent</dt><dd>His notes mention turpentine distilled twice, for sealing a panel.</dd></div>
+      <div><dt>Known for</dt><dd>Sfumato, which is soft shading built from many thin layers.</dd></div>
+    </dl>
+  </Fragment>
+
+  <h2>Nine of his paints</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      These come from <a href="https://www.nationalgallery.org.uk/upload/pdf/keith_roy_morrison_schade2011.pdf">the National
+      Gallery’s study of <em>The Virgin of the Rocks</em></a> in London. No list in Leonardo’s own hand says what was on his
+      palette for a particular painting, so the paintings have to tell us.
+    </p>
+  </div>
+  <PaintList palette="leonardo" notes={notes} />
+
+  <h2>From light to shadow, in small steps</h2>
+  <p class="max-w-[60ch]">
+    Sfumato works because no step is big enough to notice. Mix these four, then try to make the colors in between. These
+    recipes are a starting point, not a record of his.
+  </p>
+  <MixList mixes={smoke} />
+
+  <h2>Why his mountains are blue</h2>
+  <p class="max-w-[60ch]">
+    Leonardo wrote about how air changes the color of distant things. The farther away they are, the paler and bluer they
+    look. You can do it with one blue and more and more white.
+  </p>
+  <MixList mixes={distance} />
+
+  <h2>Robes and linings</h2>
+  <MixList mixes={robes} />
+
+  <h2>How did Leonardo da Vinci paint sfumato?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Leonardo painted sfumato by building up many very thin layers of oil paint. French researchers who studied his
+      faces found that some shadows needed{' '}
+      <a href="https://espci.psl.eu/en/news/2010-297/mona-lisa-mystery-solved">20 to 30 layers of thin, see-through paint</a>.
+      Each one had to dry before the next, so a single face could take a very long time.
+    </p>
+    <p>
+      Sometimes he used his hand. In <em>Ginevra de’ Benci</em> there is{' '}
+      <a href="https://www.nga.gov/stories/10-surprising-facts-about-ginevra.html">a fingerprint in the paint</a>, where he
+      softened the edge between the juniper bush and the sky.
+    </p>
+  </div>
+
+  <h2>What did Leonardo da Vinci paint on?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Leonardo painted mostly on wood panels. The <em>Mona Lisa</em> is{' '}
+      <a href="https://discoveringdavinci.com/learn/paintings/paintings/mona-lisa.html">on a poplar panel, 77 by 53
+      centimeters</a>. In his notebooks he recommended other woods. A panel{' '}
+      <a href="https://www.fromoldbooks.org/Richter-NotebooksOfLeonardo/section-8/item-628.html">should be cypress, pear,
+      service tree or walnut</a>, he wrote.
+    </p>
+    <p>
+      <em>The Virgin of the Rocks</em> is on poplar covered with{' '}
+      <a href="https://www.nationalgallery.org.uk/upload/pdf/keith_roy_morrison_schade2011.pdf">gesso and glue, then two thin
+      layers of oil priming</a>. He spread the second one by hand. His palm and finger prints are still in it.
+    </p>
+  </div>
+
+  <h2>Did Leonardo da Vinci use oil or tempera?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Leonardo used oil paint for most of his paintings, and egg tempera for <em>The Last Supper</em>. The National
+      Gallery found{' '}
+      <a href="https://www.nationalgallery.org.uk/upload/pdf/keith_roy_morrison_schade2011.pdf">both walnut and linseed
+      oil</a> in <em>The Virgin of the Rocks</em>. Walnut oil yellows less, which helps with pale colors and blues. Egg
+      tempera, the older method, dries too fast for this kind of blending.
+    </p>
+    <p>
+      He kept experimenting. The ground of the <em>Mona Lisa</em> contains{' '}
+      <a href="https://www.chemistryviews.org/?p=73661">an unusual mix of oil and lead oxide</a>, which makes paint thicker
+      and quicker to dry.
+    </p>
+  </div>
+
+  <h2>Why is Leonardo’s Last Supper so damaged?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      <em>The Last Supper</em> is damaged because Leonardo painted it on dry plaster, so the paint never became part
+      of the wall. Wall paintings were normally done in fresco, on wet plaster, quickly and with no chance to change
+      your mind. Leonardo
+      wanted to work slowly. He painted <a
+      href="https://discoveringdavinci.com/works/paintings/last-supper/technique-and-materials.html">on dry plaster over a
+      layer of lead white</a>, as if the wall were a panel. The paint was bound with egg yolk, and possibly some oil. It only sat
+      on the surface, and much of it has been lost.
+    </p>
+  </div>
+  <div class="mt-6 max-w-[44rem]">
+    <Artwork
+      src={lastSupper}
+      alt="Jesus at the center of a long table with twelve apostles in groups of three, the paint worn and patchy"
+      title="The Last Supper"
+      details="about 1495–98, Santa Maria delle Grazie, Milan"
+      source="https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_-_The_Last_Supper_high_res.jpg"
+      credit="Public domain, via Wikimedia Commons"
+      sizes="(min-width: 48rem) 44rem, 90vw"
+    />
+  </div>
+
+  <h2>What brushes did Leonardo da Vinci use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Nobody knows for certain which brushes Leonardo used, because there is very little evidence. The paint is so
+      smooth that it hides the tool, and museum studies mostly report the
+      layers and not the brushes. Soft hair brushes would suit this kind of blending, but that is a guess from the results.
+    </p>
+  </div>
+
+  <h2>Did Leonardo da Vinci use turpentine?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Leonardo’s notes use turpentine for preparing panels, but there is no proof that he thinned his paint with it. His
+      recipe for preparing a panel starts with{' '}
+      <a href="https://www.fromoldbooks.org/Richter-NotebooksOfLeonardo/section-8/item-628.html">mastic resin and turpentine
+      that has been distilled twice</a>. That was to seal the wood. It doesn’t tell us whether he thinned his paint with it.
+    </p>
+  </div>
+
+  <h2>Paintings by Leonardo</h2>
+  <div class="works">
+    <Artwork
+      src={ginevra}
+      alt="A pale young woman with tight curls in front of a dark juniper bush, with a hazy blue landscape behind"
+      title="Ginevra de’ Benci"
+      details="about 1474–78, oil on panel, National Gallery of Art, Washington"
+      source="https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_-_Ginevra_de%27_Benci_-_Google_Art_Project.jpg"
+      credit="Public domain, via Wikimedia Commons"
+    />
+    <Artwork
+      src={rocks}
+      alt="Mary in a blue robe with a golden lining, two small children and an angel, among dark rocks and blue water"
+      title="The Virgin of the Rocks"
+      details="about 1491–1508, oil on poplar, The National Gallery, London"
+      source="https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_Virgin_of_the_Rocks_(National_Gallery_London).jpg"
+      credit="Public domain, via Wikimedia Commons"
+    >
+      The nine paints above were found in this one.
+    </Artwork>
+    <Artwork
+      src={monaLisa}
+      alt="The Mona Lisa, a seated woman with folded hands and a faint smile in front of a winding blue-green landscape"
+      title="Mona Lisa"
+      details="begun about 1503, oil on poplar, Musée du Louvre, Paris"
+      source="https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg"
+      credit="Public domain, via Wikimedia Commons"
+    />
+  </div>
+
+  <h2>What did Leonardo da Vinci look like?</h2>
+  <div class="beside">
+    <div class="notes max-w-[60ch]">
+      <p>
+        Leonardo had long wavy hair and a full beard in his later years. The profile at the top of this page is the
+        best evidence, because it was probably drawn by a pupil who knew him. The old man on the
+        right is much more famous. It has long been called a self-portrait, but not everyone agrees that it shows
+        him.
+      </p>
+    </div>
+    <div class="photo">
+      <Artwork
+        src={selfPortrait}
+        alt="Red chalk drawing of an old man with a long beard, deep lines and heavy eyebrows"
+        title="Presumed self-portrait"
+        details="about 1512, red chalk, Biblioteca Reale, Turin"
+        source="https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_-_presumed_self-portrait_-_WGA12798.jpg"
+        credit="Public domain, via Wikimedia Commons"
+        sizes="14rem"
+      />
+    </div>
+  </div>
+
+  <h2>What to buy to paint like Leonardo</h2>
+  <div class="notes max-w-[60ch]">
+    <p>These are modern suggestions. His lead white, lead-tin yellow, vermilion and verdigris are toxic.</p>
+    <ul>
+      <li>Titanium white, a pale Naples yellow hue, cadmium red light and a permanent madder</li>
+      <li>Ultramarine, a phthalo or cerulean blue in place of azurite, and viridian in place of verdigris</li>
+      <li>Burnt umber and a black</li>
+      <li>Soft synthetic brushes, and a dry one just for blending</li>
+      <li>A smooth panel with several sanded coats of white gesso</li>
+      <li>Walnut oil. Leave plenty of drying time between layers</li>
+    </ul>
+  </div>
+
+  <h2>How these colors were made</h2>
+  <p class="max-w-[60ch]">
+    Every recipe comes from the mixer, which works out how each paint absorbs and scatters light instead of averaging
+    screen colors. The starting paint colors were chosen by eye. They are not measurements of the paintings.
+  </p>
+</PaletteGuide>

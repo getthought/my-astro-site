@@ -1,0 +1,24 @@
+---
+// The paints in one of the mixer's palettes, each with a line about it.
+import { paletteNamed } from '../../lib/recipes';
+
+interface Props {
+  palette: string;
+  notes: Record<string, string>;
+}
+const { palette, notes } = Astro.props;
+const { paints } = paletteNamed(palette);
+for (const { name } of paints) if (!notes[name]) throw new Error(`No note about ${name} on the ${palette} page`);
+---
+
+<ul class="swatches">
+  {
+    paints.map(({ name, hex }) => (
+      <li>
+        <span class="swatch" style={`background:${hex}`} />
+        <h3>{name}</h3>
+        <p>{notes[name]}</p>
+      </li>
+    ))
+  }
+</ul>

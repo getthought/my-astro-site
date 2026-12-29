@@ -2,12 +2,20 @@
 // A guide to Van Gogh's paints in the south of France, and the red that faded out of them.
 // Every color here is worked out by the paint mixer's own pigment model.
 import mixes from '../../../assets/pieces/van-gogh-palette.jpg';
+import bedroomPainting from '../../../assets/painters/van-gogh-bedroom.jpg';
+import berceuse from '../../../assets/painters/van-gogh-berceuse.jpg';
+import irises from '../../../assets/painters/van-gogh-irises.jpg';
+import photo from '../../../assets/painters/van-gogh-photo-1873.jpg';
+import selfPortrait from '../../../assets/painters/van-gogh-self-portrait-straw-hat.jpg';
+import sunflowers from '../../../assets/painters/van-gogh-sunflowers.jpg';
+import wheatField from '../../../assets/painters/van-gogh-wheat-field.jpg';
+import Artwork from '../../../components/paint/Artwork.astro';
 import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
 import { paletteNamed } from '../../../lib/recipes';
 
-const title = 'Try the Van Gogh palette online';
+const title = 'Van Gogh’s palette, brushes and materials';
 const description =
-  'Mix ten of Van Gogh’s paints online, from chrome yellow to Prussian blue. See why his irises and bedroom walls turned from violet to blue.';
+  'Ten of Van Gogh’s paints to mix online, plus his brushes, canvas, priming, thinned paint and varnish, with sources from his letters and paintings.';
 const imageAlt =
   'Six swirls of half-mixed paint on gray: blue with pink, yellow with green, yellow with red, blue with white, red with white, and yellow with blue';
 
@@ -64,11 +72,12 @@ const darks = [
 
 <PaletteGuide
   title={title}
-  searchTitle="Van Gogh palette mixer: try his colors online"
+  searchTitle="Van Gogh’s palette, paints, brushes and canvas"
   description={description}
   image={mixes}
   imageAlt={imageAlt}
-  about={['Vincent van Gogh', 'Paint mixing', 'Pigments']}
+  about={['Oil painting technique', 'Paint mixing', 'Pigments']}
+  painter={{ name: 'Vincent van Gogh', born: '1853-03-30', died: '1890-07-29', sameAs: 'https://en.wikipedia.org/wiki/Vincent_van_Gogh' }}
   start={{ link: '/experiments/paint-mixer/#palette=van-gogh', label: 'Mix with his ten paints' }}
 >
   <Fragment slot="intro">
@@ -81,6 +90,31 @@ const darks = [
       Pick any mix below to open it in the <a href="/experiments/paint-mixer/">paint mixer</a>, with the paints on the
       board ready to mix.
     </p>
+  </Fragment>
+
+  <Artwork
+    slot="portrait"
+    src={selfPortrait}
+    alt="Van Gogh with a red beard and a yellow straw hat, painted in short separate strokes"
+    title="Self-Portrait with a Straw Hat"
+    details="1887, oil on canvas, The Metropolitan Museum of Art, New York"
+    source="https://www.metmuseum.org/art/collection/search/436532"
+    credit="Public domain, from The Met"
+    loading="eager"
+  />
+
+  <Fragment slot="materials">
+    <h2>What Van Gogh painted with</h2>
+    <dl class="glance">
+      <div><dt>Paint</dt><dd>Oil paint in tubes, mostly from Tasset et L’Hôte in Paris. His brother Theo placed the orders.</dd></div>
+      <div><dt>Main colors</dt><dd>Chrome yellows, cobalt, ultramarine and Prussian blue, emerald green, viridian, vermilion, red lakes and a lot of white.</dd></div>
+      <div><dt>Brushes</dt><dd>From very fine ones to brushes that left thick ridges. One order from 1890 asks for six fitch brushes.</dd></div>
+      <div><dt>Surface</dt><dd>Canvas bought by the roll, 5 or 10 meters at a time. Coarse jute for some work in Arles.</dd></div>
+      <div><dt>Ground</dt><dd>Usually bought already primed, with lead white and chalk. He also tried absorbent grounds.</dd></div>
+      <div><dt>Thinner and oil</dt><dd>Very thin paint in some 1887 pictures. Thick paint with no added oil elsewhere.</dd></div>
+      <div><dt>Varnish</dt><dd>Mixed evidence. He asked for it on some paintings and seems to have wanted others left matte.</dd></div>
+      <div><dt>Drawing aid</dt><dd>A perspective frame, which is a wooden frame strung with wires.</dd></div>
+    </dl>
   </Fragment>
 
   <h2>Ten of his paints</h2>
@@ -143,6 +177,17 @@ const darks = [
       them with these ten paints, not a record of what he mixed.
     </p>
   </div>
+  <div class="mt-6 max-w-[44rem]">
+    <Artwork
+      src={bedroomPainting}
+      alt="A small room with pale blue walls, a wide yellow bed with a red blanket, two chairs and a table"
+      title="The Bedroom"
+      details="1888, oil on canvas, Van Gogh Museum, Amsterdam"
+      source="https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project.jpg"
+      credit="Public domain, via Wikimedia Commons"
+      sizes="(min-width: 48rem) 44rem, 90vw"
+    />
+  </div>
   <ul class="swatches">
     {
       bedroom.map(({ name, hex, parts, link }) => (
@@ -203,10 +248,11 @@ const darks = [
     }
   </ul>
 
-  <h2>Were these the only paints he used?</h2>
+  <h2>Were these the only paints Van Gogh used?</h2>
   <div class="notes max-w-[60ch]">
     <p>
-      No. This is a selection from his time in the south, and his palette changed over the years. Eight of the ten are
+      No, Van Gogh used many more. This is a selection from his time in the south, and his palette changed over the
+      years. Eight of the ten are
       in <a href="https://vangoghletters.org/vg/letters/let593/letter.html">one order he sent from Arles in April
       1888</a>, along with lead white, chrome orange, other red lakes and a light green. Researchers who studied{' '}
       <em>Field with Irises near Arles</em> found <a href="https://doi.org/10.1186/s40494-018-0181-6">at least 14
@@ -218,6 +264,179 @@ const darks = [
     </p>
   </div>
 
+  <h2>What kind of paint did Van Gogh use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Van Gogh used ready-made <a
+      href="https://nationalgallery.org.uk/paintings/learn-about-art/paintings-in-depth/the-sunflowers?viewPage=3">oil
+      paint in tubes</a>, sent from Paris. He could be particular about it. In September 1888 he asked for colors{' '}
+      <a href="https://vangoghletters.org/vg/letters/let674/print.html">“ground more coarsely.”</a> He bought from the
+      paint seller Père Tanguy as well.
+    </p>
+    <p>
+      The oil in the tubes varied. Tests found <a href="https://doi.org/10.1186/s40494-018-0181-6">poppy oil in his whites
+      and linseed oil in his red lakes</a>.
+    </p>
+  </div>
+
+  <h2>What brushes did Van Gogh use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Van Gogh used everything from very fine brushes to ones that left thick ridges. There is less evidence here than
+      for his paint. An order from April 1890 asks for{' '}
+      <a href="https://vangoghletters.org/vg/letters/let863/letter.html">six fitch brushes</a>, with a small sketch of what
+      he wanted. Fitch is polecat hair, softer than hog bristle.
+    </p>
+    <p>
+      The paintings show a wide range. In <em>Dish with Citrus Fruit</em>, from 1887, some strokes are{' '}
+      <a href="https://www.vangoghmuseum.nl/en/collection/s0193V1962">less than half a millimeter wide</a>. In later work
+      the paint stands up in ridges, a technique called{' '}
+      <a href="https://www.getty.edu/news/impasto-paint-how-to-van-gogh-art-style-technique">impasto</a>.
+    </p>
+  </div>
+
+  <h2>What canvas did Van Gogh use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      From mid-1888, Van Gogh mostly used one ordinary canvas from the Paris shop Tasset et L’Hôte. It came{' '}
+      <a href="https://people.ece.cornell.edu/johnson/Bull-NGL-30.pdf">in rolls of 5 or 10 meters</a>, and he cut and
+      stretched the pieces himself. Museums now compare the weave to tell which paintings came from the same roll.
+    </p>
+    <p>
+      The canvas usually came primed. The first version of <em>The Bedroom</em> has a single layer of lead white and chalk
+      with a little barium sulfate. He also ordered{' '}
+      <a href="https://vangoghletters.org/vg/letters/let593/letter.html">absorbent canvas</a>, which soaks up extra oil and{' '}
+      <a href="https://vangoghletters.org/vg/terminology.html">dries matte</a>.
+    </p>
+    <p>
+      When Paul Gauguin stayed with him in Arles in late 1888, the two of them{' '}
+      <a href="https://people.ece.cornell.edu/johnson/tilborgh_2012.pdf">bought 20 meters of jute</a>, a rough sacking
+      cloth, and painted on that.
+    </p>
+  </div>
+
+  <h2>Did Van Gogh use turpentine?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Van Gogh almost certainly used turpentine in 1887. In Paris he painted some pictures with{' '}
+      <a href="https://www.vangoghmuseum.nl/en/collection/s0186V1962">heavily thinned oil paint</a> that looks close to
+      watercolor. The method is called <em>peinture à l’essence</em>, and{' '}
+      <a href="https://nelson-atkins.org/fpc/post-impressionism/736/">turpentine is what normally thins it</a>.
+    </p>
+    <p>
+      His thick paint was the opposite. In 1885 he wrote that he{' '}
+      <a href="https://vangoghletters.org/vg/letters/let538/letter.html">added no oil</a> to the heavily painted parts.
+    </p>
+  </div>
+
+  <h2>Did Van Gogh varnish his paintings?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Van Gogh wanted some of his paintings varnished, but not all of them. In April 1890 he told Theo to wash some
+      canvases several times in cold water, and then
+      give them <a href="https://vangoghletters.org/vg/letters/let863/letter.html">“a strong varnish when the impasto is dry
+      right through.”</a> He once warned that a thick painting{' '}
+      <a href="https://webexhibits.org/vangogh/letter/20/626a.htm">could take a year to dry</a>.
+    </p>
+    <p>
+      Other pictures seem to have been meant to stay matte. Conservators concluded that <em>Field with Irises near
+      Arles</em> <a href="https://doi.org/10.1186/s40494-018-0181-6">was intended to be left unvarnished</a>, and removed a
+      yellowed varnish added in 1927.
+    </p>
+  </div>
+
+  <h2>What was Van Gogh’s perspective frame?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Van Gogh’s perspective frame was a wooden frame with a grid of wires stretched across it, set on two legs. He
+      looked through it like a window and
+      used the lines to judge angles and proportions. In August 1882 he had{' '}
+      <a href="https://vangoghletters.org/vg/letters/let254/print.html">a blacksmith fit iron spikes to the legs</a>, so it
+      would stand up in the dunes near The Hague.
+    </p>
+  </div>
+
+  <h2>Paintings by Van Gogh</h2>
+  <div class="works">
+    <Artwork
+      src={sunflowers}
+      alt="Two large cut sunflower heads lying on a blue surface, their seeds and petals painted in thick strokes"
+      title="Sunflowers"
+      details="1887, oil on canvas, The Metropolitan Museum of Art, New York"
+      source="https://www.metmuseum.org/art/collection/search/436524"
+      credit="Public domain, from The Met"
+    />
+    <Artwork
+      src={wheatField}
+      alt="A yellow wheat field under a sky of curling clouds, with two tall dark cypresses on the right"
+      title="Wheat Field with Cypresses"
+      details="1889, oil on canvas, The Metropolitan Museum of Art, New York"
+      source="https://www.metmuseum.org/art/collection/search/436535"
+      credit="Public domain, from The Met"
+    />
+    <Artwork
+      src={irises}
+      alt="Blue irises spilling out of a white jug against a nearly white background"
+      title="Irises"
+      details="1890, oil on canvas, The Metropolitan Museum of Art, New York"
+      source="https://www.metmuseum.org/art/collection/search/436528"
+      credit="Public domain, from The Met"
+    >
+      The pale background was pink until its red faded.
+    </Artwork>
+    <Artwork
+      src={berceuse}
+      alt="A seated woman in green holding a rope, in front of dark wallpaper covered with pink and white flowers"
+      title="La Berceuse"
+      details="1889, oil on canvas, The Metropolitan Museum of Art, New York"
+      source="https://www.metmuseum.org/art/collection/search/437984"
+      credit="Public domain, from The Met"
+    />
+  </div>
+
+  <h2>Is there a photo of Van Gogh?</h2>
+  <div class="beside">
+    <div class="notes max-w-[60ch]">
+      <p>
+        Yes, but only <a
+        href="https://www.theartnewspaper.com/2018/11/29/mistaken-identity-new-discovery-means-there-is-only-one-known-photograph-of-vincent-van-gogh">one
+        portrait photo of him</a> is known. It was taken in January 1873, when he was 19 and years away from becoming a
+        painter.
+      </p>
+      <p>
+        A second photo was long thought to show him at 13. In 2018 the Van Gogh Museum announced that{' '}
+        <a href="https://www.vangoghmuseum.nl/en/about/news-and-press/press-releases/photo-of-vincent-van-gogh-turns-out-to-be-his-brother-theo">it
+        is his brother Theo</a>.
+      </p>
+    </div>
+    <div class="photo">
+      <Artwork
+        src={photo}
+        alt="Faded photo of a young Van Gogh with untidy hair, in a dark jacket and tie"
+        title="Vincent van Gogh"
+        details="January 1873, photo by Jacobus de Louw, Van Gogh Museum, Amsterdam"
+        source="https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_January_1873-cropped.jpeg"
+        credit="Public domain, via Wikimedia Commons"
+        sizes="14rem"
+      />
+    </div>
+  </div>
+
+  <h2>What to buy to paint like Van Gogh</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      These are modern suggestions, not his shopping list. His chrome yellow, emerald green, vermilion and lead white are
+      toxic, and his geranium lake fades.
+    </p>
+    <ul>
+      <li>Cadmium yellow and cadmium lemon in place of the chrome yellows</li>
+      <li>Cadmium red light for vermilion, and a quinacridone rose for geranium lake</li>
+      <li>Ultramarine, cobalt blue, Prussian blue and viridian, which are still sold under the same names</li>
+      <li>A large tube of white, because thick paint uses a lot of it</li>
+      <li>Stiff bristle brushes for ridges, a fine soft brush for lines, and a primed canvas</li>
+    </ul>
+  </div>
+
   <h2>How these colors were made</h2>
   <div class="notes max-w-[60ch]">
     <p>
@@ -226,7 +445,7 @@ const darks = [
       geranium lake goes. They are not measurements of the paintings.
     </p>
     <p>
-      For a palette with only four paints, <a href="/experiments/paint-mixer/zorn-palette/">try Anders Zorn’s</a>.
+      For a palette with only four paints, <a href="/experiments/paint-mixer/zorn-palette/">see what Anders Zorn painted with</a>.
     </p>
   </div>
 </PaletteGuide>

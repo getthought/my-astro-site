@@ -1,0 +1,254 @@
+---
+// A guide to what Picasso painted with, from the Blue Period to house paint.
+// His own paintings are still in copyright in much of the world, so this page links to them and shows portraits of him instead.
+// Every color here is worked out by the paint mixer's own pigment model.
+import mixes from '../../../assets/pieces/picasso-palette.jpg';
+import casas from '../../../assets/painters/picasso-portrait-casas.jpg';
+import gris from '../../../assets/painters/picasso-portrait-gris.jpg';
+import studio from '../../../assets/painters/picasso-studio-1908.jpg';
+import Artwork from '../../../components/paint/Artwork.astro';
+import MixList from '../../../components/paint/MixList.astro';
+import PaintList from '../../../components/paint/PaintList.astro';
+import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import { paletteNamed } from '../../../lib/recipes';
+
+const title = 'Picasso’s palette, paints and materials';
+const description =
+  'Ten of Picasso’s early paints to mix online, plus the house paint he used, his canvas, reused pictures, Guernica and varnish, with sources.';
+const imageAlt =
+  'Six swirls of half-mixed paint on gray: pale blue, dusty pink, orange, blue with green, yellow with dark green, and gray with white';
+
+const { recipe } = paletteNamed('picasso');
+
+const notes: Record<string, string> = {
+  'Lead white': 'Found in Les Demoiselles d’Avignon, and in the ground under The Blue Room.',
+  'Cadmium yellow': 'A strong, warm yellow. It is in both paintings.',
+  'Yellow ochre': 'An earth yellow for skin and backgrounds.',
+  'Red ochre': 'An earth red. With white it gives the pinks of 1905 and 1906.',
+  Vermilion: 'A hot, opaque red.',
+  'Prussian blue': 'Very dark and slightly green. It is a big part of the Blue Period.',
+  Ultramarine: 'A deep blue that leans violet.',
+  'Cobalt blue': 'A cleaner blue, found in Les Demoiselles d’Avignon.',
+  Viridian: 'A cool, deep green.',
+  'Bone black': 'A warm black, for outlines and for graying colors.',
+};
+
+const blues = [
+  recipe('Pale blue', { 'Lead white': 6, 'Prussian blue': 1 }),
+  recipe('Blue skin', { 'Lead white': 6, 'Prussian blue': 1, 'Red ochre': 1 }),
+  recipe('Blue room', { 'Lead white': 2, 'Prussian blue': 1, Ultramarine: 1 }),
+  recipe('Midnight', { 'Prussian blue': 2, Ultramarine: 1, 'Bone black': 1 }),
+];
+const pinks = [
+  recipe('Dusty pink', { 'Lead white': 5, 'Red ochre': 2 }),
+  recipe('Warm skin', { 'Lead white': 5, 'Yellow ochre': 2, Vermilion: 1 }),
+  recipe('Clay', { 'Lead white': 1, 'Red ochre': 2, 'Yellow ochre': 1 }),
+  recipe('Rose gray', { 'Lead white': 6, 'Red ochre': 2, Ultramarine: 1 }),
+];
+const cubist = [
+  recipe('Ochre gray', { 'Lead white': 2, 'Yellow ochre': 2, 'Bone black': 1 }),
+  recipe('Silver gray', { 'Lead white': 4, 'Bone black': 1 }),
+  recipe('Brown', { 'Yellow ochre': 2, 'Red ochre': 1, 'Bone black': 1 }),
+  recipe('Green gray', { 'Lead white': 2, Viridian: 1, 'Bone black': 4 }),
+];
+---
+
+<PaletteGuide
+  title={title}
+  searchTitle="Picasso’s palette, paints, colors and materials"
+  description={description}
+  image={mixes}
+  imageAlt={imageAlt}
+  about={['Oil painting technique', 'Cubism', 'Pigments']}
+  painter={{ name: 'Pablo Picasso', born: '1881-10-25', died: '1973-04-08', sameAs: 'https://en.wikipedia.org/wiki/Pablo_Picasso' }}
+  start={{ link: '/experiments/paint-mixer/#palette=picasso', label: 'Mix with his ten paints' }}
+>
+  <Fragment slot="intro">
+    <p class="mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Picasso painted for more than 75 years and had no single palette. The ten paints here come from two early pictures.
+      Later he added ordinary house paint, a glossy French brand called Ripolin, and used it alongside oil paint from
+      tubes.
+    </p>
+    <p class="notes mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Pick any mix below to open it in the <a href="/experiments/paint-mixer/">paint mixer</a>, with the paints on the
+      board ready to mix.
+    </p>
+  </Fragment>
+
+  <Artwork
+    slot="portrait"
+    src={gris}
+    alt="A Cubist portrait of Picasso built from blue, gray and brown facets, holding a palette with dabs of color"
+    title="Portrait of Pablo Picasso"
+    details="by Juan Gris, 1912, oil on canvas, The Art Institute of Chicago"
+    source="https://commons.wikimedia.org/wiki/File:Juan_Gris_-_Portrait_of_Pablo_Picasso_-_Google_Art_Project.jpg"
+    credit="Public domain, via Wikimedia Commons"
+    loading="eager"
+  >
+    There is a palette in his hand, with a few dabs of bright color.
+  </Artwork>
+
+  <Fragment slot="materials">
+    <h2>What Picasso painted with</h2>
+    <dl class="glance">
+      <div><dt>Paint</dt><dd>Oil paint in tubes, and from about 1912 Ripolin house paint from a can.</dd></div>
+      <div><dt>Early colors</dt><dd>White, Prussian blue, ultramarine, cobalt blue, vermilion, cadmium yellow, greens, earths and black.</dd></div>
+      <div><dt>Brushes</dt><dd>Not well recorded in the museum studies used for this page.</dd></div>
+      <div><dt>Surface</dt><dd>Linen canvas, often bought primed. Old paintings he painted over. Rough jute for <em>Guernica</em>.</dd></div>
+      <div><dt>Ground</dt><dd>White or gray. The ground under <em>The Blue Room</em> has lead white and gypsum in it.</dd></div>
+      <div><dt>Varnish</dt><dd>He disliked it and left his paintings without it.</dd></div>
+      <div><dt>Known for</dt><dd>Painting wet into wet, changing the picture as he went, and not minding cracks.</dd></div>
+    </dl>
+  </Fragment>
+
+  <h2>Ten of his early paints</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      These come from tests on <a href="https://link.springer.com/10.1186/s40494-017-0126-5"><em>The Blue Room</em></a>,
+      from 1901, and <a href="https://www.moma.org/research/conservation/demoiselles/analysis_1.html"><em>Les Demoiselles
+      d’Avignon</em></a>, from 1907. Both also had emerald green, which contains arsenic. It is left out here to keep the set
+      at ten. The white differs too. It is lead white in the later picture and mostly zinc white in the earlier one.
+    </p>
+  </div>
+  <PaintList palette="picasso" notes={notes} />
+
+  <h2>Mix the Blue Period</h2>
+  <p class="max-w-[60ch]">
+    From 1901 to 1904 he painted mostly in blue. A little red ochre in the pale blues gives you skin that still
+    looks cold. These recipes are a way in, not a record of his mixes.
+  </p>
+  <MixList mixes={blues} />
+
+  <h2>Mix the Rose Period</h2>
+  <p class="max-w-[60ch]">
+    The blues gave way to pinks and clay colors after 1904. Red ochre and white do most of the work.
+  </p>
+  <MixList mixes={pinks} />
+
+  <h2>Mix a Cubist gray</h2>
+  <p class="max-w-[60ch]">
+    Around 1910 the color almost disappears from his paintings, so the shapes can do the talking. The grays still lean
+    warm or cool.
+  </p>
+  <MixList mixes={cubist} />
+
+  <h2>Did Picasso really use house paint?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Yes, Picasso really used house paint. The brand was Ripolin, and he used it <a
+      href="https://www.artic.edu/articles/373/art-scene-investigation-from-can-to-canvas">from as early as 1912 until the
+      end of his life</a>. It came in very bright colors, dried quickly and set to a hard gloss with no brush marks. It could
+      also wrinkle and drip, which suited him.
+    </p>
+    <p>
+      Scientists proved it with X-rays. They compared{' '}
+      <a href="https://www.eurekalert.org/news-releases/810111">the paint in <em>The Red Armchair</em></a>, from 1931, with
+      old cans of Ripolin and found the same ingredients. The match was close enough to{' '}
+      <a href="https://www.aps.anl.gov/APS-Science-Highlight/2013/x-rays-paint-picture-picassos-pigments">confirm the brand</a>.
+    </p>
+  </div>
+
+  <h2>Why was Picasso’s Blue Period blue?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      The usual explanation for Picasso’s Blue Period is grief, after his friend Carles Casagemas died in 1901. The
+      paint itself is easier to be sure
+      about. In <em>The Blue Room</em> the blues are{' '}
+      <a href="https://colourlex.com/project/picasso-the-blue-room">Prussian blue and ultramarine</a>.
+    </p>
+  </div>
+
+  <h2>Did Picasso paint over old pictures?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Yes, Picasso painted over old pictures when he was young and short of money. <em>The Blue Room</em> has{' '}
+      <a href="https://link.springer.com/10.1186/s40494-017-0126-5">a portrait of a man in a bow tie</a> underneath. X-rays
+      of <em>La Miséreuse accroupie</em>, from 1902, showed{' '}
+      <a href="https://scienceforart.northwestern.edu/projects-proposals/projects/2018/picasso-la-misereuse-accroupie.html">another
+      painter’s landscape</a>, and he used the line of its hills for the woman’s back.
+    </p>
+  </div>
+
+  <h2>What did Picasso paint on?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Picasso painted mostly on linen canvas. <em>The Three Dancers</em>, from 1925, is on{' '}
+      <a href="https://tate.org.uk/research/tate-papers/28/picasso-three-dancers">linen with a gray ground</a>. He used tube colors and worked wet into wet.
+    </p>
+    <p>
+      <em>Guernica</em> is different. In 1937 he painted it{' '}
+      <a href="https://www.theartnewspaper.com/2017/04/04/death-destruction-and-deity-painting-guernica">on rough
+      jute</a>, in his studio on the Rue des Grands-Augustins in Paris. The white ground had powdered glass in it.
+    </p>
+  </div>
+
+  <h2>Did Picasso varnish his paintings?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      No, Picasso didn’t varnish his paintings, and he <a
+      href="https://www.moma.org/research/conservation/demoiselles/ask.html">didn’t like it when others
+      did</a>. He preferred a matte surface. <em>The Three Dancers</em> stayed in his studio for 40 years, and by the time it
+      went to the Tate the paint had cracked. He liked the cracks. “I think they{' '}
+      <a href="https://tate.org.uk/research/tate-papers/28/picasso-three-dancers">add to the painting</a>,” he said.
+    </p>
+  </div>
+
+  <h2>What brushes did Picasso use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Picasso’s brushes aren’t well recorded, and the museum studies behind this page don’t say much about them. They
+      talk about paint, canvas and layers, so any exact
+      list of his brushes needs a better source than we have found.
+    </p>
+  </div>
+
+  <h2>What did Picasso look like?</h2>
+  <div class="works">
+    <Artwork
+      src={casas}
+      alt="Charcoal drawing of a young Picasso in a wide hat and loose suit, with Paris rooftops behind him"
+      title="Portrait of Pablo Picasso"
+      details="by Ramon Casas, 1900, Museu Nacional d’Art de Catalunya, Barcelona"
+      source="https://commons.wikimedia.org/wiki/File:Ramon_Casas_-_Retrat_de_Pablo_Picasso.jpg"
+      credit="Public domain, via Wikimedia Commons"
+    />
+    <Artwork
+      src={studio}
+      alt="Grainy photo of Picasso sitting beside a stove in his studio, with African sculptures on the wall and table"
+      title="Picasso in his Montmartre studio"
+      details="1908, photo by Gelett Burgess"
+      source="https://commons.wikimedia.org/wiki/File:Pablo_Picasso_in_his_Montmartre_studio,_1908.jpg"
+      credit="Public domain, via Wikimedia Commons"
+    />
+  </div>
+
+  <h2>Where can you see Picasso’s paintings?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Picasso died in 1973, so much of his work is still in copyright, and none of it is shown here. These pages go
+      into detail about the paintings mentioned above.
+    </p>
+    <ul>
+      <li><a href="https://colourlex.com/project/picasso-the-blue-room"><em>The Blue Room</em>, 1901</a>, with its pigments marked</li>
+      <li><a href="https://www.moma.org/research/conservation/demoiselles/analysis_1.html"><em>Les Demoiselles d’Avignon</em>, 1907</a>, in the Museum of Modern Art’s notes on its paint</li>
+      <li><a href="https://tate.org.uk/research/tate-papers/28/picasso-three-dancers"><em>The Three Dancers</em>, 1925</a>, at the Tate</li>
+    </ul>
+  </div>
+
+  <h2>What to buy to paint like Picasso</h2>
+  <div class="notes max-w-[60ch]">
+    <p>These are modern suggestions. The lead white, vermilion and emerald green he used are toxic.</p>
+    <ul>
+      <li>For the blues: titanium white, Prussian blue, ultramarine, yellow ochre and ivory black</li>
+      <li>For the pinks: red ochre and cadmium red light, with the same white</li>
+      <li>A small can of gloss enamel, for flat color with no brush marks. Use it with a window open</li>
+      <li>A primed canvas, or an old painting you don’t mind losing</li>
+    </ul>
+  </div>
+
+  <h2>How these colors were made</h2>
+  <p class="max-w-[60ch]">
+    Every recipe comes from the mixer, which works out how each paint absorbs and scatters light instead of averaging
+    screen colors. The starting paint colors were chosen by eye. They are not measurements of the paintings.
+  </p>
+</PaletteGuide>

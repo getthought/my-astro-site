@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { PAINTERS } from '../lib/painters';
 import { getPieces, getPosts } from '../lib/pieces';
 
 // Every page worth finding. Sections join once they have something in them, as in the menu.
@@ -11,8 +12,7 @@ export const GET: APIRoute = async ({ site }) => {
     ...experiments.flatMap(({ id, data }) =>
       data.fullscreen ? [`/experiments/${id}/`, `/experiments/${id}/notes/`] : [`/experiments/${id}/`],
     ),
-    '/experiments/paint-mixer/zorn-palette/',
-    '/experiments/paint-mixer/van-gogh-palette/',
+    ...PAINTERS.map(({ path }) => path),
     ...(art.length > 0 ? ['/art/', ...art.map(({ id }) => `/art/${id}/`)] : []),
     ...(posts.length > 0 ? ['/writing/', ...posts.map(({ id }) => `/writing/${id}/`)] : []),
   ];

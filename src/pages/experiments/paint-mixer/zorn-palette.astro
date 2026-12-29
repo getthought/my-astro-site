@@ -1,13 +1,21 @@
 ---
 // A guide to Anders Zorn's four paints. Every color here is worked out by the paint mixer's own pigment model.
 import mixes from '../../../assets/pieces/zorn-palette.jpg';
+import dance from '../../../assets/painters/zorn-midsummer-dance.jpg';
+import etching from '../../../assets/painters/zorn-self-portrait-etching.jpg';
+import fishMarket from '../../../assets/painters/zorn-fish-market.jpg';
+import mrsBacon from '../../../assets/painters/zorn-mrs-bacon.jpg';
+import paletteDetail from '../../../assets/painters/zorn-self-portrait-palette-detail.jpg';
+import photo from '../../../assets/painters/zorn-photo-1901.jpg';
+import selfPortrait from '../../../assets/painters/zorn-self-portrait-model.jpg';
+import Artwork from '../../../components/paint/Artwork.astro';
 import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
 import { paletteNamed } from '../../../lib/recipes';
 import { PAINTS } from '../../../scripts/paints.js';
 
-const title = 'Try the Zorn palette online';
+const title = 'Anders Zorn’s palette, brushes and materials';
 const description =
-  'Mix the four Zorn palette colors online: white, yellow ochre, vermilion and ivory black. Recipes for skin tones, olive greens and a gray that looks blue.';
+  'The four Zorn palette colors to mix online, plus the brushes, canvas, turpentine and working method Anders Zorn used, with sources and paintings.';
 const imageAlt =
   'Six swirls of half-mixed paint on gray: white with black, yellow ochre with black, ochre with red, a skin tone, a brown and a pink';
 
@@ -62,11 +70,12 @@ const gray = recipe('Gray', [1, 0, 0, 1]).hex;
 
 <PaletteGuide
   title={title}
-  searchTitle="Zorn palette mixer: try the four colors online"
+  searchTitle="Zorn palette: his colors, brushes, canvas and method"
   description={description}
   image={mixes}
   imageAlt={imageAlt}
-  about={['Zorn palette', 'Anders Zorn', 'Paint mixing']}
+  about={['Zorn palette', 'Oil painting technique', 'Paint mixing']}
+  painter={{ name: 'Anders Zorn', born: '1860-02-18', died: '1920-08-22', sameAs: 'https://en.wikipedia.org/wiki/Anders_Zorn' }}
   start={{ link: everything.link, label: 'Start with all four paints' }}
 >
   <Fragment slot="intro">
@@ -79,6 +88,30 @@ const gray = recipe('Gray', [1, 0, 0, 1]).hex;
       Pick any color below to open it in the <a href="/experiments/paint-mixer/">paint mixer</a>, with the paints on the
       board ready to mix.
     </p>
+  </Fragment>
+
+  <Artwork
+    slot="portrait"
+    src={selfPortrait}
+    alt="Zorn in a loose white painting coat, holding a palette and brushes, with a model sitting in the shadows behind him"
+    title="Self-Portrait with a Model"
+    details="1896, oil on canvas, Nationalmuseum, Stockholm"
+    source="https://commons.wikimedia.org/wiki/File:Self-portrait_(Anders_Zorn)_-_Nationalmuseum_-_18513.tif"
+    credit="Public domain, via Wikimedia Commons"
+    loading="eager"
+  />
+
+  <Fragment slot="materials">
+    <h2>What Zorn painted with</h2>
+    <dl class="glance">
+      <div><dt>Paint</dt><dd>Ready-made oil paint in tubes. 237 of his tubes survive. He was a watercolor painter first.</dd></div>
+      <div><dt>Main colors</dt><dd>Lead white, yellow ochre, vermilion and ivory black, with others when he needed them.</dd></div>
+      <div><dt>Brushes</dt><dd>Hog bristle brushes and softer sables made for oil paint.</dd></div>
+      <div><dt>Surface</dt><dd>Mostly canvas, usually stretched by someone else. Paper for watercolor.</dd></div>
+      <div><dt>Ground</dt><dd>A bought white priming, mainly lead white and chalk.</dd></div>
+      <div><dt>Thinner and oil</dt><dd>Turpentine, linseed oil and a drier appear in his early orders. His later paint was very thin.</dd></div>
+      <div><dt>First marks</dt><dd>Thin washes of dark, earthy paint, with no pencil drawing underneath.</dd></div>
+    </dl>
   </Fragment>
 
   <h2>The four paints</h2>
@@ -115,9 +148,10 @@ const gray = recipe('Gray', [1, 0, 0, 1]).hex;
     ))
   }
 
-  <h2>Why does the gray look blue?</h2>
+  <h2>Why does Zorn’s gray look blue?</h2>
   <p class="max-w-[60ch]">
-    Ivory black is slightly blue to begin with, and white brings that out. Your eye does the rest: a neutral color
+    Zorn’s gray looks blue because ivory black is slightly blue to begin with, and white brings that out. Your eye
+    does the rest: a neutral color
     looks cooler when warm colors surround it. The small squares here are the same gray.
   </p>
   <div class="same" role="img" aria-label="The same gray square twice, once on orange and once on blue. It looks bluer on the orange.">
@@ -148,14 +182,168 @@ const gray = recipe('Gray', [1, 0, 0, 1]).hex;
   </ul>
 
   <h2>Did Zorn really use only four colors?</h2>
+  <div class="beside">
+    <div class="notes max-w-[60ch]">
+      <p>
+        No, Zorn didn’t always use only four colors. In his 1896 <em>Self-Portrait with a Model</em> he holds a
+        palette showing{' '}
+        <a href="https://www.naturalpigments.com/artist-materials/zorn-palette-four-colors">white, ochre, red and black</a>.
+        But the tubes left in his studio <a href="https://morrowarchival.com/blogs/artist-palettes/zorn-palette">include
+        cobalt blue, ultramarine and cadmium yellow</a>. The four paints are better seen as a habit he often worked with
+        than a rule he never broke.
+      </p>
+      <p>
+        The art historian Emma Jansson studied his paintings, tubes and shop orders for her book <em>Zorn’s Studio</em>.
+        The <a href="https://streamlinepublishing.com/inside-art/so-much-for-the-zorn-palette/">pigments she lists</a> also
+        include viridian, Naples yellow, burnt sienna and madder lake. He needed paints like these for clear greens and
+        purples.
+      </p>
+      <p>
+        The American painter Edward Simmons met Zorn in St Ives, Cornwall, and{' '}
+        <a href="https://eclecticlight.co/2020/07/22/the-art-of-anders-zorn-3-switching-to-oils">steered him toward a small
+        palette</a> as he was learning to use oils.
+      </p>
+    </div>
+    <Artwork
+      src={paletteDetail}
+      alt="Close view of the palette in the self-portrait, with dabs of red, ochre, white and black and three or four brushes held under it"
+      title="Self-Portrait with a Model"
+      details="detail of the palette and brushes"
+      source="https://commons.wikimedia.org/wiki/File:Self-portrait_(Anders_Zorn)_-_Nationalmuseum_-_18513.tif"
+      credit="Public domain, via Wikimedia Commons"
+      sizes="(min-width: 52rem) 22rem, 90vw"
+    />
+  </div>
+
+  <h2>What brushes did Zorn use?</h2>
   <div class="notes max-w-[60ch]">
     <p>
-      Not always. In his 1896 <em>Self-Portrait with a Model</em> he holds a palette showing{' '}
-      <a href="https://www.naturalpigments.com/artist-materials/zorn-palette-four-colors">white, ochre, red and black</a>.
-      But the paint tubes left in his studio <a href="https://morrowarchival.com/blogs/artist-palettes/zorn-palette">include
-      cobalt blue, ultramarine and cadmium yellow</a>. The four paints are better seen as a habit he often worked
-      with than a rule he never broke.
+      Zorn used stiff hog bristle brushes and softer sable ones. His orders from a London art shop in 1883 and 1884
+      list{' '}
+      <a href="https://morrowarchival.com/blogs/artist-palettes/zorn-palette">hog’s hair brushes and oil sables</a>. Hog
+      bristle is stiff and moves thick paint. Sable is soft and suits thin paint and finer marks.
     </p>
+    <p>
+      He is said to have kept one brush for shadows, another for lights and a third to blend the two into the middle
+      tones. That keeps the lights clean and the darks dark. His wife Emma preferred him to work in watercolor, because
+      then she didn’t have “those horrid brushes to wash out.”
+    </p>
+  </div>
+
+  <h2>What did Zorn paint on?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Zorn painted mostly on canvas that was already primed. Jansson found that he{' '}
+      <a href="https://streamlinepublishing.com/inside-art/so-much-for-the-zorn-palette/">rarely stretched his own</a>. An
+      early oil portrait of Emma is on a prepared canvas board.
+    </p>
+    <p>
+      The priming was white. A tiny sample from his 1915 <em>Self-Portrait in Red</em> shows{' '}
+      <a href="https://www.naturalpigments.com/artist-materials/zorn-palette-in-self-portraits">one layer of lead white and
+      chalk</a>. Other grounds had zinc white in them too.
+    </p>
+  </div>
+
+  <h2>Did Zorn use turpentine or a medium?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Yes, Zorn bought turpentine and oil for his paint. His early orders include <a
+      href="https://morrowarchival.com/blogs/artist-palettes/zorn-palette">turpentine, linseed
+      oil and a drier</a>. After about 1900 his oil paint was often very thin, probably turpentine with a little oil or
+      varnish to keep some shine. The exact mix isn’t known.
+    </p>
+    <p>
+      He used that thin paint the way he used watercolor, letting the white ground show through as the light.
+    </p>
+  </div>
+
+  <h2>How Zorn worked, step by step</h2>
+  <ol class="notes steps max-w-[60ch]">
+    <li>He made sketches and studies first, even for paintings that look quick.</li>
+    <li>He placed the subject on the canvas with thin washes of dark, earthy paint instead of a drawing.</li>
+    <li>He set down shadows and lights with separate brushes, then blended the tones between them.</li>
+    <li>
+      He changed his mind in paint. X-rays of <em>Omnibus</em> show that{' '}
+      <a href="https://morrowarchival.com/blogs/artist-palettes/zorn-palette">a round hatbox started out square</a>.
+    </li>
+    <li>
+      He finished in the studio, <a href="https://streamlinepublishing.com/inside-art/so-much-for-the-zorn-palette/">adding
+      fast brushstrokes last</a>. Some of that freshness was planned.
+    </li>
+  </ol>
+
+  <h2>Paintings and prints by Zorn</h2>
+  <div class="works">
+    <Artwork
+      src={dance}
+      alt="Couples in Swedish folk dress dancing on grass beside a wooden house in evening light, with a maypole behind"
+      title="Midsummer Dance"
+      details="1897, oil on canvas, Nationalmuseum, Stockholm"
+      source="https://commons.wikimedia.org/wiki/File:Anders_Zorn_-_Midsummer_Dance_-_Google_Art_Project.jpg"
+      credit="Public domain, via Wikimedia Commons"
+    />
+    <Artwork
+      src={mrsBacon}
+      alt="A dark-haired woman in a pale evening dress sitting with her arm around a collie"
+      title="Mrs. Walter Rathbone Bacon"
+      details="1897, oil on canvas, The Metropolitan Museum of Art, New York"
+      source="https://www.metmuseum.org/art/collection/search/437966"
+      credit="Public domain, from The Met"
+    />
+    <Artwork
+      src={fishMarket}
+      alt="A woman in a straw hat on a beach covered with fish, with red-sailed boats behind her"
+      title="Fish Market in St Ives"
+      details="1888, watercolor on paper, private collection"
+      source="https://commons.wikimedia.org/wiki/File:Anders_Zorn_-_Fiskmarknad_i_St._Ives.jpg"
+      credit="Public domain, via Wikimedia Commons"
+    />
+    <Artwork
+      src={etching}
+      alt="An etching of Zorn in a painting coat holding a palette, with a model behind him, built from long slanting lines"
+      title="Self-Portrait with Model II"
+      details="1899, etching, Art Institute of Chicago"
+      source="https://www.artic.edu/artworks/55369/self-portrait-with-model-ii"
+      credit="Public domain, from the Art Institute of Chicago"
+    />
+  </div>
+
+  <h2>Who was Anders Zorn?</h2>
+  <div class="beside">
+    <div class="notes max-w-[60ch]">
+      <p>
+        Zorn grew up on a small farm in Mora, Sweden, and studied at the Royal Academy in Stockholm. He{' '}
+        <a href="https://zorn.se/en/?p=477">made his name in watercolor</a> and took up oils in the winter of 1887 to 1888.
+        He became a leading portrait painter, visited the United States seven times and painted three presidents.
+      </p>
+      <p>
+        He was also famous for etchings. He <a
+        href="https://blog.tepapa.govt.nz/2018/08/01/anders-zorn-the-ultimate-printmaker/">made 288 prints</a>, and in their
+        day some sold for more than Rembrandt’s.
+      </p>
+    </div>
+    <div class="photo">
+      <Artwork
+        src={photo}
+        alt="Black and white photo of Zorn with short hair, a waxed mustache and a dark bow tie"
+        title="Anders Zorn"
+        details="photo printed in Svenskt porträttgalleri, 1901, photographer unknown"
+        source="https://commons.wikimedia.org/wiki/File:Anders_Leonard_Zorn_-_from_Svenskt_Portr%C3%A4ttgalleri_XX.png"
+        credit="Public domain, via Wikimedia Commons"
+        sizes="14rem"
+      />
+    </div>
+  </div>
+
+  <h2>What to buy to paint like Zorn</h2>
+  <div class="notes max-w-[60ch]">
+    <p>These are modern suggestions, not his shopping list. His lead white and vermilion are toxic.</p>
+    <ul>
+      <li>Titanium white, yellow ochre, cadmium red light and ivory black in oil</li>
+      <li>Three or more hog bristle brushes, so shadows and lights stay separate, and one soft brush</li>
+      <li>A primed white canvas or panel</li>
+      <li>Linseed oil, and a low-odor thinner used with a window open</li>
+    </ul>
   </div>
 
   <h2>How these colors were made</h2>
@@ -163,5 +351,8 @@ const gray = recipe('Gray', [1, 0, 0, 1]).hex;
     Every recipe comes from the mixer, which works out how each paint absorbs and scatters light instead of averaging
     screen colors. The starting paint colors were chosen by eye and real tubes vary, so treat the parts as a starting
     point.
+  </p>
+  <p class="notes mt-4 max-w-[60ch]">
+    For a brighter set of paints, see <a href="/experiments/paint-mixer/van-gogh-palette/">what Van Gogh painted with</a>.
   </p>
 </PaletteGuide>

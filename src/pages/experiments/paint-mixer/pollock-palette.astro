@@ -1,0 +1,249 @@
+---
+// A guide to what Pollock painted with: house paint, sticks and basters, on canvas laid flat on the floor.
+// His paintings are still in copyright, so this page links to them and shows his studio floor instead.
+// Every color here is worked out by the paint mixer's own pigment model.
+import mixes from '../../../assets/pieces/pollock-palette.jpg';
+import floor from '../../../assets/painters/pollock-studio-floor.jpg';
+import Artwork from '../../../components/paint/Artwork.astro';
+import MixList from '../../../components/paint/MixList.astro';
+import PaintList from '../../../components/paint/PaintList.astro';
+import PaletteGuide from '../../../components/paint/PaletteGuide.astro';
+import { paletteNamed } from '../../../lib/recipes';
+
+const title = 'Jackson Pollock’s paint, tools and materials';
+const description =
+  'Seven colors from a Pollock painting to mix online, plus his house paint, sticks, basters, canvas and studio floor, with sources from museums.';
+const imageAlt =
+  'Six swirls of half-mixed paint on gray: silver with black, bright blue with white, yellow with red, black with white, brick red with white, and yellow with blue';
+
+const { recipe } = paletteNamed('pollock');
+
+const notes: Record<string, string> = {
+  'Titanium white': 'Used with zinc white. White lines cross most of the picture.',
+  'Cadmium yellow': 'A strong yellow, in small amounts.',
+  'Cadmium red': 'A strong red, also used sparingly.',
+  'Red ochre': 'It stands in here for the brick red he used.',
+  'Manganese blue': 'A bright, slightly green blue. The pigment was discontinued in the 1990s.',
+  Aluminum: 'Silver paint with metal flakes. A screen can only show it as gray.',
+  'Bone black': 'The black in the long, poured lines.',
+};
+
+const web = [
+  recipe('Black line', { 'Bone black': 6, 'Red ochre': 1 }),
+  recipe('Silver', { Aluminum: 4, 'Titanium white': 1 }),
+  recipe('Steel', { Aluminum: 3, 'Bone black': 1 }),
+  recipe('Off-white', { 'Titanium white': 8, 'Bone black': 1 }),
+];
+const flashes = [
+  recipe('Sea green', { 'Manganese blue': 2, 'Cadmium yellow': 1 }),
+  recipe('Turquoise', { 'Titanium white': 3, 'Manganese blue': 1 }),
+  recipe('Orange', { 'Cadmium yellow': 3, 'Cadmium red': 1 }),
+  recipe('Rust', { 'Red ochre': 3, 'Cadmium red': 1 }),
+];
+const lavender = [
+  recipe('Pink', { 'Titanium white': 8, 'Cadmium red': 1 }),
+  recipe('Blue gray', { Aluminum: 9, 'Manganese blue': 1 }),
+  recipe('Both together', { 'Titanium white': 8, 'Cadmium red': 1, Aluminum: 4, 'Manganese blue': 1 }),
+];
+---
+
+<PaletteGuide
+  title={title}
+  searchTitle="What paint did Jackson Pollock use? Paint and tools"
+  description={description}
+  image={mixes}
+  imageAlt={imageAlt}
+  about={['Drip painting', 'Abstract expressionism', 'Pigments']}
+  painter={{ name: 'Jackson Pollock', born: '1912-01-28', died: '1956-08-11', sameAs: 'https://en.wikipedia.org/wiki/Jackson_Pollock' }}
+  start={{ link: '/experiments/paint-mixer/#palette=pollock', label: 'Mix with these seven colors' }}
+>
+  <Fragment slot="intro">
+    <p class="mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Pollock’s drip paintings are mostly house paint. He used glossy enamel and other commercial paints along with
+      artists’ oils, thinned them until they ran, and poured or flicked them from sticks, stiff old brushes and basters onto
+      bare canvas on the floor.
+    </p>
+    <p class="notes mt-4 max-w-[60ch] text-lg leading-relaxed">
+      Pick any mix below to open it in the <a href="/experiments/paint-mixer/">paint mixer</a>. To pour and flick instead,
+      try <a href="/experiments/wet-paint/">wet paint</a>.
+    </p>
+  </Fragment>
+
+  <Artwork
+    slot="portrait"
+    src={floor}
+    alt="Wooden studio floorboards covered in layers of dripped and splashed paint in red, yellow, blue, black and white"
+    title="The floor of Pollock’s studio"
+    details="Springs, New York, photo by Rhododendrites, 2015, resized"
+    source="https://commons.wikimedia.org/wiki/File:Pollock-Krasner_House_studio_floor_2.jpg"
+    credit="Photo page on Wikimedia Commons"
+    loading="eager"
+  >
+    Shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+  </Artwork>
+
+  <Fragment slot="materials">
+    <h2>What Pollock painted with</h2>
+    <dl class="glance">
+      <div><dt>Paint</dt><dd>Enamel house paint, early alkyd paints, aluminum paint, and artists’ oils from the tube.</dd></div>
+      <div><dt>Colors</dt><dd>In <em>Number 1A, 1948</em>: black, white, silver, brick red, yellow, red and manganese blue.</dd></div>
+      <div><dt>Tools</dt><dd>Sticks, hardened brushes, basters, paint tubes with holes in them, and his hands.</dd></div>
+      <div><dt>Surface</dt><dd>Cotton duck canvas straight off the roll. Sometimes Masonite, a smooth hardboard.</dd></div>
+      <div><dt>Ground</dt><dd>Usually none. Some canvases had a coat of glue size.</dd></div>
+      <div><dt>Thinner</dt><dd>Turpentine, among others, to make the paint run.</dd></div>
+      <div><dt>Studio</dt><dd>A barn on Long Island with no heat or electric light. The canvas lay on the floor.</dd></div>
+    </dl>
+  </Fragment>
+
+  <h2>Seven colors from one painting</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      These were found in <a href="https://link.springer.com/10.1186/s40494-016-0105-2"><em>Number 1A, 1948</em></a>, at the
+      Museum of Modern Art. He changed colors from one picture to the next, so this is one painting and not a fixed
+      palette.
+    </p>
+  </div>
+  <PaintList palette="pollock" notes={notes} />
+
+  <h2>Mix the web of lines</h2>
+  <p class="max-w-[60ch]">
+    He mostly let the colors cross on the canvas instead of mixing them first. These help if you are matching his grays
+    with paint you already have.
+  </p>
+  <MixList mixes={web} />
+
+  <h2>Mix the flashes of color</h2>
+  <MixList mixes={flashes} />
+
+  <h2>Why Lavender Mist has no lavender in it</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      <em>Number 1, 1950 (Lavender Mist)</em> looks faintly violet from across the room. The National Gallery of Art says{' '}
+      <a href="https://www.nga.gov/stories/articles/energy-and-motion-jackson-pollocks-number-1-1950-lavender-mist">no
+      lavender paint was used</a>. Your eye blends small marks of pink, blue gray and silver. Mixing them on a board gives a
+      duller color than letting them sit side by side.
+    </p>
+  </div>
+  <MixList mixes={lavender} />
+
+  <h2>What kind of paint did Jackson Pollock use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Pollock used mostly house paint for his drip paintings, along with artists’ oils. He wanted paint that would
+      flow. <em>One: Number 31, 1950</em> is{' '}
+      <a href="https://www.moma.org/explore/inside_out/2013/04/17/momas-jackson-pollock-conservation-project-insight-into-the-artists-process/">mostly
+      industrial enamel</a>. He also used <a href="https://hirshhorn.si.edu/?p=28288">alkyd paints</a>, which were new at the
+      time, made for homes and factories, and dried much faster than oil.
+    </p>
+    <p>
+      He didn’t give up tubes. In <em>Number 1A, 1948</em> there are{' '}
+      <a href="https://www.moma.org/explore/inside_out/2013/07/18/momas-jackson-pollock-conservation-project-number-1a-1948/">handprints
+      first, then paint squeezed from the tube, then poured enamel</a> on top.
+    </p>
+  </div>
+
+  <h2>What was the mystery blue in Pollock’s Number 1A?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      The bright blue in Pollock’s <em>Number 1A, 1948</em> is manganese blue. For years nobody could say for certain,
+      until chemists{' '}
+      <a href="https://chemistry.stanford.edu/news/mystery-solved-jackson-pollock-used-manganese-blue-famous-1948-painting-moma-and-solomon-lab">confirmed
+      it in 2025</a>. The pigment was discontinued in the 1990s because of environmental and health
+      concerns about making it.
+    </p>
+  </div>
+
+  <h2>What tools did Pollock use instead of brushes?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Pollock used sticks, basters and <a href="https://hirshhorn.si.edu/?p=28288">brushes that had dried stiff</a>,
+      which he
+      loaded and held above the canvas. For <em>Echo: Number 25, 1951</em> he used{' '}
+      <a href="https://www.moma.org/explore/inside_out/2013/04/17/momas-jackson-pollock-conservation-project-insight-into-the-artists-process/">turkey
+      basters</a>, which hold enough paint to draw a long line without stopping. For <em>Lavender Mist</em> he also squeezed
+      paint from <a
+      href="https://www.nga.gov/stories/articles/energy-and-motion-jackson-pollocks-number-1-1950-lavender-mist">tubes with
+      holes punched in them</a>.
+    </p>
+  </div>
+
+  <h2>Why did Pollock paint on the floor?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Pollock painted on the floor so he could walk around the canvas and work <a
+      href="https://pkhouse.org/en/house-studio/the-studio">from all four
+      sides</a>. Gravity helped as well, because liquid paint stays where it lands on a flat canvas. “My painting does not{' '}
+      <a href="https://www.moma.org/interactives/exhibitions/1998/pollock/website100/txt_possibilities.html">come from the
+      easel</a>,” he wrote in 1947.
+    </p>
+  </div>
+
+  <h2>What canvas did Pollock use?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Pollock used plain cotton duck, the heavy cloth used for sails and tents.{' '}
+      <a href="https://link.springer.com/10.1186/s40494-016-0105-2"><em>Number 1A, 1948</em> is unprimed</a>, so thin paint
+      soaked in and stained it while thick paint sat on top. The canvas had{' '}
+      <a href="https://www.moma.org/explore/inside_out/2013/07/18/momas-jackson-pollock-conservation-project-number-1a-1948/">a
+      coat of hide glue</a>, which seals the fibers a little.
+    </p>
+  </div>
+
+  <h2>Can you still see Pollock’s studio?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Yes, Pollock’s studio is part of the Pollock-Krasner House in Springs, on Long Island. He moved into the barn in
+      1946. The floor has{' '}
+      <a href="https://pkhouse.org/en/house-studio/the-studio">paint on it from <em>Autumn Rhythm</em>, <em>Convergence</em>{' '}
+      and <em>Blue Poles</em></a>. It was covered over in the 1950s and only uncovered in 1987. The painter Lee Krasner, who was
+      married to him, used the barn after he died in 1956.
+    </p>
+  </div>
+
+  <h2>How to try drip painting</h2>
+  <ol class="steps max-w-[60ch]">
+    <li>Lay a canvas or a big sheet of heavy paper on a covered floor, or outdoors.</li>
+    <li>Thin some house paint until it falls from a stick in one unbroken line, like honey.</li>
+    <li>Move your whole arm, and keep walking around the edge.</li>
+    <li>Start with black, let it dry a little, then add white and silver.</li>
+    <li>Use the bright colors last, and only a few of them.</li>
+  </ol>
+
+  <h2>Is there a photo of Pollock?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>
+      Yes, there are many photos of Pollock. The famous ones of him at work were taken by Hans Namuth in 1950. They
+      aren’t free to reuse, so they aren’t
+      shown here. The{' '}
+      <a href="https://pkhouse.org/en/house-studio/the-studio">Pollock-Krasner House</a> has more about his life and studio.
+    </p>
+  </div>
+
+  <h2>Where can you see Pollock’s paintings?</h2>
+  <div class="notes max-w-[60ch]">
+    <p>His paintings are still in copyright too. These museum pages have good pictures of them.</p>
+    <ul>
+      <li><a href="https://www.moma.org/explore/inside_out/2013/07/18/momas-jackson-pollock-conservation-project-number-1a-1948/"><em>Number 1A, 1948</em></a>, at the Museum of Modern Art, New York</li>
+      <li><a href="https://www.moma.org/explore/inside_out/2013/04/17/momas-jackson-pollock-conservation-project-insight-into-the-artists-process/"><em>One: Number 31, 1950</em> and <em>Echo: Number 25, 1951</em></a>, also at the Museum of Modern Art</li>
+      <li><a href="https://www.nga.gov/stories/articles/energy-and-motion-jackson-pollocks-number-1-1950-lavender-mist"><em>Number 1, 1950 (Lavender Mist)</em></a>, at the National Gallery of Art, Washington</li>
+    </ul>
+  </div>
+
+  <h2>What to buy to paint like Pollock</h2>
+  <div class="notes max-w-[60ch]">
+    <p>These are modern suggestions. Solvent paints give off fumes, so water-based ones are a better choice indoors.</p>
+    <ul>
+      <li>Water-based gloss enamel or fluid acrylic in black, white, silver and one or two brights</li>
+      <li>A phthalo turquoise or cerulean blue in place of manganese blue</li>
+      <li>Sticks, old stiff brushes, a kitchen baster you won’t cook with again, and squeeze bottles</li>
+      <li>Unprimed cotton duck, sold by the yard, and a coat of clear acrylic medium in place of glue</li>
+      <li>Gloves and a large drop cloth</li>
+    </ul>
+  </div>
+
+  <h2>How these colors were made</h2>
+  <p class="max-w-[60ch]">
+    Every recipe comes from the mixer, which works out how each paint absorbs and scatters light instead of averaging
+    screen colors. The starting paint colors were chosen by eye. They are not measurements of the paintings.
+  </p>
+</PaletteGuide>
