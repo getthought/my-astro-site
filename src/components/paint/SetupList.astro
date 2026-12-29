@@ -1,6 +1,7 @@
 ---
 // Ways into the wet paint toy with a painter's own setup: one for each painting, and a blank canvas.
 import { Image } from 'astro:assets';
+import { gameLink } from '../../lib/games';
 import { SETUPS, setupLink } from '../../lib/setups';
 
 interface Props {
@@ -20,6 +21,9 @@ const { drawings } = SETUPS.find(({ id }) => id === painter)!;
         </a>
         <p>
           {details}. <a href={source}>Public domain, {credit}</a>
+        </p>
+        <p>
+          <a href={gameLink(painter, id)}>Or match five of its colors</a>
         </p>
       </li>
     ))

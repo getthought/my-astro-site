@@ -1,7 +1,7 @@
 ---
 title: Paint mixer
 caption: Color tool, 2026
-summary: Load a palette knife, mix paint on a board and try to match any color. It keeps every recipe in parts, so you can make the color again.
+summary: Load a palette knife, mix paint on a board and match the colors in famous paintings. It keeps every recipe in parts, so you can make the color again.
 image: ../../assets/pieces/paint-mixer.jpg
 imageAlt: Six swirls of half-mixed paint on gray, from blue and yellow turning green to red and white turning pink
 order: 2
@@ -16,6 +16,9 @@ You learn to mix paint by mixing paint. Color charts tell you the answer, so thi
 
 ## Things to try
 
+- **Match a painting.** Open Color games and pick one of 15 paintings by Van Gogh, Monet, Zorn, Rembrandt or Leonardo. You get that painter's paints and five colors from the picture. It starts in gray, and each color you match comes back.
+- **Use less paint.** Each color can earn three stars, and the fewest parts win. A hint costs one.
+- **The daily color.** One color a day, the same for everyone, with a result you can share.
 - **Match the elephant.** Choose Match a color, pick a pink from the painting, and see how close you can get. Your own photos work too.
 - **Two greens.** Mix lemon yellow with cerulean, then cadmium yellow with ultramarine. One is bright and the other is olive.
 - **Four paints only.** Switch to Anders Zorn's palette. It has no blue, so see what ivory black does with white and yellow ochre. There are [recipes to start from](/experiments/paint-mixer/zorn-palette/).
@@ -31,6 +34,7 @@ You learn to mix paint by mixing paint. Color charts tell you the answer, so thi
 - **Paint that is never lost.** Every speck on the board remembers how much of each paint is in it. The knife only moves paint around, so the parts still add up after you've mixed.
 - **Light on ridges.** The graphics card works out how light falls across the thickness of the paint, which gives you the glints and shadows.
 - **Matching by eye.** The score compares colors in OKLab, a color space built around how different two colors look. A hint tries one more part of each paint and names the one that helps most.
+- **Colors that can be matched.** Every color in the games was sampled from a photo of the painting, then checked against that painter's palette. The recipe behind the three stars is the shortest one a search found. It isn't how the painter mixed it.
 - **Undertones.** Scraped thin uses the same pigment model for a film of paint with a white card showing through.
 - **Painters' palettes.** [Zorn's four](https://www.naturalpigments.com/artist-materials/zorn-palette-four-colors), [Vermeer's](https://www.nationalgallery.org.uk/research/the-meaning-of-making/vermeer-and-technique/vermeers-palette) and [Rembrandt's](https://www.naturalpigments.com/artist-materials/rembrandt-van-rijn-color-palette) paints, and those found in one of [Monet's late Water Lilies](https://www.nationalgallery.org.uk/research/research-resources/technical-bulletin/monets-palette-in-the-twentieth-century-water-lilies-and-irises). [Van Gogh's](https://vangoghletters.org/vg/letters/let593/letter.html) come from an order he sent from Arles and [a study of one painting](https://doi.org/10.1186/s40494-018-0181-6). The [Leonardo](https://www.nationalgallery.org.uk/upload/pdf/keith_roy_morrison_schade2011.pdf), [Dalí](https://www.mdpi.com/2571-9408/9/2/85) and [Pollock](https://link.springer.com/10.1186/s40494-016-0105-2) palettes each come from tests on one painting, and [Picasso's](https://link.springer.com/10.1186/s40494-017-0126-5) from [two](https://www.moma.org/research/conservation/demoiselles/analysis_1.html). Each is a selection, not everything they owned.
 - **Yours to keep.** Recipes and pictures stay in your browser. Share makes a link that lays out the same paints for someone else, and Paint with it takes a color to the [wet paint](/experiments/wet-paint/) toy.
