@@ -1,21 +1,32 @@
 ---
 title: Brush explorer
-caption: Painting tool
-summary: Pick up all kinds of brushes, from flats and fans to fine riggers. Try the strokes they make and learn when artists use them.
+caption: Painting tool, 2026
+summary: Pick up 12 kinds of brush, from flats and fans to fine riggers. Try the strokes they make and learn which artists used them.
 image: ../../assets/pieces/brush-explorer.jpg
 imageAlt: Seven paintbrushes side by side, each at the end of its own stroke, from a wide yellow band to a thin white line of loops
 order: 3
-status: coming-soon
+demo: brush-explorer
+app: design
+searchTitle: "Types of paint brushes: try 12 shapes and their strokes"
 ---
 
 ## The idea
 
-An art shop has a whole wall of brushes and very little to say what they're for. This will be a place to pick them up, make a mark and find out.
+An art shop has a whole wall of brushes and very little to say what they're for. This is a place to pick them up, make a mark and find out.
 
-## What's planned
+## Things to try
 
-- **Discover.** A wide range of brush types and shapes, including rounds, flats, filberts, fans, angled brushes, riggers and mops.
-- **Test.** Paint with each one and compare the strokes it makes.
-- **Learn.** When various artists use each brush, and what for.
+- **Press harder.** Pick up the round, set Press low, and paint a line. Then set it high and paint another. A pen that senses pressure works too.
+- **Turn it on its edge.** A flat brush is wide one way and thin the other. Thin edge and Slanted show the difference.
+- **Blend with nothing.** Put down two colors side by side, choose Clean brush, and drag it across the join.
+- **Run out of paint.** Paint one long line without lifting. The stiff brushes give out first and the rigger last.
+- **Compare all.** The same kind of stroke from all 12, side by side.
 
-Until it's ready, you can try a round, a flat and an angled brush in [Wet paint](/experiments/wet-paint/).
+## How it works
+
+- **One hair at a time.** Each brush is a set of up to a few hundred hairs in its own arrangement. Every hair draws its own ribbon of paint and runs dry on its own, so the streaks come from the brush and not from a texture.
+- **Shape comes from pressure.** Each hair has a point at which it reaches the paper. In a round brush the middle ones touch first, so pressing harder makes the line wider. In a flat they all touch at once.
+- **Long hair trails behind.** The rigger follows a little way after your hand, which is what smooths out its curves.
+- **Real mixing.** Hairs pick up the wet paint they cross. Colors combine by how pigments absorb and scatter light, as they do in [Wet paint](/experiments/wet-paint/).
+
+The strokes are close to the real thing, but hair, paint and paper all vary. The notes about artists come from museums where we could find them, and say so when something is a guess.

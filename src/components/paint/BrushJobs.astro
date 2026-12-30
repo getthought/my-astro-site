@@ -1,0 +1,50 @@
+---
+// Which brush for which job. Each row picks up that brush in the explorer above.
+import { BRUSHES, JOBS } from '../../lib/brushes';
+
+const nameOf = (id: string) => BRUSHES.find((brush) => brush.id === id)!.name;
+---
+
+<section class="mt-10" aria-labelledby="brush-jobs">
+  <h2 id="brush-jobs" class="text-2xl">Which brush should you use?</h2>
+  <dl>
+    {
+      JOBS.map(([job, brush, why]) => (
+        <div>
+          <dt>{job}</dt>
+          <dd>
+            <a href={`#brush=${brush}`}>{nameOf(brush)}</a>. {why}
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+</section>
+
+<style>
+  dl {
+    max-width: 52rem;
+    margin-top: 1rem;
+    border-top: 1px solid var(--color-line);
+    font-size: 1.125rem;
+    line-height: 1.5;
+  }
+  dl > div {
+    display: grid;
+    gap: 0.15rem 1.5rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+  @media (min-width: 40rem) {
+    dl > div {
+      grid-template-columns: 17rem 1fr;
+    }
+  }
+  a {
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+</style>

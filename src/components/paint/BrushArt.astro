@@ -1,0 +1,73 @@
+---
+// One brush from the rack, tip up. The paint on it is the CSS variable --paint.
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+
+// w: half the width of the metal collar. long: how much hair shows above it.
+const HEADS: Record<string, { w: number; long: number; d: string; spread?: number; handle: string; wood?: 'plain' | 'bamboo' | 'paddle' }> = {
+  round: { w: 24, long: 150, spread: 0.7, handle: '#a8552a', d: 'M-24 150C-50 95-44 40 0-14C44 40 50 95 24 150Z' },
+  flat: { w: 62, long: 150, handle: '#27457c', d: 'M-62 150L-78 0Q0 7 78 0L62 150Z' },
+  bright: { w: 58, long: 100, handle: '#7a2f2b', d: 'M-58 100L-70 0Q0 6 70 0L58 100Z' },
+  filbert: { w: 44, long: 160, spread: 1.3, handle: '#a8552a', d: 'M-44 160C-66 90-70-34 0-36C70-34 66 90 44 160Z' },
+  angled: { w: 46, long: 160, handle: '#7a2f2b', d: 'M-46 160L-62 43L62-43L46 160Z' },
+  fan: { w: 20, long: 150, spread: 5, handle: '#b98b3c', d: 'M-20 150C-34 110-76 62-108 22Q-60-20 0-22Q60-20 108 22C76 62 34 110 20 150Z' },
+  rigger: { w: 9, long: 190, spread: 0.6, handle: '#a8552a', d: 'M-9 190C-13 110-7 50 0-8C7 50 13 110 9 190Z' },
+  dagger: { w: 21, long: 185, handle: '#2f3338', d: 'M-21 185C-30 130-30 90-24 62Q-8 8 26-44Q32 60 21 185Z' },
+  mop: { w: 38, long: 185, spread: 2.1, handle: '#39664f', d: 'M-38 185C-108 130-112-50 0-58C112-50 108 130 38 185Z' },
+  hake: { w: 106, long: 105, handle: '#d3b27c', wood: 'paddle', d: 'M-106 105L-110 0Q0 5 110 0L106 105Z' },
+  ink: { w: 25, long: 150, spread: 0.7, handle: '#c9a35c', wood: 'bamboo', d: 'M-25 150C-54 95-44 34 0-34C44 34 54 95 25 150Z' },
+  house: { w: 94, long: 125, handle: '#b9793f', wood: 'plain', d: 'M-94 125L-102 0Q0 9 102 0L94 125Z' },
+};
+const { w, long, d, spread = 1.15, handle, wood } = HEADS[id];
+const end = long + (wood === 'plain' ? 62 : 105);
+const n = Math.max(9, w * 0.42);
+const hairs = Array.from({ length: 15 }, (_, k) => {
+  const u = k / 7 - 1;
+  return `M${(u * w * 0.95).toFixed(1)} ${long}Q${(u * w * 1.5).toFixed(1)} ${long * 0.55} ${(u * w * spread).toFixed(1)} -40`;
+}).join('');
+// The ragged line where the paint stops.
+const paint = `M-130-70H130V${long * 0.5}${Array.from({ length: 27 }, (_, k) => `L${(125 - k * 9.6).toFixed(1)} ${(long * (0.46 + 0.16 * ((k * 7) % 5) * 0.25)).toFixed(1)}`).join('')}L-130 ${long * 0.5}Z`;
+const collar =
+  wood === 'plain'
+    ? `M${-w - 3} ${long - 4}H${w + 3}V${end}H${-w - 3}Z`
+    : `M${-w - 2} ${long - 4}H${w + 2}L${n} ${end}H${-n}Z`;
+const grip =
+  wood === 'paddle'
+    ? `M${-w - 3} ${long - 6}H${w + 3}V${long + 70}C${w} ${long + 110} 34 ${long + 100} 30 ${long + 160}V700H-30V${long + 160}C-34 ${long + 100} ${-w} ${long + 110} ${-w - 3} ${long + 70}Z`
+    : wood === 'bamboo'
+      ? `M${-w - 3} ${long - 4}H${w + 3}L22 ${long + 20}V700H-22V${long + 20}Z`
+      : wood === 'plain'
+        ? `M${-w} ${end}H${w}C${w} ${end + 60} 34 ${end + 60} 30 ${end + 150}V700H-30V${end + 150}C-34 ${end + 60} ${-w} ${end + 60} ${-w} ${end}Z`
+        : `M${-n} ${end}C${-n * 1.1} ${end + 40} ${-n * 1.75} ${end + 90} ${-n * 1.6} ${end + 170}V700H${n * 1.6}V${end + 170}C${n * 1.75} ${end + 90} ${n * 1.1} ${end + 40} ${n} ${end}Z`;
+const hasCollar = !wood || wood === 'plain';
+---
+
+<svg viewBox="-118 -80 236 440" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+  <defs>
+    <linearGradient id={`steel-${id}`}>
+      <stop offset="0" stop-color="#7f858f" /><stop offset=".22" stop-color="#f4f6f8" /><stop offset=".45" stop-color="#c3c8cf" />
+      <stop offset=".8" stop-color="#8a909a" /><stop offset="1" stop-color="#5f656f" />
+    </linearGradient>
+    <linearGradient id={`gloss-${id}`}>
+      <stop offset="0" stop-opacity=".25" /><stop offset=".25" stop-color="#fff" stop-opacity=".36" />
+      <stop offset=".42" stop-color="#fff" stop-opacity=".04" /><stop offset="1" stop-opacity=".42" />
+    </linearGradient>
+    <clipPath id={`hair-${id}`}><path d={d} /></clipPath>
+  </defs>
+  <path d={d} fill={['mop', 'hake', 'ink'].includes(id) ? '#e6d9bd' : '#c99d66'} />
+  <g clip-path={`url(#hair-${id})`} fill="none">
+    <path d={hairs} stroke="#7d5830" stroke-width="2" opacity=".5" />
+    <path d={paint} style="fill: var(--paint)" />
+    <path d={hairs} stroke="#000" stroke-width="2" opacity=".18" />
+    <path d={hairs} stroke="#fff" stroke-width="1.6" opacity=".25" transform="translate(-3 0)" />
+  </g>
+  {hasCollar && <path d={collar} fill={`url(#steel-${id})`} />}
+  {hasCollar && <path d={`M${-w * 0.84 - 1} ${long + 20}H${w * 0.84 + 1}M${-w * 0.78 - 1} ${long + 30}H${w * 0.78 + 1}`} stroke="#5e646e" stroke-width="2.5" opacity=".7" />}
+  <path d={grip} fill={handle} />
+  <path d={grip} fill={`url(#gloss-${id})`} opacity={wood === 'paddle' ? 0.45 : 1} />
+  {wood === 'paddle' && (
+    <path d={Array.from({ length: 13 }, (_, k) => `M${-96 + k * 16} ${long + 8}v16`).join('')} stroke="#6d4a22" stroke-width="4" stroke-linecap="round" />
+  )}
+</svg>

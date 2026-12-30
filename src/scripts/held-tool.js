@@ -4,8 +4,8 @@
 const LEAN = 52; // degrees below the horizontal, toward a right hand
 const LEAN_TOUCH = -128; // up and away, so a finger doesn't cover it
 
-// How far the head and the ferrule run back from the tip.
-const headLength = (tip, r) => 8 + r * (tip.knife ? 2.7 : 1.7);
+// How far the head and the ferrule run back from the tip. long: extra hair, for brushes with more or less of it.
+const headLength = (tip, r) => Math.max(14, 8 + r * (tip.knife ? 2.7 : 1.7) + (tip.long ?? 0));
 /** Where the handle starts, in CSS pixels from the tip. */
 export const cuffEnd = (tip, r) => headLength(tip, r) + 12 + r * 0.7;
 /** A knife's handle is short, unless it has to leave room for a hand. */
@@ -76,7 +76,7 @@ export function heldTool(box) {
       // A flat brush looks narrow when it is turned side on.
       const reach = headLength(tip, r);
       const grip = 2.6 + r * 0.13;
-      const cuff = tip.knife ? 1.2 + r * 0.05 : Math.max(grip, Math.hypot(wide * across, deep * along) * 0.72);
+      const cuff = tip.knife ? 1.2 + r * 0.05 : Math.max(grip, Math.hypot(wide * across, deep * along) * (tip.cuff ?? 0.72));
       const back = [
         [reach, -cuff],
         [reach, cuff],
