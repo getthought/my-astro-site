@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import portrait from '../assets/gabe-portrait.png';
+import EmailMe from '../components/common/EmailMe.astro';
 import Layout from '../layouts/Layout.astro';
 import { personData, websiteData } from '../lib/seo';
 ---
@@ -47,5 +48,21 @@ import { personData, websiteData } from '../lib/seo';
         </p>
       </div>
     </div>
+
+    <section id="work-with-me" class="mt-14 max-w-[60ch] text-lg leading-relaxed">
+      <h2 class="text-3xl">Work with me</h2>
+      <div class="notes mt-4">
+        <p>
+          Have an idea for something you'd like to make? I'd love to hear about it. Maybe it's a website
+          that needs designing or building, a drawing you'd like to see move, or an experiment that
+          doesn't fit anywhere yet.
+        </p>
+        <p>
+          I'm also up for collaborating. If you make art, write code or do something I've never tried,
+          let's see what we could come up with together. Rough ideas are welcome.
+        </p>
+      </div>
+      <div class="mt-6"><EmailMe /></div>
+    </section>
   </section>
 </Layout>
