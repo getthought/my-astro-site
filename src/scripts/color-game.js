@@ -402,6 +402,10 @@ export function mountGame(root, mixer) {
     }
   });
 
+  $('[data-invite-close]').addEventListener('click', () => {
+    invite.hidden = true;
+    mixer.table.querySelector('[data-board]').focus({ preventScroll: true });
+  });
   fillPicker();
   invite.hidden = false;
 

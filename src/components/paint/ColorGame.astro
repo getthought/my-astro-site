@@ -44,6 +44,9 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       <button type="button" class="today" data-daily><i data-daily-swatch></i>Today’s color</button>
     </div>
   </div>
+  <button type="button" class="dismiss" aria-label="Close" title="Close" data-invite-close>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+  </button>
 </section>
 
 <dialog class="picker" aria-labelledby="game-picker" data-game-picker>
@@ -254,6 +257,26 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   .invite h2 {
     font-size: 1.5rem;
     line-height: 1.2;
+  }
+  /* Clear of the button in the corner. */
+  .invite h2 {
+    padding-right: 32px;
+  }
+  .dismiss {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+  }
+  .dismiss:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .dismiss svg {
+    width: 16px;
   }
   .invite p {
     margin-top: 6px;
