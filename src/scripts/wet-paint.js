@@ -559,9 +559,14 @@ export function mountPaint(root) {
     }
     /** A small copy of the whole painting for the map, by way of a corner of the screen's own canvas. */
     function drawMap(sheet) {
-      const { width: w, height: h } = sheet;
+      // Bigger than it needs to be, then shrunk, or thin lines would break up.
+      const { width, height } = sheet,
+        k = Math.min(3, canvas.width / width, canvas.height / height),
+        [w, h] = [Math.round(width * k), Math.round(height * k)],
+        c = sheet.getContext('2d');
       render({ whole: true, size: [w, h] });
-      sheet.getContext('2d').drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, width, height);
       render();
     }
 
@@ -725,6 +730,7 @@ export function mountPaint(root) {
       settled: () => {
         printDetail();
         show();
+        if (touched || page) changed(); // so it comes back to the same place
       },
       drawMap,
       say: (text) => say(text),

@@ -5,7 +5,7 @@
 <div class="zoom" style="-webkit-user-select: none" role="group" aria-label="Zoom" data-zoom>
   <div class="map" tabindex="0" role="application" aria-label="Map of the painting. Drag, or use the arrow keys, to move around." title="Drag to move around" data-zoom-map hidden>
     <canvas></canvas>
-    <span class="frame" data-zoom-frame></span>
+    <span class="frame"></span>
   </div>
   <div class="keys">
     <button type="button" aria-label="Zoom out" title="Zoom out" data-zoom-out hidden>
@@ -57,11 +57,18 @@
     height: 100%;
   }
   /* Everything outside the frame is dimmed. */
+  .map::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgb(23 23 26 / 0.28);
+    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--l) var(--t), var(--r) var(--t), var(--r) var(--b), var(--l) var(--b), var(--l) var(--t));
+  }
   .frame {
     position: absolute;
+    inset: var(--t) calc(100% - var(--r)) calc(100% - var(--b)) var(--l);
     border: 2px solid #fff;
     outline: 1px solid var(--color-ink);
-    box-shadow: 0 0 0 200px rgb(23 23 26 / 0.28);
   }
   .keys {
     display: flex;

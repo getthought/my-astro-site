@@ -20,7 +20,6 @@ export function zoomView({ root, canvas, room, busy, spot, changed, settled, dra
     [zoomIn, zoomOut, whole] = ['in', 'out', 'whole'].map((name) => box.querySelector(`[data-zoom-${name}]`)),
     map = box.querySelector('[data-zoom-map]'),
     sheet = map.querySelector('canvas'),
-    frame = map.querySelector('[data-zoom-frame]'),
     calm = matchMedia('(prefers-reduced-motion: reduce)');
   // x and y are the point of the painting at the top left of the sheet.
   const view = { zoom: 1, x: 0, y: 0 };
@@ -60,7 +59,9 @@ export function zoomView({ root, canvas, room, busy, spot, changed, settled, dra
     box.classList.toggle('close', close);
     zoomIn.disabled = zoom >= MOST;
     whole.textContent = `${Math.round(zoom * 100)}%`;
-    frame.style.cssText = `left:${(view.x / w) * 100}%;top:${(view.y / h) * 100}%;width:${100 / zoom}%;height:${100 / zoom}%`;
+    // The frame's edges on the map.
+    const [left, top] = [(view.x / w) * 100, (view.y / h) * 100];
+    for (const [edge, at] of Object.entries({ l: left, t: top, r: left + 100 / zoom, b: top + 100 / zoom })) map.style.setProperty(`--${edge}`, `${at}%`);
     if (!close) letGo();
   }
 
