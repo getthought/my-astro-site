@@ -932,7 +932,8 @@ export function mountPaint(root) {
         }
       }
       if (e.pointerType === 'touch') {
-        if (penSeen && way() === 'pen') return; // most likely a palm, resting while the pen paints
+        // Most likely a palm, resting while the pen paints. Choosing to turn the brush by finger lets fingers paint again, and so does Reset.
+        if (penInUse && way() !== 'turn') return;
         const first = brushes.size === 1 && [...brushes.values()][0];
         if (first?.finger && !second && way() === 'turn') {
           canvas.setPointerCapture(e.pointerId);
@@ -1620,6 +1621,8 @@ export function mountPaint(root) {
     }
     /** Put the brush back to how it was when the page, or the painter's setup, opened. The color and the painting stay. */
     $('[data-brush-reset]').addEventListener('click', () => {
+      usePen(false);
+      penSeen = false; // the next touch of a pen counts as the first
       setWay('hold');
       angle.turnTo(FIRST_ANGLE);
       const tip = $('input[name="hold"][value="0"]');
