@@ -14,6 +14,10 @@ const piece = ({ image }: SchemaContext) =>
     status: z.enum(['ready', 'in-progress', 'coming-soon']).default('ready'),
     // Position in the home page stream, lowest first.
     order: z.number().default(50),
+    // Catalog number on its home page folder: the year, then its place in the order things were made.
+    catalog: z.string().optional(),
+    // Main colors of the picture, for the color strip in its home page folder.
+    colors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).default([]),
     // Name of a playable demo to run at the top of the page.
     demo: z.enum(['wet-paint', 'paint-mixer', 'brush-explorer']).optional(),
     // Has its own full-screen page in src/pages, with these notes at /notes underneath it.

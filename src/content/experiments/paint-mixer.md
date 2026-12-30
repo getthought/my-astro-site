@@ -5,6 +5,8 @@ summary: Load a palette knife, mix paint on a board and match the colors in famo
 image: ../../assets/pieces/paint-mixer.jpg
 imageAlt: Six swirls of half-mixed paint on gray, from blue and yellow turning green to red and white turning pink
 order: 2
+catalog: "2026.3"
+colors: ["#4c4fa7", "#4cb66a", "#a6bc67", "#ffe558", "#ef702c", "#e45f62", "#721c37"]
 demo: paint-mixer
 app: design
 searchTitle: "Paint mixer: a color matching game with realistic paint"

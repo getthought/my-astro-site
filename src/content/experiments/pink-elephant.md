@@ -5,6 +5,8 @@ summary: An endless painted jungle in the dark, and a flashlight. Find the eleph
 image: ../../assets/pieces/pink-elephant.jpg
 imageAlt: A pink elephant facing you among dark painted jungle leaves, splashed with pink and yellow paint
 order: 0
+catalog: "2026.2"
+colors: ["#17262e", "#3f7f86", "#e3d06d", "#e3a280", "#dc8a9c", "#c3698d"]
 fullscreen: true
 app: game
 searchTitle: "Find the pink elephant: a painted jungle game"
