@@ -242,8 +242,11 @@ export function paintSheet(canvas, paper = '#f7f5ef') {
    * hold: 'broad' and 'edge' follow the stroke. 'slant' stays at 45 degrees, and a function gives an angle that can
    * change on the way, so the width comes from the direction of the stroke. load: how full it is, up to 1.
    * strength: how much pigment is in watery paint, up to 1.
+   * centered: keep whatever part of a slanted brush touches the paper under the hand. Otherwise the middle of the
+   * whole brush is, and a light press marks well to one side.
+   * lag: how much of the brush's own lag to keep, from 0 to 1.
    */
-  function stroke({ id, hex, radius: R, hold = 'broad', watery, load = 1, strength = 1, seed = ++strokes }) {
+  function stroke({ id, hex, radius: R, hold = 'broad', watery, load = 1, strength = 1, centered = false, lag: trailing = 1, seed = ++strokes }) {
     const brush = BRUSHES[id],
       rnd = randomFrom(seed),
       clean = !hex,
@@ -277,6 +280,22 @@ export function paintSheet(canvas, paper = '#f7f5ef') {
       begun = false,
       gone = 0;
 
+    /** The middle of the hairs that reach the paper, in the brush's own measures. */
+    function middle(p) {
+      let u = 0,
+        v = 0,
+        all = 0,
+        first = hairs[0];
+      for (const h of hairs) {
+        if (h.touch < first.touch) first = h;
+        const w = Math.min(1, Math.max(0, (p * 1.06 - h.touch) * 20));
+        u += h.u * w;
+        v += h.v * w;
+        all += w;
+      }
+      return all > 0.01 ? [u / all, v / all] : [first.u, first.v];
+    }
+
     function lay(nx, ny, p, dx, dy) {
       const far = Math.hypot(nx - x, ny - y);
       const want = !brush.flat ? Math.atan2(dy, dx) + Math.PI / 2 : held ? held() : Math.atan2(dy, dx) + (hold === 'edge' ? 0 : Math.PI / 2);
@@ -298,11 +317,12 @@ export function paintSheet(canvas, paper = '#f7f5ef') {
         spread = brush.pointed ? 0.3 + 0.7 * p : 0.88 + 0.12 * p,
         // Hairs mark at right angles to their path.
         sx = -dy,
-        sy = dx;
+        sy = dx,
+        [mu, mv] = centered && brush.slanted ? middle(p) : [0, 0];
       for (const h of hairs) {
         const push = p * 1.06 - h.touch;
-        const px = x + (ax * h.u * spread + bx * h.v * spread * deep) * R,
-          py = y + (ay * h.u * spread + by * h.v * spread * deep) * R;
+        const px = x + (ax * (h.u - mu) + bx * (h.v - mv) * deep) * spread * R,
+          py = y + (ay * (h.u - mu) + by * (h.v - mv) * deep) * spread * R;
         // The rounded end of a filbert starts a stroke as round as it finishes one.
         if (push <= 0 || (brush.oval && gone < h.v * R * 1.7 * deep)) {
           h.down = false;
@@ -387,7 +407,7 @@ export function paintSheet(canvas, paper = '#f7f5ef') {
         for (let i = 1; i <= n; i++) {
           hx = fx + ((tx - fx) * i) / n;
           hy = fy + ((ty - fy) * i) / n;
-          const lag = brush.lag * Math.min(1, R / brush.half),
+          const lag = trailing * brush.lag * Math.min(1, R / brush.half),
             ox = hx - x,
             oy = hy - y,
             off = Math.hypot(ox, oy);

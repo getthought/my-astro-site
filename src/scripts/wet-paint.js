@@ -962,6 +962,7 @@ export function mountPaint(root) {
       Object.assign(b, { zoom: view.zoom, gone: 0, before: resting });
       if (way() === 'pen' && e.pointerType === 'pen') angle.lean(e, 1);
       if (way()) b.degrees = angle.degrees;
+      if (e.pointerType === 'pen') b.tip = { ...b.tip, trail: 0 }; // its own point shows where the paint should be
       b.finger = e.pointerType === 'touch' && { x: e.clientX, y: e.clientY };
       b.press = b.pressed = pressure(e, 0) * 0.25;
       Object.assign(b, { time: e.timeStamp, speed: 0, vx: 0, vy: 0 });
