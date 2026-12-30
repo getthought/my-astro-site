@@ -47,6 +47,8 @@ export function standing(kept, paintings, today) {
     rank, // -1 before the first star
     title: TITLES[rank] ?? null,
     next: next ? { ...next, left: need(next) - stars } : null,
+    // How far along the way from this title to the next, from 0 to 1.
+    full: next ? (stars - (rank < 0 ? 0 : need(TITLES[rank]))) / (need(next) - (rank < 0 ? 0 : need(TITLES[rank]))) : 1,
     colors: best.flat().filter(Boolean).length + Object.keys(kept.days).length,
     paintings: paintings.filter(({ key, colors }) => paintingTitle(kept.best[key], colors.length)).length,
     streak: kept.streak && kept.streak.last >= today - 1 ? kept.streak.days : 0, // still alive until today's is missed

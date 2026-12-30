@@ -25,7 +25,10 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
       <p class="palette-note" data-palette-note></p>
       <button type="button" class="match-button" data-own-edit hidden>Edit<span class="wide">&nbsp;paints</span></button>
       <button type="button" class="match-button" aria-expanded="false" aria-controls="mixer-match" data-match>Match<span class="wide">&nbsp;a color</span></button>
-      <button type="button" class="match-button play" data-play><span class="wide">Color games</span><span class="slim">Games</span></button>
+      <button type="button" class="match-button play" data-play>
+        <span class="wide">Color games</span><span class="slim">Games</span>
+        <small data-play-title>Earn a title</small>
+      </button>
     </div>
     <div class="paints" role="group" aria-label="Paints. Each press loads one part onto the knife." data-tubes></div>
     <template data-tube-card>
@@ -235,7 +238,12 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   .match-button {
     flex: none;
   }
+  .play small {
+    display: block;
+    font-size: 0.8125rem;
+  }
   .play {
+    line-height: 1.15;
     background-color: var(--color-ink);
     color: #fff;
   }
@@ -247,7 +255,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   }
   /* A game takes the place of the bar and puts its painting beside the board. */
   .table:has(> :global(.game:not([hidden]))) {
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-columns: 18rem minmax(0, 1fr);
   }
   .table:has(> :global(.game:not([hidden]))) .bar {
@@ -1086,9 +1094,9 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   }
   @media (max-width: 720px) {
     .table:has(> :global(.game:not([hidden]))) {
-      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-rows: auto auto auto minmax(0, 1fr);
       grid-template-columns: minmax(0, 1fr);
-      min-height: 32rem;
+      min-height: 35rem;
     }
     .table:has(> :global(.game:not([hidden]))) :is(.paints, .board) {
       grid-column: 1;

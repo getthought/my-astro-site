@@ -471,14 +471,14 @@ export function mountMixer(root) {
     matchButton.focus({ preventScroll: true });
   }
 
-  matchButton.addEventListener('click', () => {
-    if (!matchPanel.hidden) return closePicker();
+  function openPicker() {
     if (!tintPanel.hidden) openTints(false);
     game.begin();
     matchPanel.hidden = false;
     matchButton.setAttribute('aria-expanded', 'true');
     picker.open();
-  });
+  }
+  matchButton.addEventListener('click', () => (matchPanel.hidden ? openPicker() : closePicker()));
   $('[data-match-close]').addEventListener('click', closePicker);
 
   // A random color is a real mix of two or three paints on offer, so it can always be matched.
@@ -787,6 +787,7 @@ export function mountMixer(root) {
     calm,
     dab,
     aim,
+    matchOne: openPicker,
     refresh,
     usePalette(id) {
       if (!matchPanel.hidden) matchPanel.hidden = true;
