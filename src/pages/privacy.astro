@@ -1,0 +1,93 @@
+---
+// Everything here describes what the code does. If worker/, player.js, a stored item or a Cloudflare setting changes, check this page too.
+import EmailMe from '../components/common/EmailMe.astro';
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Privacy"
+  description="What getthought.com remembers about you, where it's kept and how to have it removed."
+>
+  <section class="mx-auto max-w-5xl px-6 py-10 sm:px-8">
+    <h1 class="text-5xl">Privacy</h1>
+    <div class="notes mt-8 max-w-[60ch] text-lg leading-relaxed">
+      <p>
+        You can look around, paint and play without an account. I never ask for your real name, and there are no
+        ads or ad trackers here. This page covers what the site does remember.
+      </p>
+
+      <h2>If you play the color games</h2>
+      <p>
+        The first time you match a color in the <a href="/experiments/paint-mixer/">paint mixer</a>, the site
+        creates a player for you and sets a cookie, so your stars are there next time. The cookie holds a random
+        code. It lasts up to 400 days, and visiting the paint mixer starts that count again.
+      </p>
+      <p>These are kept in the site's database, which is hosted by Cloudflare:</p>
+      <ul>
+        <li>your results for each color: stars, parts of paint, tries, time taken and when you matched it</li>
+        <li>your daily streak, and when your player was created</li>
+        <li>your nickname, if you pick one</li>
+      </ul>
+      <p>
+        If you join the leaderboard, anyone can see your nickname and that day's stars, tries and time. Pick a
+        nickname you're happy to have in public.
+      </p>
+
+      <h2>If you save your progress</h2>
+      <p>
+        “Save my progress” makes a passkey, which you unlock with Face ID, a fingerprint or your screen lock. Your
+        face, fingerprint and screen lock code are never sent to this site. The database keeps only the public half
+        of the passkey and a few technical details, so it can recognize you when you sign in.
+      </p>
+
+      <h2>What stays in your browser</h2>
+      <ul>
+        <li>
+          Your paintings, and any photo you turn into a sketch. They aren't uploaded. A painting in progress may be
+          kept in your browser so it survives a reload.
+        </li>
+        <li>Your saved paint mixes, your own palette and your sound setting.</li>
+        <li>A copy of your stars and nickname.</li>
+      </ul>
+      <p>
+        Clearing this site's data in your browser removes all of these, and the cookie too. It doesn't delete your
+        player from the database.
+      </p>
+
+      <h2>What Cloudflare does</h2>
+      <p>
+        Cloudflare runs the servers behind this site, so it handles your IP address and the usual details a browser
+        sends with every visit. It also does two other jobs here:
+      </p>
+      <ul>
+        <li>
+          It counts visits. I can see things like which pages were viewed, the country, the type of device and
+          browser, and the site a visitor came from. The counting doesn't use cookies.
+        </li>
+        <li>
+          It keeps bots out, and may set cookies of its own to do that. When you pick your first nickname, it also
+          checks that you're a person.
+        </li>
+      </ul>
+      <p>
+        The game uses your IP address to stop floods of requests, and doesn't save it in the database. You can read
+        <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a> for its side of things.
+      </p>
+
+      <h2>Having your data removed</h2>
+      <p>
+        To do it yourself, open the leaderboard in the paint mixer and press “Delete my player”. That deletes your
+        nickname, scores, saved progress and passkey details from the database. The button appears once you have a
+        nickname. Database backups can hold the old data for up to 7 more days. Your player isn't deleted
+        automatically, so it stays until you or I delete it.
+      </p>
+      <p>
+        You can also email me and I'll delete it for you. Tell me your nickname, because it's the only way I can
+        tell which player is yours. If you write, I'll have your email address and whatever you put in the message.
+      </p>
+      <div class="mt-6"><EmailMe /></div>
+
+      <p class="text-base text-muted">Last updated December 30, 2026.</p>
+    </div>
+  </section>
+</Layout>
