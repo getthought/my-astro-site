@@ -1,17 +1,20 @@
 // The mixer's color games: match five colors from a painting with its painter's paints, or one color a day.
 // Results stay in this browser. The mixer passes in what a game needs from it, and asks it what to say.
 import { mountReveal } from './color-reveal.js';
+import { MOST, better, paintingTitle, standing, starsIn } from './mixer-titles.js';
 import { TUBES, compare, fromCode, inWords, nextPart } from './pigment.js';
+import { SITE } from './places.js';
+import { mountShareCard } from './share-card.js';
 
 const STORE = 'getthought-color-games';
 const FIRST_DAY = Date.UTC(2026, 11, 29) / 864e5; // daily color 1
-const MOST = 3; // stars for one color
 const TRAIL = 12; // squares in a shared result
 
 const sum = (list) => list.reduce((total, v) => total + v, 0);
 const partsOf = (recipe) => sum(fromCode(recipe));
 const inParts = (n) => `${n} ${n === 1 ? 'part' : 'parts'}`;
 const starText = (n) => '★'.repeat(n) + '☆'.repeat(MOST - n);
+const PAGE = `${SITE}/experiments/paint-mixer/`;
 const inStars = (n) => `${n} ${n === 1 ? 'star' : 'stars'}`;
 
 /** Today's number by the visitor's own calendar, so the color changes at their midnight. */
@@ -20,13 +23,25 @@ function today() {
   return Math.max(1, Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5 - FIRST_DAY + 1);
 }
 
+/**
+ * What this browser remembers. A result is { stars, parts, tries, ms, when }, though older ones only have the first two.
+ *   paintings: the results so far for each painting being matched, cleared by starting it over
+ *   effort: the tries and time spent on each of those colors, as { tries, ms }
+ *   best: the best result ever for each color, which is what titles are worked out from
+ *   day: today's color as it stands. days: the result for every daily color matched. streak: { last, days }
+ */
 function read() {
+  let kept = {};
   try {
-    const kept = JSON.parse(localStorage.getItem(STORE));
-    return { paintings: kept.paintings ?? {}, day: kept.day ?? null, streak: kept.streak ?? null };
+    kept = JSON.parse(localStorage.getItem(STORE)) ?? {};
   } catch {
-    return { paintings: {}, day: null, streak: null }; // nothing kept yet, or nothing readable
+    // nothing readable
   }
+  const { paintings = {}, effort = {}, day = null, streak = null } = kept;
+  // Visitors who played before titles start with what they had.
+  const best = kept.best ?? structuredClone(paintings);
+  const days = kept.days ?? (day?.stars ? { [day.n]: { stars: day.stars, parts: day.parts } } : {});
+  return { paintings, effort, best, day, days, streak };
 }
 
 /** Three for the shortest recipe, two for up to half as many parts again, and a hint costs one. */
@@ -36,7 +51,7 @@ function starsFor(parts, best, hinted) {
 }
 
 /**
- * mixer has { table, calm, usePalette(id), restorePalette(), aim(rgb or null), clean(), refresh() }.
+ * mixer has { table, calm, dab, usePalette(id), restorePalette(), aim(rgb or null), clean(), refresh() }.
  * Returns what the mixer calls as the visitor works.
  */
 export function mountGame(root, mixer) {
@@ -64,6 +79,9 @@ export function mountGame(root, mixer) {
   let retrying = false; // having another go at a matched color
   let trail = [];
   let lastTry = '';
+  let live = false; // working on a color, so tries and time count
+  let since = null; // when the clock last started, or null while it is stopped
+  const openCard = mountShareCard($('[data-card-dialog]'), mixer.dab);
 
   function keep() {
     try {
@@ -78,8 +96,59 @@ export function mountGame(root, mixer) {
   const over = () => round.results.every(Boolean);
   const resultsOf = (painting) => painting.colors.map((_, i) => kept.paintings[painting.key]?.[i] ?? null);
 
+  const effort = () => (round.effort[at] ??= { tries: 0, ms: 0 });
+  /** Add up the time so far, and carry on counting if the visitor is working on a color with the page in view. */
+  function clock(on = live) {
+    const now = performance.now();
+    if (since !== null) effort().ms += Math.round(now - since);
+    live = on;
+    since = live && !document.hidden ? now : null;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!round) return;
+    clock();
+    if (document.hidden) keep();
+  });
+  // Another tab may be playing too. Take in what it saved, so that saving here doesn't undo it.
+  addEventListener('storage', (event) => {
+    if (event.key !== STORE) return;
+    kept = read();
+    if (picker.open) fillPicker();
+    if (!round) return;
+    if (round.day) {
+      if (kept.day?.n !== round.day) return;
+      round.effort = kept.day.effort ??= [];
+      trail = [...kept.day.trail];
+      round.results = [kept.day.stars ? { stars: kept.day.stars, parts: kept.day.parts } : null];
+    } else {
+      round.effort = kept.effort[round.key] ??= [];
+      round.results = resultsOf(round.painting);
+    }
+    showList();
+    mixer.refresh();
+  });
+  const now = () => standing(kept, paintings, today());
+
   // ---- Choosing a game -----------------------------------------------------
+  function fillStanding() {
+    const { stars, all, title, next, colors, paintings: matched, streak } = now();
+    const box = $('[data-standing]');
+    box.hidden = !title && !colors;
+    $('[data-standing-share]').hidden = !title;
+    $('[data-standing-title]').textContent = title?.name ?? 'No title yet';
+    $('[data-standing-next]').textContent = !next
+      ? 'The top title.'
+      : title
+        ? `${next.left} more ${next.left === 1 ? 'star' : 'stars'} to ${next.name}.`
+        : `Match a color from a painting to become ${next.article} ${next.name}.`;
+    $('[data-standing-bar]').style.setProperty('--full', stars / all);
+    $('[data-total-stars]').textContent = `${stars} of ${all}`;
+    $('[data-total-colors]').textContent = colors;
+    $('[data-total-paintings]').textContent = `${matched} of ${paintings.length}`;
+    $('[data-total-streak]').textContent = `${streak} ${streak === 1 ? 'day' : 'days'}`;
+  }
   function fillPicker() {
+    fillStanding();
     const n = today();
     const color = daily[(n - 1) % daily.length];
     const done = kept.day?.n === n && kept.day.stars;
@@ -92,11 +161,15 @@ export function mountGame(root, mixer) {
       const painting = paintings.find(({ key }) => key === button.dataset.painting);
       const results = resultsOf(painting).filter(Boolean);
       button.style.setProperty('--gray', 1 - results.length / painting.colors.length);
-      button.querySelector('[data-progress]').textContent = !results.length
-        ? ''
-        : results.length < painting.colors.length
-          ? `${results.length} of ${painting.colors.length} colors`
-          : `${sum(results.map(({ stars }) => stars))} of ${MOST * painting.colors.length} stars`;
+      const title = paintingTitle(kept.best[painting.key], painting.colors.length);
+      const all = painting.colors.length;
+      button.querySelector('[data-painting-title]').textContent = title ?? '';
+      button.querySelector('[data-progress]').textContent =
+        results.length && results.length < all
+          ? `${results.length} of ${all} colors`
+          : title
+            ? `${starsIn(kept.best[painting.key])} of ${MOST * all} stars`
+            : '';
     }
   }
   function openPicker() {
@@ -116,7 +189,7 @@ export function mountGame(root, mixer) {
       picker.close();
       start('daily');
     });
-  for (const dialog of [picker, won]) {
+  for (const dialog of [picker, won, $('[data-card-dialog]')]) {
     dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
     // Escape closes the dialog. Keep it from also emptying the knife.
@@ -126,6 +199,8 @@ export function mountGame(root, mixer) {
   // ---- Playing -------------------------------------------------------------
   /** Start a painting by its key, or 'daily'. Returns false if there is no such game. */
   function start(key) {
+    clock(false);
+    since = null;
     if (key === 'daily') {
       const n = today();
       const one = daily[(n - 1) % daily.length];
@@ -137,12 +212,13 @@ export function mountGame(root, mixer) {
         colors: [{ ...one, name: 'Today’s color' }],
         results: [kept.day.stars ? { stars: kept.day.stars, parts: kept.day.parts } : null],
       };
+      round.effort = kept.day.effort ??= [];
       trail = [...kept.day.trail];
       hinted = [kept.day.hinted];
     } else {
       const painting = paintings.find((one) => one.key === key);
       if (!painting) return false;
-      round = { key, painting, colors: painting.colors, results: resultsOf(painting) };
+      round = { key, painting, colors: painting.colors, results: resultsOf(painting), effort: (kept.effort[key] ??= []) };
       hinted = [];
     }
     at = 0;
@@ -178,7 +254,9 @@ export function mountGame(root, mixer) {
   }
 
   function pick(i) {
+    clock(false);
     at = i;
+    clock(!round.results[at]);
     lastTry = '';
     retrying = false;
     zoom(false);
@@ -199,6 +277,8 @@ export function mountGame(root, mixer) {
 
   function leave() {
     if (!round) return;
+    clock(false);
+    keep();
     round = just = null;
     zoom(false);
     panel.hidden = true;
@@ -226,10 +306,12 @@ export function mountGame(root, mixer) {
     const { score, matched: hit } = compare(pile.amounts, color().rgb);
     const parts = Math.max(1, Math.round(sum(pile.amounts)));
     const code = `${parts} ${pile.hex}`;
-    if (round.day && !round.results[0] && (hit || !moving) && code !== lastTry) {
+    if (live && (hit || !moving) && code !== lastTry) {
       lastTry = code;
-      trail.push(hit ? '🟩' : score >= 88 ? '🟨' : score >= 72 ? '🟧' : '⬜');
-      kept.day.trail = trail;
+      effort().tries++;
+      if (round.day) trail.push(hit ? '🟩' : score >= 88 ? '🟨' : score >= 72 ? '🟧' : '⬜');
+      if (round.day) kept.day.trail = trail;
+      clock();
       keep();
     }
     if (!hit) {
@@ -241,16 +323,26 @@ export function mountGame(root, mixer) {
     if (round.day && before) return; // the first match of the day is the one that counts
     const stars = starsFor(parts, partsOf(color().recipe), hinted[at]);
     just = { stars, parts, score };
+    clock(false);
+    const result = { stars, parts, ...effort(), when: Date.now() };
     retrying = false;
     if (!before || stars > before.stars || (stars === before.stars && parts < before.parts)) {
-      round.results[at] = { stars, parts };
+      round.results[at] = result;
       if (round.day) {
         const run = kept.streak?.last === round.day - 1 ? kept.streak.days + 1 : 1;
         kept.streak = { last: round.day, days: run };
-        kept.day = { n: round.day, trail, hinted: !!hinted[0], stars, parts };
+        kept.day = { n: round.day, trail, hinted: !!hinted[0], stars, parts, effort: round.effort };
+        kept.days[round.day] = result;
       } else kept.paintings[round.key] = round.results;
-      keep();
     }
+    if (!round.day) {
+      const { rank } = now();
+      const best = (kept.best[round.key] ??= []);
+      best[at] = better(best[at], result);
+      const after = now();
+      if (after.rank > rank) round.promoted = just.promoted = after;
+    }
+    keep();
     showList();
     splash();
     if (narrow.matches && !before) zoom(true);
@@ -285,6 +377,8 @@ export function mountGame(root, mixer) {
     }
   }
 
+  const named = ({ article, name }) => `${article} ${name}`;
+
   // ---- What to say ---------------------------------------------------------
   /** The line under the board, given the score line the mixer would show. Also sets the game's buttons. */
   function line(usual, hasPile) {
@@ -293,7 +387,9 @@ export function mountGame(root, mixer) {
     resting = showing;
     nextButton.hidden = !result || !!round.day;
     againButton.hidden = !showing || !!round.day || result.stars === MOST;
-    shareButton.hidden = !result || !round.day;
+    // The first title comes with the first match, which is a little early to be asked to share.
+    shareButton.hidden = round?.day ? !result : !(just?.promoted?.rank > 0);
+    shareButton.textContent = round?.day ? 'Share result' : 'Share your title';
     goal.hidden = !round || showing || (!!round.day && !!result);
     if (!round) return usual;
     const best = partsOf(color().recipe);
@@ -304,7 +400,8 @@ export function mountGame(root, mixer) {
     const tomorrow = round.day ? `${kept.streak?.days > 1 ? ` ${kept.streak.days} days in a row.` : ''} A new color comes tomorrow.` : '';
     // Only a painting can be played again, so only there does it help to know what three stars take.
     const more = stars === MOST || round.day ? '' : ` Three takes ${inParts(best)} or fewer${hinted[at] || parts <= best ? ' and no hints' : ''}.`;
-    return `${just ? `${just.score}% match` : 'Matched'} in ${inParts(parts)}, ${starText(stars)}.${more}${tomorrow}`;
+    const promoted = just?.promoted ? ` You’re ${named(just.promoted.title)} now.` : '';
+    return `${just ? `${just.score}% match` : 'Matched'} in ${inParts(parts)}, ${starText(stars)}.${promoted}${more}${tomorrow}`;
   }
 
   /** A paint to add, from a recipe that is known to work, or what to do if the pile can't get there. */
@@ -344,6 +441,7 @@ export function mountGame(root, mixer) {
     just = null;
     hinted[at] = false;
     retrying = true;
+    clock(true);
     mixer.clean();
     zoom(false);
     mixer.refresh();
@@ -356,7 +454,13 @@ export function mountGame(root, mixer) {
     picture.src = painting.picture;
     picture.alt = painting.alt;
     won.querySelector('[data-won-name]').textContent = painting.name;
-    won.querySelector('[data-won-stars]').textContent = `${sum(results.map(({ stars }) => stars))} of ${MOST * colors.length} stars`;
+    const stars = starsIn(results),
+      all = MOST * colors.length;
+    won.querySelector('[data-won-title]').textContent = paintingTitle(results, colors.length);
+    won.querySelector('[data-won-stars]').textContent = `${stars} of ${all} stars.${stars < all ? ` ${all - stars} more ${all - stars === 1 ? 'makes' : 'make'} it a Masterpiece.` : ''}`;
+    const rise = won.querySelector('[data-won-rise]');
+    rise.hidden = !round.promoted;
+    if (round.promoted) rise.textContent = `You’re ${named(round.promoted.title)} now.`;
     const credit = won.querySelector('[data-won-credit]');
     credit.href = painting.source;
     credit.textContent = `Public domain, ${painting.credit}`;
@@ -375,32 +479,61 @@ export function mountGame(root, mixer) {
   won.querySelector('[data-won-again]').addEventListener('click', () => {
     won.close();
     delete kept.paintings[round.key];
+    delete kept.effort[round.key]; // the best results and the titles stay
     keep();
     start(round.key);
   });
 
-  // ---- Sharing the day's result --------------------------------------------
-  shareButton.addEventListener('click', async () => {
+  // ---- Sharing -------------------------------------------------------------
+  function shareTitle() {
+    const { title, stars, all, colors } = now();
+    openCard({
+      heading: `You’re ${named(title)}`,
+      title: title.name,
+      line: `${stars} of ${all} stars for matching colors in famous paintings`,
+      chart: paintings.map(({ key, colors }) => colors.map(({ recipe }, i) => (kept.best[key]?.[i] ? fromCode(recipe) : null))),
+      alt: `${title.name}, ${stars} of ${all} stars, above a dab of paint for each color matched`,
+      file: `paint-mixer-${title.name.toLowerCase().replaceAll(' ', '-')}.png`,
+      text: `I’m ${named(title)} in the paint mixer: ${colors} ${colors === 1 ? 'color' : 'colors'} matched and ${stars} of ${all} stars. What title can you get?`,
+      link: PAGE,
+    });
+  }
+  function sharePainting() {
+    const { painting, results, colors, key } = round;
+    const title = paintingTitle(results, colors.length);
+    const score = `${starsIn(results)} of ${MOST * colors.length} stars`;
+    openCard({
+      heading: `Share your ${title === 'Finished' ? 'finished painting' : title}`,
+      title,
+      line: `${painting.name}, ${score}`,
+      picture: painting.picture,
+      results: colors.map(({ recipe }, i) => ({ amounts: fromCode(recipe), stars: results[i].stars })),
+      alt: `${title}: ${painting.name}, ${score}, with a dab of each color`,
+      file: `paint-mixer-${key.replace('/', '-')}.png`,
+      text: `I matched five colors from ${painting.name} with ${painting.whose} paints and got ${score}. Can you beat that?`,
+      link: `${PAGE}#game=${key}`,
+    });
+  }
+  function shareDay() {
     const { n, stars, parts, trail } = kept.day;
-    const squares = trail.length > TRAIL ? `…${trail.slice(-TRAIL).join('')}` : trail.join('');
-    const text = `Getthought daily color ${n}\n${starText(stars)} ${inParts(parts)}\n${squares}\n${location.origin}${location.pathname}#daily`;
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      try {
-        await navigator.share({ text });
-      } catch {
-        // Closing the share menu lands here too.
-      }
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      shareButton.textContent = 'Copied';
-      setTimeout(() => (shareButton.textContent = 'Share result'), 2000);
-    } catch {
-      goal.hidden = false;
-      goal.textContent = text;
-    }
-  });
+    const last = trail.slice(-TRAIL);
+    const text = `Getthought daily color ${n}\n${starText(stars)} ${inParts(parts)}\n${trail.length > TRAIL ? '…' : ''}${last.join('')}`;
+    const link = `${PAGE}#daily`;
+    openCard({
+      heading: 'Share today’s result',
+      title: `Daily color ${n}`,
+      line: `Matched in ${inParts(parts)}`,
+      daily: { amounts: fromCode(round.colors[0].recipe), stars, trail: last },
+      alt: `Daily color ${n}, matched in ${inParts(parts)} for ${inStars(stars)}`,
+      file: `daily-color-${n}.png`,
+      text,
+      link,
+      copyText: `${text}\n${link}`,
+    });
+  }
+  shareButton.addEventListener('click', () => (round?.day ? shareDay() : shareTitle()));
+  won.querySelector('[data-won-share]').addEventListener('click', sharePainting);
+  $('[data-standing-share]').addEventListener('click', shareTitle);
 
   $('[data-invite-close]').addEventListener('click', () => {
     invite.hidden = true;
@@ -412,7 +545,11 @@ export function mountGame(root, mixer) {
   return {
     start,
     /** Once there is paint about, the invitation makes way. The button in the bar stays. */
-    begin: () => (invite.hidden = true),
+    begin() {
+      invite.hidden = true;
+      // Fresh paint on a color that is already matched is another go at it.
+      if (round && !live && !(round.day && round.results[0])) clock(true);
+    },
     leave,
     check,
     line,

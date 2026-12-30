@@ -28,9 +28,9 @@ const PRESS = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** A single dab of paint drawn on its own small canvas. */
-function dab(canvas, amounts, width, height, seed) {
+function dab(canvas, amounts, width, height, seed, scale = 1) {
   const cell = 0.75;
-  const board = new Board(Math.round(width / cell), Math.round(height / cell), cell);
+  const board = new Board(Math.round(width / cell), Math.round(height / cell), cell, scale);
   canvas.width = board.width;
   canvas.height = board.height;
   board.drop(board.width / 2, board.height / 2, amounts, seed);
@@ -785,6 +785,7 @@ export function mountMixer(root) {
   game = mountGame(root, {
     table,
     calm,
+    dab,
     aim,
     refresh,
     usePalette(id) {

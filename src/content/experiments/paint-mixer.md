@@ -20,6 +20,7 @@ You learn to mix paint by mixing paint. Color charts tell you the answer, so thi
 
 - **Match a painting.** Open Color games and pick one of 15 paintings by Van Gogh, Monet, Zorn, Rembrandt or Leonardo. You get that painter's paints and five colors from the picture. It starts in gray, and each color you match comes back.
 - **Use less paint.** Each color can earn three stars, and the fewest parts win. A hint costs one.
+- **Earn a title.** Stars take you from Apprentice to Old Master, and a painting with all 15 is a Masterpiece. Each title comes with a picture to share.
 - **The daily color.** One color a day, the same for everyone, with a result you can share.
 - **Match the elephant.** Choose Match a color, pick a pink from the painting, and see how close you can get. Your own photos work too.
 - **Two greens.** Mix lemon yellow with cerulean, then cadmium yellow with ultramarine. One is bright and the other is olive.
