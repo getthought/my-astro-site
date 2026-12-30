@@ -283,6 +283,10 @@ export function mountMixer(root) {
       pile = next;
     } else if (!drag) pile = null;
     game?.check(pile, !!drag);
+    if (game && !game.playing()) {
+      const result = target && pile?.settled && compare(pile.amounts, target);
+      game.single(result?.matched ? { rgb: target, score: result.score, parts: sum(pile.parts), code: toCode(pile.parts), recipe: describe(pile.parts) } : null);
+    }
     refresh();
   }
 
@@ -492,6 +496,7 @@ export function mountMixer(root) {
   });
 
   stopButton.addEventListener('click', () => {
+    game.begin(); // a match still showing goes too
     target = null;
     picker.forget();
     matchPanel.hidden = true;

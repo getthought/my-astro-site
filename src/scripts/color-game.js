@@ -105,7 +105,11 @@ export function mountGame(root, mixer) {
       if (kept.day?.n === day) kept.day.sent = true;
       keep();
     },
-    changed: () => fillPicker(),
+    changed() {
+      fillPicker();
+      if (round && !board.player()) round.place = null;
+      if (round?.day && !award.hidden) showPlace();
+    },
   });
   const openCard = mountShareCard($('[data-card-dialog]'), mixer.dab);
 
@@ -404,9 +408,11 @@ export function mountGame(root, mixer) {
 
   /** Look at a pile the visitor has finished moving. */
   function check(pile, moving) {
-    if (!round || !pile?.settled) return;
+    if (!round) return;
+    if (!pile) award.hidden = true; // wiped away
+    if (!pile?.settled) return;
     const { score, matched: hit } = compare(pile.amounts, color().rgb);
-    const parts = Math.max(1, Math.round(sum(pile.amounts)));
+    const parts = Math.max(pile.kinds, Math.round(sum(pile.amounts))); // a piece torn off a pile can hold less than a load of each
     const code = `${parts} ${pile.hex}`;
     if (live && (hit || !moving) && code !== lastTry) {
       lastTry = code;
@@ -452,75 +458,132 @@ export function mountGame(root, mixer) {
     showAward();
     board.sync();
     showList();
-    splash();
-    if (narrow.matches && !before) zoom(true);
-    // The button for the next color can be below the fold on a phone.
-    if (narrow.matches) requestAnimationFrame(() => root.querySelector('.readout').scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }
 
-  /** What the match was worth, over the board until the visitor moves on. */
-  function showAward() {
-    $('[data-award-board]').hidden = !round.day;
-    if (round.day) return showDayAward();
-    award.hidden = !just.gained;
-    if (!just.gained) return;
-    const status = now();
-    const earned = `+${inStars(just.gained)}`;
-    $('[data-award-title]').textContent = just.promoted ? `You’re ${named(status.title)}` : earned;
-    $('[data-award-note]').textContent = `${just.promoted ? `${earned}. ` : ''}${nextLine(status)}${saves ? ' Saved.' : ''}`;
-    // The first title comes with the first match, which is a little early to be asked to share.
-    $('[data-award-share]').hidden = !just.promoted || !status.rank;
-  }
+  // ---- The match -----------------------------------------------------------
+  let share = null; // what the match's Share button does
+  let main = null; // and its main button
+  let shownAt = 0;
+  const awardMain = $('[data-award-main]'),
+    awardShare = $('[data-award-share]'),
+    awardNote = $('[data-award-note]');
 
-  /** The day's match, with a place on the board or a way onto it. */
-  async function showDayAward() {
-    const { day } = round;
-    const title = $('[data-award-title]'),
-      note = $('[data-award-note]'),
-      button = $('[data-award-board]');
-    $('[data-award-share]').hidden = true;
+  /** Flood the board with the matched color, and say what comes next. */
+  function announce({ rgb, stars, result, note, next, onNext, shareLabel, onShare, again }) {
+    award.style.setProperty('--match', `rgb(${rgb})`);
+    const row = $('[data-award-stars]');
+    row.hidden = !stars;
+    row.setAttribute('aria-label', `${stars} of ${MOST} stars`);
+    [...row.children].forEach((star, i) => {
+      star.classList.toggle('lit', i < stars);
+      star.style.setProperty('--i', i);
+    });
+    $('[data-award-result]').textContent = result;
+    awardNote.textContent = note;
+    awardMain.textContent = next;
+    awardShare.textContent = shareLabel;
+    main = onNext;
+    share = onShare;
+    $('[data-award-again]').hidden = !again;
     award.hidden = false;
-    title.textContent = 'You matched today’s color';
-    button.textContent = board.player() ? 'See the board' : 'Join today’s board';
-    note.textContent = board.player() ? 'Putting you on the board…' : 'Pick a nickname to see how you compare.';
-    if (!board.player()) return;
-    let place = null,
-      trouble = '';
+    shownAt = performance.now();
+    if (narrow.matches) award.scrollIntoView({ block: 'nearest', behavior: mixer.calm.matches ? 'auto' : 'smooth' });
+    // Someone mixing with the keyboard is taken to the button. A mouse or finger is still on the board.
+    if (mixer.table.querySelector('[data-board]').matches(':focus-visible')) awardMain.focus({ preventScroll: true });
+  }
+  // The match can come in the middle of a stroke, so a press meant for the paint doesn't count here.
+  award.addEventListener(
+    'click',
+    (event) => {
+      if (performance.now() - shownAt < 600) event.stopPropagation();
+    },
+    true,
+  );
+  const dismiss = () => {
+    award.hidden = true;
+    mixer.table.querySelector('[data-board]').focus({ preventScroll: true });
+  };
+  award.addEventListener('click', (event) => event.target === award && dismiss());
+  award.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation(); // Escape also empties the knife
+    dismiss();
+  });
+  $('[data-award-close]').addEventListener('click', dismiss);
+  awardMain.addEventListener('click', () => main());
+  awardShare.addEventListener('click', () => share());
+  $('[data-award-again]').addEventListener('click', () => againButton.click());
+
+  function showAward() {
+    const { stars, parts, score } = just;
+    const match = { rgb: color().rgb, stars, result: `${score}% match in ${inParts(parts)}` };
+    if (round.day) {
+      announce({ ...match, note: '', next: '', shareLabel: 'Share it', onShare: shareDay, onNext: () => board.open(!board.player()) });
+      return showPlace();
+    }
+    const status = now();
+    const earned = just.gained ? `+${inStars(just.gained)}. ` : '';
+    announce({
+      ...match,
+      note: `${just.promoted ? `You’re ${named(status.title)} now. ` : ''}${earned}${nextLine(status)}${saves ? ' Saved.' : ''}`,
+      next: over() ? 'See the painting' : 'Next color',
+      onNext: () => nextButton.click(),
+      // The first title comes with the first match, so that one offers the color instead.
+      ...(just.promoted && status.rank ? { shareLabel: 'Share your title', onShare: shareTitle } : { shareLabel: 'Share it', onShare: shareColor }),
+      again: stars < MOST,
+    });
+  }
+
+  /** The day's match on the leaderboard, or a way onto it. */
+  async function showPlace() {
+    const { day } = round;
+    awardMain.textContent = board.player() ? 'See the leaderboard' : 'Add it to the leaderboard';
+    if (!board.player()) {
+      awardNote.textContent = 'Pick a nickname to put it on today’s leaderboard, or share it with a friend.';
+      return;
+    }
+    if (!round.place) awardNote.textContent = 'Putting it on the leaderboard…';
+    let trouble = '';
     try {
-      place = (await board.send())?.you;
+      const place = (await board.send())?.you?.rank;
+      if (round?.day === day) round.place = place ?? round.place;
     } catch (error) {
       trouble = error.message;
     }
     if (round?.day !== day || award.hidden) return;
-    if (place) title.textContent = `You’re ${ordinal(place.rank)} today`;
-    note.textContent = trouble || 'The board stays open until the day ends.';
+    awardNote.textContent = trouble || (round.place ? `You’re ${ordinal(round.place)} on today’s leaderboard.` : 'It’s on today’s leaderboard.');
   }
 
-  /** Drops of the matched color fly off the board. */
-  function splash() {
-    if (mixer.calm.matches) return;
-    const box = mixer.table.getBoundingClientRect(),
-      board = mixer.table.querySelector('[data-board]').getBoundingClientRect();
-    const x = board.left - box.left + board.width / 2,
-      y = board.top - box.top + board.height / 2;
-    for (let i = 0; i < 16; i++) {
-      const drop = document.createElement('i');
-      const size = 8 + Math.random() * 22;
-      drop.className = 'game-drop';
-      drop.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px;background:rgb(${color().rgb})`;
-      mixer.table.append(drop);
-      const angle = ((i + Math.random()) / 16) * 2 * Math.PI,
-        far = (0.35 + Math.random() * 0.65) * Math.min(board.width, 640) * 0.5;
-      const to = `translate(${Math.cos(angle) * far}px, ${Math.sin(angle) * far * 0.7}px)`;
-      drop.animate(
-        [
-          { transform: 'translate(0, 0) scale(0.3)', opacity: 1 },
-          { transform: `${to} scale(1)`, opacity: 1, offset: 0.55, easing: 'linear' },
-          { transform: `${to} scale(0.9)`, opacity: 0 },
-        ],
-        { duration: 900 + Math.random() * 300, easing: 'cubic-bezier(0.1, 0.8, 0.3, 1)' },
-      ).onfinish = () => drop.remove();
+  let one = null; // the single color last matched, so it is announced once
+  /** The same for a color that isn't part of a game. match has { rgb, score, parts, code, recipe }, or is null. */
+  function single(match) {
+    if (!match) {
+      if (one) award.hidden = true;
+      one = null;
+      return;
     }
+    if (one === match.rgb) return;
+    one = match.rgb;
+    announce({
+      rgb: match.rgb,
+      stars: 0,
+      result: `${match.score}% match`,
+      note: `${match.recipe}.`,
+      next: 'Match another color',
+      onNext: mixer.matchOne,
+      shareLabel: 'Share it',
+      onShare: () =>
+        openCard({
+          heading: 'Share your match',
+          title: 'It’s a match!',
+          line: `${match.score}% match in ${inParts(match.parts)}`,
+          dab: { amounts: fromCode(match.code) },
+          alt: `A dab of the mixed color, a ${match.score}% match`,
+          file: 'paint-mixer-match.png',
+          text: `I matched this color in the paint mixer. The recipe: ${match.recipe}.`,
+          link: `${PAGE}#mix=${match.code}`,
+        }),
+    });
   }
 
   // ---- What to say ---------------------------------------------------------
@@ -572,6 +635,7 @@ export function mountGame(root, mixer) {
   }
 
   nextButton.addEventListener('click', () => {
+    award.hidden = true;
     if (over()) return showWon();
     just = null;
     mixer.clean();
@@ -657,6 +721,21 @@ export function mountGame(root, mixer) {
       link: `${PAGE}#game=${key}`,
     });
   }
+  function shareColor() {
+    const { painting, key } = round;
+    const { name, recipe } = color();
+    const { stars, parts } = just ?? round.results[at];
+    openCard({
+      heading: 'Share your match',
+      title: name,
+      line: `From ${painting.name}, matched in ${inParts(parts)}`,
+      dab: { amounts: fromCode(recipe), stars },
+      alt: `${name} from ${painting.name}, matched in ${inParts(parts)} for ${inStars(stars)}`,
+      file: `paint-mixer-${name.toLowerCase().replace(/[^a-z]+/g, '-')}.png`,
+      text: `I matched a color from ${painting.name} with ${painting.whose} own paints. ${starText(stars)} in ${inParts(parts)}. Can you?`,
+      link: `${PAGE}#game=${key}`,
+    });
+  }
   function shareDay() {
     const { n, stars, parts, trail } = kept.day;
     const last = trail.slice(-TRAIL);
@@ -666,7 +745,7 @@ export function mountGame(root, mixer) {
       heading: 'Share today’s result',
       title: `Daily color ${n}`,
       line: `Matched in ${inParts(parts)}`,
-      daily: { amounts: fromCode(round.colors[0].recipe), stars, trail: last },
+      dab: { amounts: fromCode(round.colors[0].recipe), stars, trail: last },
       alt: `Daily color ${n}, matched in ${inParts(parts)} for ${inStars(stars)}`,
       file: `daily-color-${n}.png`,
       text,
@@ -675,7 +754,6 @@ export function mountGame(root, mixer) {
     });
   }
   shareButton.addEventListener('click', shareDay);
-  $('[data-award-share]').addEventListener('click', shareTitle);
   for (const button of root.querySelectorAll('[data-board-open]')) button.addEventListener('click', () => board.open());
   $('[data-standing-code]').addEventListener('click', () => board.open(true));
   won.querySelector('[data-won-share]').addEventListener('click', sharePainting);
@@ -703,6 +781,7 @@ export function mountGame(root, mixer) {
     },
     leave,
     check,
+    single,
     line,
     hint,
     playing: () => !!round,

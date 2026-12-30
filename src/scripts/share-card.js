@@ -40,7 +40,7 @@ function write(context, text, x, y, size, { weight = 400, color = INK, width = W
  * card has { title, line } and one of:
  *   picture and results: a painting, and its colors as { amounts, stars }
  *   chart: a column for each painting, of amounts, or null where a color is still to be matched
- *   daily: { amounts, stars, trail }
+ *   dab: { amounts, stars, trail }, a big dab of one color. Stars and trail are optional.
  * dab(canvas, amounts, width, height, seed, scale) paints a dab of a mix.
  */
 async function drawCard(card, dab) {
@@ -94,11 +94,11 @@ async function drawCard(card, dab) {
       context.fill();
     });
   } else {
-    const { amounts, stars, trail } = card.daily;
+    const { amounts, stars = 0, trail = [] } = card.dab;
     paint(amounts, WIDTH / 2, 430, 760, 2.2, 9, 3); // enlarged, since the knife's ridges flatten out on a very big dab
     write(context, card.title, EDGE, 920, 116, { weight: 650 });
     write(context, card.line, EDGE, 982, 42);
-    for (let k = 0; k < MOST; k++) star(context, EDGE + 30 + k * 76, 1062, 32, k < stars);
+    for (let k = 0; stars && k < MOST; k++) star(context, EDGE + 30 + k * 76, 1062, 32, k < stars);
     const colors = { '🟩': '#3f9b57', '🟨': '#e8c02f', '🟧': '#e58a35', '⬜': LINE };
     trail.forEach((square, i) => {
       context.fillStyle = colors[square];

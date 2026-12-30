@@ -44,12 +44,24 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   <button type="button" data-game-leave>Save and exit</button>
 </section>
 
-<!-- Over the board after a match. -->
-<section class="award" role="status" data-ui data-game-award hidden>
-  <strong data-award-title></strong>
-  <span data-award-note></span>
-  <button type="button" data-award-share hidden>Share your title</button>
-  <button type="button" data-award-board data-board-open hidden></button>
+<!-- Floods the board with the color that was just matched. -->
+<section class="award" aria-label="Your match" data-ui data-game-award hidden>
+  <div class="award-card">
+    <div role="status">
+      <strong>It’s a match!</strong>
+      <p class="award-stars" role="img" data-award-stars><span>★</span><span>★</span><span>★</span></p>
+      <p data-award-result></p>
+      <p data-award-note></p>
+    </div>
+    <div class="award-actions">
+      <button type="button" class="main" data-award-main></button>
+      <button type="button" data-award-share></button>
+      <button type="button" data-award-again hidden>Try for three stars</button>
+    </div>
+    <button type="button" class="dismiss" aria-label="Back to the board" title="Back to the board" data-award-close>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+    </button>
+  </div>
 </section>
 
 <!-- On the bare board, until the visitor picks up some paint. -->
@@ -387,50 +399,105 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     background: #3a3a40;
   }
 
-  /* ---- What a match earned ---- */
+  /* ---- The match ---- */
   .award {
     position: absolute;
+    inset: 0;
     z-index: 3;
-    bottom: 20px;
-    left: calc(18rem + 20px);
+    grid-row: -3 / -1; /* the paints and the board */
     display: grid;
-    justify-items: center;
-    gap: 2px;
-    width: max-content;
-    max-width: calc(100% - 20rem);
-    padding: 14px 24px 16px;
-    border-radius: 12px;
+    place-items: center;
+    padding: 12px;
+    background: var(--match);
+    animation: flood 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .game:not([hidden]) ~ .award {
+    grid-column: 2;
+  }
+  @keyframes flood {
+    from {
+      clip-path: circle(0 at 50% 60%);
+    }
+    to {
+      clip-path: circle(100% at 50% 60%);
+    }
+  }
+  .award-card {
+    position: relative;
+    display: grid;
+    gap: 16px;
+    width: min(27rem, 100%);
+    max-height: 100%;
+    padding: 24px;
+    overflow: auto;
+    border-radius: 16px;
     background: #fff;
-    box-shadow: 0 4px 18px rgb(23 23 26 / 0.22);
-    line-height: 1.35;
+    box-shadow: 0 6px 28px rgb(23 23 26 / 0.28);
+    line-height: 1.4;
     text-align: center;
-    animation: award 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: award 0.4s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
   @keyframes award {
     from {
       opacity: 0;
-      transform: translateY(16px) scale(0.97);
+      transform: translateY(20px) scale(0.95);
     }
   }
   .award strong {
-    font-size: 1.75rem;
+    font-size: 2.5rem;
     font-weight: 650;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+  .award-stars {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    font-size: 2.75rem;
     line-height: 1.15;
   }
-  .award button {
+  .award-stars span {
+    color: #d5d4cf;
+  }
+  .award-stars span:global(.lit) {
+    color: var(--color-orange);
+    animation: star 0.45s calc(0.35s + var(--i) * 0.14s) cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+  }
+  @keyframes star {
+    from {
+      opacity: 0;
+      transform: scale(0.2) rotate(-40deg);
+    }
+  }
+  [data-award-result] {
+    font-weight: 600;
+  }
+  .award-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .award-actions button {
     min-height: 44px;
-    margin-top: 8px;
     padding: 0 18px;
     border-radius: 8px;
+    background: #f0f0ed;
+  }
+  .award-actions button:hover {
+    background: #e4e3de;
+  }
+  .award-actions .main {
     background: var(--color-ink);
     color: #fff;
   }
-  .award button:hover {
+  .award-actions .main:hover {
     background: #3a3a40;
   }
   @media (prefers-reduced-motion: reduce) {
-    .award {
+    .award,
+    .award-card,
+    .award-stars span:global(.lit) {
       animation: none;
     }
     .bar i {
@@ -1038,13 +1105,6 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     }
   }
 
-  :global(.game-drop) {
-    position: absolute;
-    z-index: 2;
-    margin: -10px;
-    border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%;
-    pointer-events: none;
-  }
 
   @media (max-width: 720px) {
     .invite {
@@ -1113,15 +1173,18 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     .strip button {
       padding: 0 12px;
     }
-    .award {
-      bottom: 12px;
-      left: 50%;
-      max-width: calc(100% - 24px);
-      translate: -50% 0;
-      padding: 10px 18px 12px;
+    .game:not([hidden]) ~ .award {
+      grid-column: 1;
+    }
+    .award-card {
+      gap: 12px;
+      padding: 18px 16px;
     }
     .award strong {
-      font-size: 1.375rem;
+      font-size: 2rem;
+    }
+    .award-stars {
+      font-size: 2.25rem;
     }
     /* A strip above the paints. The names give way, since the line under the board says which color is up. */
     .game {

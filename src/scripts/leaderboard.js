@@ -182,7 +182,7 @@ export function mountLeaderboard(dialog, game) {
         await send().catch(() => {});
       }
       formNote.textContent = '';
-      load();
+      load().then(() => (list.querySelector('.mine') ?? dialog.firstElementChild).scrollIntoView({ block: 'center' }));
     } catch (error) {
       formNote.textContent = error.message;
     }
@@ -291,7 +291,9 @@ export function mountLeaderboard(dialog, game) {
       dialog.scrollTop = 0;
       const ready = load();
       // Once the rows are in, or they would push it back down.
-      if (atPlayer) ready.then(() => $('[data-player-part]').scrollIntoView({ block: 'start' }));
+      if (!atPlayer) return;
+      if (!player) nameField.focus({ preventScroll: true });
+      ready.then(() => $('[data-player-part]').scrollIntoView({ block: 'start' }));
     },
   };
 }
