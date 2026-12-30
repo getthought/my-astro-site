@@ -19,7 +19,10 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
     <div class="labels" aria-hidden="true" data-labels hidden>
       {BRUSHES.map(({ name }) => <span>{name}</span>)}
     </div>
-    <p class="say" role="status" data-say>Drag to paint.</p>
+    <div class="foot">
+      <p class="say" role="status" data-say>Drag to paint.</p>
+      <button class="fresh" type="button" data-clear hidden>Clear the page</button>
+    </div>
   </div>
 
   <div class="controls" role="group" aria-label="Brush settings" style="-webkit-user-select: none">
@@ -71,7 +74,6 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
     </fieldset>
     <div class="actions">
       <button type="button" data-undo disabled>Undo</button>
-      <button type="button" data-clear>Clear</button>
       <button type="button" class="main" data-compare>Compare all</button>
     </div>
   </div>
@@ -151,19 +153,59 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
   canvas:has(+ :global(.held.by-mouse)) {
     cursor: none;
   }
-  .say {
+  /* Words in the middle, the button always in the same corner. */
+  .foot {
     position: absolute;
-    left: 50%;
-    bottom: 10px;
-    width: max-content;
-    max-width: calc(100% - 24px);
+    inset: auto 12px 12px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 10px;
+    align-items: center;
+    pointer-events: none;
+  }
+  .fresh {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+    height: 42px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+  .fresh[hidden] {
+    display: none;
+  }
+  @media (hover: hover) {
+    .fresh:hover {
+      background: var(--color-orange);
+      color: var(--color-ink);
+    }
+  }
+  @media (max-width: 47.99rem) {
+    .foot {
+      grid-template-columns: 1fr auto;
+    }
+    .fresh {
+      grid-column: 2;
+    }
+  }
+  .say {
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: center;
     padding: 5px 12px;
     border-radius: 8px;
     background: rgb(255 255 255 / 0.92);
     text-align: center;
-    translate: -50% 0;
-    pointer-events: none;
     transition: opacity 0.3s;
+  }
+  @media (min-width: 48rem) {
+    .say {
+      grid-column: 2;
+    }
   }
   .say:global(.gone) {
     opacity: 0;

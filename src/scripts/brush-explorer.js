@@ -17,7 +17,8 @@ export function mountBrushes(root) {
     notes = $('[data-notes]'),
     rack = $('[data-rack]'),
     toolBox = $('[data-tool]'),
-    undo = $('[data-undo]');
+    undo = $('[data-undo]'),
+    fresh = $('[data-clear]'); // on the sheet whenever there is paint to clear
   const sheet = paintSheet(canvas);
   if (!sheet) {
     say.textContent = "This browser can't run the paint. Try a recent version of Chrome, Safari, Firefox or Edge.";
@@ -91,6 +92,7 @@ export function mountBrushes(root) {
       return { ...s, which, hex, start, r: BRUSHES[which].half * (s.size ?? 1) * scale, watery: s.watery ?? (which === id ? value('brush-paint') === 'thin' : !!BRUSHES[which].watery), t: 0, made: null };
     });
     const mine = (show = { frame: 0 });
+    fresh.hidden = false;
     const run = (s, now) => {
       if (now < s.start || s.t >= 1) return;
       s.made ??= sheet.stroke({ id: s.which, hex: s.hex, radius: s.r, hold: s.hold ?? 'broad', watery: s.watery, load: s.load, strength: s.strength });
@@ -136,6 +138,7 @@ export function mountBrushes(root) {
     if (painted) sheet.remember();
     sheet.clear();
     painted = false;
+    fresh.hidden = true;
     labels.hidden = true;
     undo.disabled = !sheet.canUndo;
   }
@@ -156,7 +159,7 @@ export function mountBrushes(root) {
       columns = w > 760 ? all.length : w > 460 ? 6 : 4,
       lines = Math.ceil(all.length / columns),
       cw = (w - 16) / columns,
-      ch = (h - 40) / lines,
+      ch = (h - 56) / lines,
       scale = Math.min(1.1, (cw * (lines > 1 ? 0.29 : 0.36)) / BRUSHES.hake.half);
     const strokes = all.map((which, i) => ({ brush: which, color: BRUSHES[which].color, time: 1.7, size: which === 'rigger' ? Math.min(1.6, 0.9 / scale) : ['round', 'dagger', 'ink'].includes(which) ? (lines > 1 ? 0.8 : 1.25) : 1, path: sample(which), spot: i }));
     [...labels.children].forEach((label, i) => {
@@ -255,6 +258,7 @@ export function mountBrushes(root) {
     sheet.remember();
     undo.disabled = false;
     painted = true;
+    fresh.hidden = false;
     const at = spot(e),
       pointed = brush().pointed;
     hand = {
@@ -325,13 +329,16 @@ export function mountBrushes(root) {
   undo.addEventListener('click', () => {
     stopShow();
     sheet.undo();
+    fresh.hidden = false;
     labels.hidden = true;
     painted = true;
     undo.disabled = !sheet.canUndo;
     tell('');
   });
-  $('[data-clear]').addEventListener('click', () => {
+  fresh.addEventListener('click', () => {
+    const keyboard = fresh.matches(':focus-visible');
     freshSheet();
+    if (keyboard) $('[data-compare]').focus();
     tell('A clean sheet. Drag to paint.');
   });
   $('[data-compare]').addEventListener('click', () => {
