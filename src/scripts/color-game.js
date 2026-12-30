@@ -44,6 +44,7 @@ export function mountGame(root, mixer) {
   const { paintings, daily } = JSON.parse($('[data-games]').textContent);
   const picker = $('[data-game-picker]'),
     panel = $('[data-game]'),
+    invite = $('[data-game-invite]'),
     canvas = $('[data-game-picture]'),
     pictureButton = $('[data-game-zoom]'),
     list = $('[data-game-colors]'),
@@ -82,7 +83,7 @@ export function mountGame(root, mixer) {
     const n = today();
     const color = daily[(n - 1) % daily.length];
     const done = kept.day?.n === n && kept.day.stars;
-    $('[data-daily-swatch]').style.background = `rgb(${color.rgb})`;
+    for (const swatch of root.querySelectorAll('[data-daily-swatch]')) swatch.style.background = `rgb(${color.rgb})`;
     $('[data-daily-name]').textContent = `Daily color ${n}`;
     $('[data-daily-note]').textContent = done
       ? `Matched in ${inParts(kept.day.parts)}, ${inStars(done)}. A new one comes tomorrow.`
@@ -110,10 +111,11 @@ export function mountGame(root, mixer) {
       picker.close();
       start(button.dataset.painting);
     });
-  $('[data-daily]').addEventListener('click', () => {
-    picker.close();
-    start('daily');
-  });
+  for (const button of root.querySelectorAll('[data-daily]'))
+    button.addEventListener('click', () => {
+      picker.close();
+      start('daily');
+    });
   for (const dialog of [picker, won]) {
     dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
@@ -163,6 +165,7 @@ export function mountGame(root, mixer) {
       }),
     );
     panel.hidden = false;
+    invite.hidden = true;
     mixer.usePalette(painting.painter);
     mixer.clean();
     const first = round.results.findIndex((result) => !result);
@@ -399,8 +402,13 @@ export function mountGame(root, mixer) {
     }
   });
 
+  fillPicker();
+  invite.hidden = false;
+
   return {
     start,
+    /** Once there is paint about, the invitation makes way. The button in the bar stays. */
+    begin: () => (invite.hidden = true),
     leave,
     check,
     line,
