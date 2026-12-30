@@ -1,7 +1,7 @@
 ---
-// The home page pieces as catalog folders in a drawer. The tab carries the number and title, the
-// picture is a sheet inside, and the front pocket has the label. Folders in one row line up, and
-// each row stands in front of the one above. Art is never cropped.
+// The home page pieces as separate catalog folders. The tab carries the number and title. Inside is
+// one sheet with the picture, its main colors and a printed label. Folders in one row line up, and
+// art is never cropped.
 import '@fontsource/old-standard-tt/latin-400.css';
 import '@fontsource/old-standard-tt/latin-400-italic.css';
 import '@fontsource/old-standard-tt/latin-700.css';
@@ -14,31 +14,30 @@ interface Props {
 const { pieces } = Astro.props;
 ---
 
-<ul class="drawer">
+<ul class="folders">
   {
     pieces.map(({ id, collection, data }) => (
       <li>
         <a href={`/${collection}/${id}/`} class="folder">
-          <div class="back" aria-hidden="true" />
           <div class="tab">
             {data.catalog && <span class="number"><span class="sr-only">Catalog number </span>{data.catalog}</span>}
             <h2>{data.title}</h2>
           </div>
           <div class="sheet">
-            <Image
-              src={data.image}
-              alt={data.imageAlt}
-              widths={[480, 800, 1200]}
-              sizes="(min-width: 48rem) 42vw, 85vw"
-              class:list={['w-full', collection === 'experiments' ? 'aspect-[45/34] object-cover' : 'h-auto']}
-            />
-            {data.colors.length > 0 && (
-              <div class="colors" aria-hidden="true">
-                {data.colors.map((color) => <i style={`background:${color}`} />)}
-              </div>
-            )}
-          </div>
-          <div class="pocket">
+            <div class="picture">
+              <Image
+                src={data.image}
+                alt={data.imageAlt}
+                widths={[480, 800, 1200]}
+                sizes="(min-width: 48rem) 42vw, 85vw"
+                class:list={['w-full', collection === 'experiments' ? 'aspect-[45/34] object-cover' : 'h-auto']}
+              />
+              {data.colors.length > 0 && (
+                <div class="colors" aria-hidden="true">
+                  {data.colors.map((color) => <i style={`background:${color}`} />)}
+                </div>
+              )}
+            </div>
             <div class="label">
               <p class="caption">
                 {data.caption}
@@ -54,28 +53,36 @@ const { pieces } = Astro.props;
 </ul>
 
 <style>
-  .drawer {
+  .folders {
     --stock: #dfc88f;
-    --stock-front: #e8d5a2;
     --stock-edge: #b0945a;
     --label: #f8f8f5;
     --tab-height: 3.25rem;
-    /* How far a folder runs on behind the row in front, which hides its bottom edge. */
-    --behind: 0.75rem;
     --serif: 'Old Standard TT', 'Century Schoolbook', Georgia, serif;
     display: grid;
-    column-gap: 2rem;
+    column-gap: 2.5rem;
     margin-inline: -0.75rem;
-    padding-block: var(--tab-height) 4rem;
+    padding-bottom: 1rem;
   }
+  /* Pictures and labels share rows, so they line up across. */
   li,
-  .folder {
+  .folder,
+  .sheet {
     display: grid;
     grid-row: span 2;
     grid-template-rows: subgrid;
   }
+  li {
+    padding-top: var(--tab-height);
+    margin-bottom: 3rem;
+  }
   .folder {
     position: relative;
+    padding: 1rem;
+    border: 1px solid var(--stock-edge);
+    border-radius: 0.5rem;
+    background: var(--stock);
+    box-shadow: 0 6px 16px -8px rgb(70 50 10 / 0.45);
   }
   .folder:focus-visible {
     outline: none;
@@ -90,20 +97,11 @@ const { pieces } = Astro.props;
     pointer-events: none;
   }
 
-  .back {
-    position: absolute;
-    inset: 0 0 calc(-1 * var(--behind));
-    border: 1px solid var(--stock-edge);
-    border-radius: 0.5rem;
-    background: var(--stock);
-    box-shadow: 0 -5px 14px -6px rgb(70 50 10 / 0.35);
-  }
-
   /* Two leaning halves make the sloped shoulders at any width. */
   .tab {
     position: absolute;
     inset-inline: 1rem;
-    bottom: calc(100% - 1px);
+    bottom: 100%;
     width: fit-content;
     margin-right: auto;
     display: flex;
@@ -124,7 +122,7 @@ const { pieces } = Astro.props;
     content: '';
     position: absolute;
     z-index: -1;
-    inset-block: 0 -1px;
+    inset-block: 0;
     width: calc(50% + 1px);
     border: solid var(--stock-edge);
     background: var(--stock);
@@ -156,13 +154,13 @@ const { pieces } = Astro.props;
   }
 
   .sheet {
-    position: relative;
-    align-self: end;
-    margin: 1rem 1rem 0;
-    padding: 0.75rem 0.75rem 1.75rem;
+    padding: 0.75rem;
     background: var(--label);
     box-shadow: 0 1px 4px rgb(70 50 10 / 0.35);
     transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .picture {
+    align-self: end;
   }
   .colors {
     display: flex;
@@ -173,34 +171,10 @@ const { pieces } = Astro.props;
     height: 0.875rem;
   }
 
-  .pocket {
-    position: relative;
-    /* The bottom leaves room for the tab of the folder in front. */
-    padding: 0.25rem 1.3rem calc(var(--tab-height) + 1rem);
-  }
-  .pocket::before {
-    content: '';
-    position: absolute;
-    inset: -1rem 1px calc(1px - var(--behind));
-    border-top: 1px solid var(--stock-edge);
-    border-radius: 0.75rem 0.75rem 0.45rem 0.45rem;
-    background: var(--stock-front);
-    box-shadow: 0 -3px 8px -3px rgb(70 50 10 / 0.35);
-  }
-  /* Nothing stands in front of the last row. */
-  li:last-child {
-    --behind: 0rem;
-  }
-  li:last-child .pocket {
-    padding-bottom: 1.5rem;
-  }
   .label {
-    position: relative;
-    height: 100%;
+    margin-top: 0.75rem;
     padding: 0.85rem 1rem 1rem;
     border: 1px solid var(--color-ink);
-    outline: 4px solid var(--label);
-    background: var(--label);
   }
   .caption {
     display: flex;
@@ -224,15 +198,9 @@ const { pieces } = Astro.props;
   }
 
   @media (min-width: 48rem) {
-    .drawer {
+    .folders {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       margin-inline: -1rem;
-    }
-    li:nth-last-child(2):nth-child(odd) {
-      --behind: 0rem;
-    }
-    li:nth-last-child(2):nth-child(odd) .pocket {
-      padding-bottom: 1.5rem;
     }
   }
   @media (min-width: 64rem) {
@@ -241,19 +209,19 @@ const { pieces } = Astro.props;
     }
   }
 
-  /* The sheet lifts out of the pocket. */
+  /* The sheet lifts a little. */
   a:focus-visible h2 {
     text-decoration-color: currentColor;
   }
   a:focus-visible .sheet {
-    transform: translateY(-0.5rem);
+    transform: translateY(-0.375rem);
   }
   @media (hover: hover) {
     a:hover h2 {
       text-decoration-color: currentColor;
     }
     a:hover .sheet {
-      transform: translateY(-0.5rem);
+      transform: translateY(-0.375rem);
     }
   }
   @media (prefers-reduced-motion: reduce) {
