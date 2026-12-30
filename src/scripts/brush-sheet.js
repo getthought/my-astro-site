@@ -239,7 +239,8 @@ export function paintSheet(canvas, paper = '#f7f5ef') {
   /**
    * Put a brush to the paper.
    * hex: its paint, or null for a clean, dry brush, which only moves the paint already there.
-   * hold: 'broad' and 'edge' follow the stroke, 'slant' stays at 45 degrees. load: how full it is, up to 1.
+   * hold: 'broad' and 'edge' follow the stroke. 'slant' stays at 45 degrees, and a function gives an angle that can
+   * change on the way, so the width comes from the direction of the stroke. load: how full it is, up to 1.
    * strength: how much pigment is in watery paint, up to 1.
    */
   function stroke({ id, hex, radius: R, hold = 'broad', watery, load = 1, strength = 1, seed = ++strokes }) {
@@ -265,18 +266,20 @@ export function paintSheet(canvas, paper = '#f7f5ef') {
       })),
       fat = brush.hair * k ** 0.35 * (watery ? 1.25 : 1),
       alpha = clean ? 0.32 : watery ? (brush.dense ? 0.72 : brush.soft ? 0.085 : 0.2) : 0.86,
+      held = !brush.flat ? null : hold === 'slant' ? () => -Math.PI / 4 : typeof hold === 'function' ? hold : null,
       thick = watery ? 0.07 : 0.9 * (brush.thick ?? 1);
     let x = 0, // where the tip is, which trails the hand a little
       y = 0,
       hx = 0,
       hy = 0,
       angle = null,
+      across = null, // for a held brush: 1 moving broad side first, 0 along its edge
       begun = false,
       gone = 0;
 
     function lay(nx, ny, p, dx, dy) {
       const far = Math.hypot(nx - x, ny - y);
-      const want = !brush.flat ? Math.atan2(dy, dx) + Math.PI / 2 : hold === 'slant' ? -Math.PI / 4 : Math.atan2(dy, dx) + (hold === 'edge' ? 0 : Math.PI / 2);
+      const want = !brush.flat ? Math.atan2(dy, dx) + Math.PI / 2 : held ? held() : Math.atan2(dy, dx) + (hold === 'edge' ? 0 : Math.PI / 2);
       if (angle === null) angle = want;
       else angle += halfTurn(want - angle) * Math.min(1, (far / (R * 0.55 + 3)) * 1.1);
       x = nx;
@@ -284,9 +287,12 @@ export function paintSheet(canvas, paper = '#f7f5ef') {
       gone += far;
       const ax = Math.cos(angle),
         ay = Math.sin(angle),
-        // Back, away from where the stroke is going.
-        side = hold === 'slant' ? 1 : -ay * dx + ax * dy > 0 ? -1 : 1,
-        deep = hold === 'slant' ? 0.2 : 1, // held at one angle, the tip is just its edge
+        way = -ay * dx + ax * dy;
+      // A held brush eases from one side to the other as the stroke turns, so its hairs never jump.
+      if (held) across = across === null ? way : across + (way - across) * Math.min(1, far / (R * 0.8 + 3));
+      // Back, away from where the stroke is going.
+      const side = held ? (across > 0 ? -1 : 1) : way > 0 ? -1 : 1,
+        deep = held ? Math.abs(across) : 1,
         bx = -ay * side,
         by = ax * side,
         spread = brush.pointed ? 0.3 + 0.7 * p : 0.88 + 0.12 * p,
@@ -298,7 +304,7 @@ export function paintSheet(canvas, paper = '#f7f5ef') {
         const px = x + (ax * h.u * spread + bx * h.v * spread * deep) * R,
           py = y + (ay * h.u * spread + by * h.v * spread * deep) * R;
         // The rounded end of a filbert starts a stroke as round as it finishes one.
-        if (push <= 0 || (brush.oval && gone < h.v * R * 1.7)) {
+        if (push <= 0 || (brush.oval && gone < h.v * R * 1.7 * deep)) {
           h.down = false;
           continue;
         }
@@ -403,7 +409,7 @@ export function paintSheet(canvas, paper = '#f7f5ef') {
       dab(p) {
         if (gone > 0) return;
         const cx = x;
-        angle = hold === 'edge' ? Math.PI / 2 : hold === 'slant' ? -Math.PI / 4 : 0;
+        angle = held ? held() : hold === 'edge' ? Math.PI / 2 : 0;
         const long = Math.max(5, R * (brush.oval ? 1.7 : 0.3)); // a rounded tip needs a little drag to print whole
         const top = (y -= brush.oval ? long / 3 : 0);
         for (let i = 0; i <= long; i += 1.5) lay(cx, top + i, p, 0, 1);

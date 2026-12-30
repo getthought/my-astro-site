@@ -7,7 +7,7 @@ const line = (x0, y0, x1, y1, p = 0.8) => (t) => [x0 + (x1 - x0) * t, y0 + (y1 -
 const swell = (t) => sin(PI * t);
 const wobble = (i) => sin(i * 12.9898) * 0.5; // steady "random" numbers from -0.5 to 0.5
 
-const wave = (o = {}) => [{ time: 2, path: (t) => [-0.85 + 1.7 * t, -0.02 + 0.3 * sin(t * PI * 2.4), 0.85], ...o }];
+const wave = (o = {}) => [{ time: 2, path: (t) => [-0.85 + 1.7 * t, -0.02 + 0.3 * sin(t * PI * 2.4), 0.85], hold: 'slant', ...o }];
 const thinThick = () => [
   { time: 2.2, path: (t) => [-0.85 + 1.7 * t, -0.26 + 0.045 * sin(t * PI * 6), 0.06 + 0.94 * sin(t * PI * 3) ** 2] },
   { time: 1.8, path: (t) => [-0.85 + 1.7 * t, 0.08, 0.04 + 0.96 * t] },
