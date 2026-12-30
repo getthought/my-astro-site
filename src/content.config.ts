@@ -12,10 +12,11 @@ const piece = ({ image }: SchemaContext) =>
     image: image(),
     imageAlt: z.string(),
     status: z.enum(['ready', 'in-progress', 'coming-soon']).default('ready'),
-    // Position in the home page stream, lowest first.
+    // Position on its section's page, lowest first.
     order: z.number().default(50),
     // Catalog number on its home page folder: the year, then its place in the order things were made.
-    catalog: z.string().optional(),
+    // The home page shows the highest first.
+    catalog: z.string().regex(/^\d{4}\.\d+$/).optional(),
     // Main colors of the picture, for the color strip in its home page folder.
     colors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).default([]),
     // Name of a playable demo to run at the top of the page.

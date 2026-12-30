@@ -9,9 +9,16 @@ export async function getPieces(section: 'art' | 'experiments'): Promise<Piece[]
   return (await getCollection(section, ({ data }) => !data.draft)).sort(byOrder);
 }
 
-/** Art and experiments together, for the home page. */
+/** Catalog numbers run in the order things were made. One without a number yet counts as the newest. */
+const newestFirst = (a: Piece, b: Piece) => {
+  const [yearA, countA] = (a.data.catalog ?? '9999.0').split('.').map(Number);
+  const [yearB, countB] = (b.data.catalog ?? '9999.0').split('.').map(Number);
+  return yearB - yearA || countB - countA || byOrder(a, b);
+};
+
+/** Art and experiments together, newest first, for the home page. */
 export async function getStream(): Promise<Piece[]> {
-  return [...(await getPieces('art')), ...(await getPieces('experiments'))].sort(byOrder);
+  return [...(await getPieces('art')), ...(await getPieces('experiments'))].sort(newestFirst);
 }
 
 export const getPosts = async () =>
