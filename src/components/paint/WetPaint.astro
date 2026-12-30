@@ -3,6 +3,7 @@
 import AngleDial from './AngleDial.astro';
 import HeldTool from './HeldTool.astro';
 import KnifeArt from './KnifeArt.astro';
+import ZoomControls from './ZoomControls.astro';
 import { PAINTS } from '../../scripts/paints.js';
 import { BODIES, FIRST_BODY, FIRST_PAINT, FIRST_SIZE, GROUNDS, PLACES, SIZES, TIPS, WAYS } from '../../scripts/wet-paint.js';
 import bouquet from '../../assets/starters/bouquet.svg?url';
@@ -235,6 +236,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     </div>
     <div class="box" data-box>
       <div class="dial-spot"><AngleDial /></div>
+      <div class="zoom-spot"><ZoomControls /></div>
       <button type="button" class="tab" aria-expanded="true" aria-controls="paint-tray" aria-label="Paint controls" data-tab>
         <span class="loaded" data-loaded></span>
         <svg viewBox="0 0 16 8" aria-hidden="true"><path d="M2 2l6 4 6-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -370,8 +372,14 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     opacity: 0;
   }
   @media (max-width: 640px) {
+    .hint {
+      margin-right: 52px; /* clear of the zoom button */
+    }
     .dock:has([data-dial]:not([hidden])) .hint {
       margin-left: 72px; /* clear of the dial */
+    }
+    .dock:has([data-zoom-map]:not([hidden])) .hint {
+      margin: 0 0 160px; /* above the map */
     }
   }
   /* The tab rides on top of the paint box. Sliding the box down leaves only the tab, on the bottom edge. */
@@ -1170,7 +1178,13 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     bottom: calc(100% - var(--tab) + 10px);
     left: 0;
   }
-  .dock:has(.panel:not([hidden])) .dial-spot {
+  .zoom-spot {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% - var(--tab) + 10px);
+    pointer-events: none;
+  }
+  .dock:has(.panel:not([hidden])) :is(.dial-spot, .zoom-spot) {
     display: none;
   }
   .sizes i {

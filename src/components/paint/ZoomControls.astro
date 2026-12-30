@@ -1,0 +1,107 @@
+---
+// Buttons to look closer at the painting, and a map to move around it. src/scripts/zoom-view.js runs them.
+---
+
+<div class="zoom" style="-webkit-user-select: none" role="group" aria-label="Zoom" data-zoom>
+  <div class="map" tabindex="0" role="application" aria-label="Map of the painting. Drag, or use the arrow keys, to move around." title="Drag to move around" data-zoom-map hidden>
+    <canvas></canvas>
+    <span class="frame" data-zoom-frame></span>
+  </div>
+  <div class="keys">
+    <button type="button" aria-label="Zoom out" title="Zoom out" data-zoom-out hidden>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+    </button>
+    <button type="button" class="whole" aria-description="Show the whole painting" title="Show the whole painting" data-zoom-whole hidden>100%</button>
+    <button type="button" aria-label="Zoom in" title="Zoom in" data-zoom-in>
+      <svg class="glass" viewBox="0 0 20 20" aria-hidden="true"><path d="M13.2 13.2L18 18M5.5 8.5h6M8.5 5.5v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /><circle cx="8.5" cy="8.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
+      <svg class="more" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M8 2.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+    </button>
+  </div>
+</div>
+
+<style>
+  .zoom {
+    display: grid;
+    justify-items: end;
+    gap: 6px;
+    pointer-events: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .map {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    background: #fff;
+    box-sizing: content-box;
+    box-shadow: 0 1px 8px rgb(23 23 26 / 0.18);
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .map:active {
+    cursor: grabbing;
+  }
+  .map[hidden],
+  button[hidden] {
+    display: none;
+  }
+  .map:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .map canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  /* Everything outside the frame is dimmed. */
+  .frame {
+    position: absolute;
+    border: 2px solid #fff;
+    outline: 1px solid var(--color-ink);
+    box-shadow: 0 0 0 200px rgb(23 23 26 / 0.28);
+  }
+  .keys {
+    display: flex;
+    border: 1px solid var(--color-line);
+    border-radius: 22px;
+    background: rgb(255 255 255 / 0.94);
+    pointer-events: auto;
+  }
+  button {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 21px;
+    cursor: pointer;
+    touch-action: manipulation; /* quick presses zoom the painting, not the page */
+  }
+  button:hover:not(:disabled) {
+    background: rgb(23 23 26 / 0.07);
+  }
+  button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--color-focus);
+  }
+  .whole {
+    width: 46px;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  svg {
+    width: 14px;
+  }
+  .glass {
+    width: 20px;
+  }
+  .zoom:global(.close) .glass,
+  .zoom:not(:global(.close)) .more {
+    display: none;
+  }
+</style>
