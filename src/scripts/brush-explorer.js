@@ -330,7 +330,7 @@ export function mountBrushes(root) {
       vy: 0,
       p: pressure(e, 0) * (pointed ? 0.25 : 1),
       hex: value('brush-color'),
-      stroke: sheet.stroke({ id, hex: value('brush-color') || null, radius: radius(), hold: hold(), watery: value('brush-paint') === 'thin' }),
+      stroke: sheet.stroke({ id, hex: value('brush-color') || null, radius: radius(), hold: hold(), watery: value('brush-paint') === 'thin', centered: true, lag: pen ? 0 : 1 }), // a pen's own point shows where the paint should be
     };
     hand.stroke.to(at.x, at.y, hand.p);
     toolBox.classList.toggle('by-mouse', !at.touch);

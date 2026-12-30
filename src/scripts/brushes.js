@@ -4,6 +4,7 @@
 // touch: how hard you press before a hair reaches the paper, from 0 to 1. It is what makes a pointed brush pointed.
 // reach: how far a full brush goes, in CSS pixels. lag: how far long, soft hairs trail behind the hand.
 // oval: it has a rounded end. flat: it has a wide side and a thin edge, so it matters how you hold it.
+// slanted: one end is longer, and touches first.
 // watery: it is usually used with thin paint. tip: the shape drawn in the visitor's hand (see held-tool.js).
 
 /** Hairs scattered over a disc. */
@@ -45,7 +46,7 @@ export const BRUSHES = {
     tip: { wide: 1, deep: 0.36, power: 2.2, long: 14 },
   },
   angled: {
-    half: 23, hair: 1.4, reach: 1400, lag: 1, flat: true, color: 'Pink',
+    half: 23, hair: 1.4, reach: 1400, lag: 1, flat: true, slanted: true, color: 'Pink',
     hairs: (k, rnd) => rows(85 * k, 0.16, rnd, (u) => ({ v: 0.55 * u, touch: 0.3 + 0.3 * u })),
     tip: { wide: 1, deep: 0.16, power: 8, long: 8 },
   },
@@ -56,8 +57,9 @@ export const BRUSHES = {
       const clumps = 15;
       return Array.from({ length: Math.round(70 * k) }, (_, i) => {
         const c = i % clumps,
+          out = Math.abs(c - (clumps - 1) / 2), // clumps from the middle, which touches first
           u = (c / (clumps - 1)) * 2 - 1 + (rnd() - 0.5) * 0.055;
-        return { u, v: 0.3 * u * u + (rnd() - 0.5) * 0.1, touch: 0.45 * u * u + ((c * 7) % 5) * 0.05 };
+        return { u, v: 0.3 * u * u + (rnd() - 0.5) * 0.1, touch: 0.45 * u * u + ((out * 3) % 5) * 0.05 };
       });
     },
     tip: { wide: 1, deep: 0.08, power: 6, long: -4, cuff: 0.2 },
@@ -68,7 +70,7 @@ export const BRUSHES = {
     tip: { wide: 1, deep: 1, power: 2, long: 44 },
   },
   dagger: {
-    half: 15, hair: 1.1, reach: 2400, lag: 6, pointed: true, flat: true, watery: true, dense: 1, color: 'Cadmium red',
+    half: 15, hair: 1.1, reach: 2400, lag: 6, pointed: true, flat: true, slanted: true, watery: true, dense: 1, color: 'Cadmium red',
     // Only the long point touches at first. Pressing lays down the rest of the blade.
     hairs: (k, rnd) => rows(70 * k, 0.3, rnd, (u) => ({ v: 0.9 * (u + 1), touch: 0.46 * (u + 1) })),
     tip: { wide: 0.9, deep: 0.3, power: 2, long: 34 },
