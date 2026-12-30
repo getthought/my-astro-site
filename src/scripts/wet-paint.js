@@ -2,7 +2,7 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
-import { brushAngle, wayHint } from './brush-angle.js';
+import { FIRST_ANGLE, brushAngle, wayHint } from './brush-angle.js';
 import { gripAt, handFor, holdFromBefore, keepHold, NEAR, tipFrom } from './handle-hold.js';
 import { heldTool } from './held-tool.js';
 import { fetchPainting, forgetPainting, keepPainting, keptPainting, tidyPaintings } from './kept-painting.js';
@@ -42,7 +42,6 @@ export const WAYS = [
   ['hold', 'Hold angle'],
   ['turn', 'Turn it'],
   ['pen', 'I have a pen'],
-  ['follow', 'Follow stroke'],
 ];
 const OLD_TIPS = ['Round', 'Flat', 'Angled', 'Palette knife']; // paintings kept before the others joined have only a number
 // How thick the paint is mixed, from watery to stiff. Paint keeps its thickness on the canvas, so thick strokes stay
@@ -652,7 +651,7 @@ export function mountPaint(root) {
       body,
       radius,
       tip: TIPS[tip][1],
-      degrees: null, // the angle a flat brush is held at, or null if it follows the stroke
+      degrees: null, // the angle a flat brush is held at, or null if it follows the stroke, like the dagger
       press: 1, // how hard the hand presses, and how far the hairs have given way
       pressed: 1,
       set: false,
@@ -698,7 +697,7 @@ export function mountPaint(root) {
     function showWay() {
       const now = way();
       ways.hidden = !now;
-      dial.hidden = !now || now === 'follow';
+      dial.hidden = !now;
       if (now) $('[data-way-note]').textContent = wayHint(now);
     }
     ways.addEventListener('change', showWay);
@@ -741,7 +740,7 @@ export function mountPaint(root) {
     function draw(at, { b, tip, radius, held, touch }) {
       drawn = [at, { b, tip, radius, held, touch }];
       if (b?.set) facing = [-b.dir[1], -b.dir[0]]; // the paint's y axis runs up, the screen's runs down
-      const turned = tip.turns && (b ? b.degrees !== null : way() !== 'follow'),
+      const turned = tip.turns && (!b || b.degrees !== null),
         a = (angle.degrees * Math.PI) / 180;
       if (held) resting = { x: at.x, y: at.y };
       tool.show({
@@ -820,7 +819,7 @@ export function mountPaint(root) {
       }
       const b = newBrush(picked('paint'), radiusOf(inHand()), picked('tip'), BODIES[picked('body')]);
       if (way() === 'pen' && e.pointerType === 'pen') angle.lean(e, 1);
-      if (way() && way() !== 'follow') b.degrees = angle.degrees;
+      if (way()) b.degrees = angle.degrees;
       b.finger = e.pointerType === 'touch' && { x: e.clientX, y: e.clientY };
       b.press = b.pressed = pressure(e, 0) * 0.25;
       Object.assign(b, { time: e.timeStamp, speed: 0, vx: 0, vy: 0 });
@@ -1458,9 +1457,25 @@ export function mountPaint(root) {
       $(`input[name="tip"][value="${TIPS.findIndex(([name]) => name === tip)}"]`).checked = true;
       $(`input[name="size"][value="${size}"]`).checked = true;
       pickBody(body);
-      if (chosen('way').value === 'hold') setWay('follow'); // the painter's strokes were matched to a brush that follows
       showBrush();
     }
+    /** Put the brush back to how it was when the page, or the painter's setup, opened. The color and the painting stay. */
+    $('[data-brush-reset]').addEventListener('click', () => {
+      setWay('hold');
+      angle.turnTo(FIRST_ANGLE);
+      const tip = $('input[name="hold"][value="0"]');
+      tip.checked = true;
+      tip.dispatchEvent(new Event('change', { bubbles: true }));
+      if (setup) takeBrush(setup.brushes[0]);
+      else {
+        $('input[name="tip"][value="0"]').checked = true;
+        $(`input[name="size"][value="${SIZES.indexOf(FIRST_SIZE)}"]`).checked = true;
+        pickBody(FIRST_BODY);
+        showBrush();
+      }
+      changed();
+      say('The brush is back to how it started.');
+    });
     // The painting itself, small, to look at while you work.
     const besidePage = () => {
       reference.hidden = false; // so it has a width
@@ -2106,7 +2121,7 @@ export function mountPaint(root) {
       $(`input[name="size"][value="${kept.size}"]`).checked = true;
       const tip = TIPS.findIndex(([name]) => name === (OLD_TIPS[kept.tip] ?? kept.tip));
       $(`input[name="tip"][value="${Math.max(0, tip)}"]`).checked = true;
-      if (kept.way) setWay(kept.way);
+      if (WAYS.some(([way]) => way === kept.way)) setWay(kept.way);
       if (kept.degrees !== undefined) angle.turnTo(kept.degrees);
       const body = BODIES.findIndex(({ name }) => name === kept.body);
       if (body >= 0) $(`input[name="body"][value="${body}"]`).checked = true;

@@ -1,13 +1,14 @@
 // The angle a flat brush is held at, and the ways to change it: a dial, the scroll wheel, two keys,
 // a second finger, or the lean of a pen. The brush explorer and Wet paint share it. The dial is AngleDial.astro.
 
+export const FIRST_ANGLE = 45;
+
 /** What to do, for each way of turning the brush. */
 export const wayHint = (way) =>
   ({
     hold: 'Set the dial, then paint. The brush keeps that angle.',
     turn: matchMedia('(pointer: coarse)').matches ? 'While you paint, slide a second finger around the first to turn the brush.' : 'While you paint, scroll or hold Q or E to turn the brush.',
     pen: 'Lean your pen to turn the brush.',
-    follow: 'The brush swings round to follow your stroke, so it always paints broad.',
   })[way];
 
 /**
@@ -17,7 +18,7 @@ export const wayHint = (way) =>
 export function brushAngle(dial, { changed, grabbed = () => {}, keys }) {
   const input = dial.querySelector('[data-angle]'),
     words = dial.querySelector('[data-degrees]');
-  let degrees = 45; // of the brush's edge: 0 is level, 90 is upright
+  let degrees = FIRST_ANGLE; // of the brush's edge: 0 is level, 90 is upright
 
   function turnTo(d) {
     degrees = ((d % 180) + 180) % 180;
