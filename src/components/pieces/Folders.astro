@@ -66,32 +66,33 @@ const { pieces } = Astro.props;
     display: grid;
     column-gap: 2rem;
     margin-inline: -0.75rem;
-    padding-bottom: 4rem;
+    padding-block: var(--tab-height) 4rem;
   }
-  li {
+  li,
+  .folder {
     display: grid;
-    grid-row: span 3;
+    grid-row: span 2;
     grid-template-rows: subgrid;
-    /* The gap beside a tab belongs to the folder behind it. */
-    pointer-events: none;
-  }
-  li:not(:first-child) {
-    margin-top: calc(-1 * var(--tab-height));
   }
   .folder {
     position: relative;
-    display: grid;
-    grid-row: span 3;
-    grid-template-rows: subgrid;
-    border-radius: 0.5rem;
   }
-  .folder > * {
-    pointer-events: auto;
+  .folder:focus-visible {
+    outline: none;
+  }
+  .folder:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--tab-height)) 0 0;
+    border-radius: 0.5rem;
+    outline: 3px solid var(--color-focus);
+    outline-offset: 4px;
+    pointer-events: none;
   }
 
   .back {
     position: absolute;
-    inset: calc(var(--tab-height) - 1px) 0 calc(-1 * var(--behind));
+    inset: 0 0 calc(-1 * var(--behind));
     border: 1px solid var(--stock-edge);
     border-radius: 0.5rem;
     background: var(--stock);
@@ -100,21 +101,23 @@ const { pieces } = Astro.props;
 
   /* Two leaning halves make the sloped shoulders at any width. */
   .tab {
-    position: relative;
+    position: absolute;
+    inset-inline: 1rem;
+    bottom: calc(100% - 1px);
+    width: fit-content;
+    margin-right: auto;
     display: flex;
     align-items: center;
     gap: 0.8rem;
     height: var(--tab-height);
     padding-inline: 1.6rem;
-    margin-inline: 1rem;
-    justify-self: start;
     isolation: isolate;
   }
   li:nth-child(4n + 2) .tab {
-    justify-self: center;
+    margin-inline: auto;
   }
   li:nth-child(4n + 3) .tab {
-    justify-self: end;
+    margin-inline: auto 0;
   }
   .tab::before,
   .tab::after {
@@ -172,8 +175,13 @@ const { pieces } = Astro.props;
 
   .pocket {
     position: relative;
-    margin: -1rem 1px calc(1px - var(--behind));
-    padding: 1.25rem 1.3rem calc(var(--tab-height) + var(--behind) + 1rem);
+    /* The bottom leaves room for the tab of the folder in front. */
+    padding: 0.25rem 1.3rem calc(var(--tab-height) + 1rem);
+  }
+  .pocket::before {
+    content: '';
+    position: absolute;
+    inset: -1rem 1px calc(1px - var(--behind));
     border-top: 1px solid var(--stock-edge);
     border-radius: 0.75rem 0.75rem 0.45rem 0.45rem;
     background: var(--stock-front);
@@ -187,6 +195,7 @@ const { pieces } = Astro.props;
     padding-bottom: 1.5rem;
   }
   .label {
+    position: relative;
     height: 100%;
     padding: 0.85rem 1rem 1rem;
     border: 1px solid var(--color-ink);
@@ -218,9 +227,6 @@ const { pieces } = Astro.props;
     .drawer {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       margin-inline: -1rem;
-    }
-    li:nth-child(2) {
-      margin-top: 0;
     }
     li:nth-last-child(2):nth-child(odd) {
       --behind: 0rem;
