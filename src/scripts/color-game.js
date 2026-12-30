@@ -5,7 +5,7 @@ import { dayNumber, pickDaily, starsFor } from './daily.js';
 import { mountLeaderboard, ordinal } from './leaderboard.js';
 import { mountPlayer } from './player.js';
 import { MOST, better, mergeProgress, paintingTitle, standing, starsIn } from './mixer-titles.js';
-import { TUBES, compare, fromCode, inWords, nextPart } from './pigment.js';
+import { TUBES, compare, describe, fromCode, inWords, nextPart, shortest } from './pigment.js';
 import { SITE } from './places.js';
 import { mountShareCard } from './share-card.js';
 
@@ -19,6 +19,9 @@ const starText = (n) => '★'.repeat(n) + '☆'.repeat(MOST - n);
 const PAGE = `${SITE}/experiments/paint-mixer/`;
 const named = ({ article, name }) => `${article} ${name}`; // a title, as in 'a Colorist'
 const inStars = (n) => `${n} ${n === 1 ? 'star' : 'stars'}`;
+
+const BADGE = 'Most efficient mix';
+const SAVED = 'Saved. On another device, choose “Sign in” in Color games.';
 
 /** What is in a pile, by paint, for the server to check. */
 const mixOf = (amounts) => Object.fromEntries(amounts.flatMap((v, k) => (v > 0.0005 ? [[TUBES[k].id, +v.toFixed(3)]] : [])));
@@ -61,7 +64,7 @@ export function mountGame(root, mixer) {
     panel = $('[data-game]'),
     strip = $('[data-game-strip]'),
     award = $('[data-game-award]'),
-    awardSave = award.querySelector('[data-save-progress]'),
+    awardSave = award.querySelector('[data-award-save]'),
     invite = $('[data-game-invite]'),
     canvas = $('[data-game-picture]'),
     pictureButton = $('[data-game-zoom]'),
@@ -191,8 +194,9 @@ export function mountGame(root, mixer) {
         : saves
           ? 'Your stars save themselves in this browser after every match.'
           : 'This browser won’t save your progress, so it lasts until you close the page.';
-    for (const button of root.querySelectorAll('[data-save-progress]')) button.hidden = me.saved() || !some || !me.canSave() || (button === awardSave && !offerSave());
+    for (const button of root.querySelectorAll('[data-save-progress]')) button.hidden = me.saved() || !some || !me.canSave();
     $('[data-standing-how]').hidden = me.saved() || !me.canSave();
+    fillSave();
     for (const button of root.querySelectorAll('[data-sign-in]')) button.hidden = me.saved() || !me.canSave() || (!!me.name() && button.closest('[data-board-dialog]'));
     $('[data-total-stars]').textContent = `${stars} of ${all}`;
     $('[data-total-colors]').textContent = colors;
@@ -363,6 +367,7 @@ export function mountGame(root, mixer) {
     reveal.open(painting.picture, round.colors.map(({ rgb }) => rgb), matched());
     history.replaceState(null, '', round.day ? '#daily' : `#game=${key}`);
     mixer.refresh();
+    if (round.day && round.results[0]) showAward();
     if (narrow.matches) mixer.table.scrollIntoView({ block: 'start' }); // leaves room for the line under the board
     return true;
   }
@@ -377,6 +382,10 @@ export function mountGame(root, mixer) {
     zoom(false);
     mixer.aim(color().rgb);
     showList();
+    // Worked out before it is needed, as it can take a moment.
+    const { painting } = round,
+      wanted = color();
+    setTimeout(() => efficient(wanted, painting), 400);
   }
 
   function showList() {
@@ -444,7 +453,10 @@ export function mountGame(root, mixer) {
     if (just && just.parts === parts) return;
     if (round.day && before) return; // the first match of the day is the one that counts
     const stars = starsFor(parts, partsOf(color().recipe), hinted[at]);
-    just = { stars, parts, score };
+    const best = sum(efficient(color(), round.painting));
+    // The card shows the best mix after a color is solved. Mixing it then still earns stars, but only finding it is worth telling people.
+    const solved = !round.day && !!kept.best[round.key]?.[at];
+    just = { stars, parts, score, found: parts <= best && !solved && !hinted[at], mix: pile.parts };
     clock(false);
     const result = { stars, parts, ...effort(), when: Date.now() };
     retrying = false;
@@ -453,7 +465,7 @@ export function mountGame(root, mixer) {
       if (round.day) {
         const run = kept.streak?.last === round.day - 1 ? kept.streak.days + 1 : 1;
         kept.streak = { last: round.day, days: run };
-        kept.day = { n: round.day, trail, hinted: !!hinted[0], stars, parts, effort: round.effort, mix: mixOf(pile.amounts) };
+        kept.day = { n: round.day, trail, hinted: !!hinted[0], stars, parts, found: just.found, effort: round.effort, mix: mixOf(pile.amounts) };
         kept.days[round.day] = result;
       } else kept.paintings[round.key] = round.results;
     }
@@ -474,19 +486,28 @@ export function mountGame(root, mixer) {
   }
 
   // ---- The match -----------------------------------------------------------
-  let share = null; // what the match's Share button does
-  let main = null; // and its main button
+  let shown = null; // what the card is about: { onNext, onShare, single }
   let shownAt = 0;
   const awardMain = $('[data-award-main]'),
-    awardShare = $('[data-award-share]'),
     awardNote = $('[data-award-note]');
 
-  /** Saving comes up in a match only when it earned something worth keeping: a title, a finished painting or a place on the board. */
-  const offerSave = () => !!round && (round.day ? !!me.name() : !!just && ((just.promoted && now().rank > 0) || over()));
+  const known = new Map();
+  /** The fewest parts that make a color of this game, as amounts. The stored recipe is sometimes a part or two longer. */
+  function efficient({ rgb, recipe }, painting) {
+    const key = `${rgb} ${recipe}`;
+    if (!known.has(key)) known.set(key, shortest(rgb, mixer.paintsOf(painting.painter), partsOf(recipe) - 1) ?? fromCode(recipe));
+    return known.get(key);
+  }
 
-  /** Flood the board with the matched color, and say what comes next. */
-  function announce({ rgb, stars, result, note, next, onNext, shareLabel, onShare, again }) {
+  /**
+   * Flood the board with the matched color, under a card that says how it went and what comes next.
+   * best is the most efficient mix, or null if there is nothing to say about it, and perfect is whether they used as few parts.
+   */
+  function announce({ rgb, what, stars, result, note, best, perfect, next, onNext, onShare, again, single }) {
+    shown = { onNext, onShare, single };
     award.style.setProperty('--match', `rgb(${rgb})`);
+    $('[data-award-title]').textContent = perfect ? 'Perfect mix!' : 'Congratulations!';
+    $('[data-award-what]').textContent = `You matched ${what}`;
     const row = $('[data-award-stars]');
     row.hidden = !stars;
     row.setAttribute('aria-label', `${stars} of ${MOST} stars`);
@@ -496,20 +517,45 @@ export function mountGame(root, mixer) {
     });
     $('[data-award-result]').textContent = result;
     awardNote.textContent = note;
+    const dots = best ? best.flatMap((n, k) => Array(n).fill(TUBES[k].hex)) : [];
+    $('[data-award-best]').hidden = !best;
+    if (best) {
+      $('[data-best-title]').textContent = perfect ? 'You used the most efficient mix there is' : `The most efficient mix takes ${inParts(dots.length)}`;
+      $('[data-best-dots]').replaceChildren(...dots.map((hex) => Object.assign(document.createElement('i'), { style: `background:${hex}` })));
+      $('[data-best-recipe]').textContent = describe(best);
+    }
+    // Kept away from the middle, where the card is.
+    const paints = dots.length ? [...new Set(dots)] : ['#fff'];
+    $('[data-award-splats]').replaceChildren(
+      ...Array.from({ length: perfect ? 34 : 20 }, (_, i) => {
+        const turn = i * 2.4,
+          far = 0.72 + Math.random() * 0.5;
+        const splat = document.createElement('i');
+        splat.style.cssText = `--x:${Math.cos(turn) * far};--y:${Math.sin(turn) * far};--size:${18 + Math.random() * 62}px;--turn:${Math.random() * 360}deg;--late:${Math.random() * 0.2}s;background:${paints[i % paints.length]}`;
+        return splat;
+      }),
+    );
     awardMain.textContent = next;
-    awardShare.textContent = shareLabel;
-    main = onNext;
-    share = onShare;
     $('[data-award-again]').hidden = !again;
     award.querySelector('[data-answer]').textContent = '';
-    fillStanding();
+    fillSave();
     award.hidden = false;
+    award.scrollTop = 0;
     shownAt = performance.now();
-    if (narrow.matches) award.scrollIntoView({ block: 'nearest', behavior: mixer.calm.matches ? 'auto' : 'smooth' });
     // Someone mixing with the keyboard is taken to the button. A mouse or finger is still on the board.
     if (mixer.table.querySelector('[data-board]').matches(':focus-visible')) awardMain.focus({ preventScroll: true });
   }
+  /** The card's Save button. A single color has no stars to save, so there it saves the recipe. */
+  function fillSave() {
+    const recipe = !shown || shown.single || !me.canSave();
+    awardSave.hidden = recipe && !mixer.hasRecipe();
+    if (awardSave.hidden) return;
+    const done = recipe ? mixer.recipeSaved() : me.saved();
+    awardSave.disabled = done;
+    awardSave.textContent = recipe ? (done ? 'Recipe saved' : 'Save recipe') : done ? 'Progress saved' : 'Save my progress';
+  }
   // The match can come in the middle of a stroke, so a press meant for the paint doesn't count here.
+  // Only the buttons close the card, since someone may go on stirring for a while.
   award.addEventListener(
     'click',
     (event) => {
@@ -521,33 +567,58 @@ export function mountGame(root, mixer) {
     award.hidden = true;
     mixer.table.querySelector('[data-board]').focus({ preventScroll: true });
   };
-  award.addEventListener('click', (event) => event.target === award && dismiss());
   award.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     event.stopPropagation(); // Escape also empties the knife
     dismiss();
   });
   $('[data-award-close]').addEventListener('click', dismiss);
-  awardMain.addEventListener('click', () => main());
-  awardShare.addEventListener('click', () => share());
+  awardMain.addEventListener('click', () => shown.onNext());
+  $('[data-award-share]').addEventListener('click', () => shown.onShare());
   $('[data-award-again]').addEventListener('click', () => againButton.click());
+  awardSave.addEventListener('click', async () => {
+    const answer = award.querySelector('[data-answer]');
+    if (shown.single || !me.canSave()) {
+      mixer.saveRecipe();
+      answer.textContent = 'It’s in your recipes, under the board.';
+      return fillSave();
+    }
+    awardSave.disabled = true;
+    answer.textContent = '';
+    try {
+      await me.save();
+      answer.textContent = SAVED;
+    } catch (error) {
+      answer.textContent = error.message;
+    }
+    fillSave();
+  });
 
+  /** The color just matched, or the day's color matched earlier. */
   function showAward() {
-    const { stars, parts, score } = just;
-    const match = { rgb: color().rgb, stars, result: `${score}% match in ${inParts(parts)}` };
+    const { stars, parts, score, mix } = just ?? { ...round.results[0], mix: TUBES.map(({ id }) => Math.round(kept.day.mix?.[id] ?? 0)) };
+    const best = efficient(color(), round.painting);
+    const perfect = parts <= sum(best);
+    const match = {
+      rgb: color().rgb,
+      stars,
+      result: `${score ? `${score}% match` : 'Matched'} in ${inParts(parts)}`,
+      best: perfect && sum(mix) === parts ? mix : best, // there can be more than one with as few parts
+      perfect,
+    };
     if (round.day) {
-      announce({ ...match, note: '', next: '', shareLabel: 'Share it', onShare: shareDay, onNext: () => board.open(!me.name()) });
+      announce({ ...match, what: 'today’s color', note: '', next: '', onShare: shareDay, onNext: () => board.open(!me.name()) });
       return showPlace();
     }
     const status = now();
     const earned = just.gained ? `+${inStars(just.gained)}. ` : '';
     announce({
       ...match,
-      note: `${just.promoted ? `You’re ${named(status.title)} now. ` : ''}${earned}${nextLine(status)}${saves ? ' Saved.' : ''}`,
+      what: `${color().name} from ${round.painting.name}`,
+      note: `${just.promoted ? `You’re ${named(status.title)} now. ` : ''}${earned}${nextLine(status)}`,
       next: over() ? 'See the painting' : 'Next color',
       onNext: () => nextButton.click(),
-      // The first title comes with the first match, so that one offers the color instead.
-      ...(just.promoted && status.rank ? { shareLabel: 'Share your title', onShare: shareTitle } : { shareLabel: 'Share it', onShare: shareColor }),
+      onShare: shareColor,
       again: stars < MOST,
     });
   }
@@ -557,7 +628,7 @@ export function mountGame(root, mixer) {
     const { day } = round;
     awardMain.textContent = me.name() ? 'See the leaderboard' : 'Add it to the leaderboard';
     if (!me.name()) {
-      awardNote.textContent = 'Pick a nickname to put it on today’s leaderboard, or share it with a friend.';
+      awardNote.textContent = 'Pick a nickname to put it on today’s leaderboard.';
       return;
     }
     if (!round.place) awardNote.textContent = 'Putting it on the leaderboard…';
@@ -573,7 +644,7 @@ export function mountGame(root, mixer) {
   }
 
   let one = null; // the single color last matched, so it is announced once
-  /** The same for a color that isn't part of a game. match has { rgb, score, parts, code, recipe }, or is null. */
+  /** The same for a color that isn't part of a game. match has { rgb, score, parts, paints }, the amounts and the paints on offer, or is null. */
   function single(match) {
     if (!match) {
       if (one) award.hidden = true;
@@ -582,24 +653,31 @@ export function mountGame(root, mixer) {
     }
     if (one === match.rgb) return;
     one = match.rgb;
+    const parts = sum(match.parts);
+    // Past eight parts the search gets slow, so a longer mix is only told about a shorter one if there is one.
+    const found = shortest(match.rgb, match.paints, Math.min(parts, 8));
+    const perfect = found ? parts <= sum(found) : parts <= 8;
     announce({
       rgb: match.rgb,
+      what: 'the color',
       stars: 0,
-      result: `${match.score}% match`,
-      note: `${match.recipe}.`,
+      result: `${match.score}% match in ${inParts(parts)}`,
+      note: '',
+      best: perfect ? match.parts : found,
+      perfect,
+      single: true,
       next: 'Match another color',
       onNext: mixer.matchOne,
-      shareLabel: 'Share it',
       onShare: () =>
         openCard({
           heading: 'Share your match',
-          title: 'It’s a match!',
-          line: `${match.score}% match in ${inParts(match.parts)}`,
-          dab: { amounts: fromCode(match.code) },
+          title: perfect ? 'Perfect mix!' : 'It’s a match!',
+          line: `${match.score}% match in ${inParts(parts)}`,
+          dab: { amounts: match.parts, badge: perfect && BADGE },
           alt: `A dab of the mixed color, a ${match.score}% match`,
           file: 'paint-mixer-match.png',
-          text: `I matched this color in the paint mixer. The recipe: ${match.recipe}.`,
-          link: `${PAGE}#mix=${match.code}`,
+          text: perfect ? `I matched this color with the most efficient mix there is, ${inParts(parts)}. Can you?` : `I matched this color in ${inParts(parts)}. Can you?`,
+          link: PAGE,
         }),
     });
   }
@@ -742,28 +820,30 @@ export function mountGame(root, mixer) {
   function shareColor() {
     const { painting, key } = round;
     const { name, recipe } = color();
-    const { stars, parts } = just ?? round.results[at];
+    const { stars, parts, found } = just ?? round.results[at];
     openCard({
       heading: 'Share your match',
       title: name,
       line: `From ${painting.name}, matched in ${inParts(parts)}`,
-      dab: { amounts: fromCode(recipe), stars },
+      dab: { amounts: fromCode(recipe), stars, badge: found && BADGE },
       alt: `${name} from ${painting.name}, matched in ${inParts(parts)} for ${inStars(stars)}`,
       file: `paint-mixer-${name.toLowerCase().replace(/[^a-z]+/g, '-')}.png`,
-      text: `I matched a color from ${painting.name} with ${painting.whose} own paints. ${starText(stars)} in ${inParts(parts)}. Can you?`,
+      text: found
+        ? `I found the most efficient mix for a color from ${painting.name}, in just ${inParts(parts)} of ${painting.whose} own paints. Can you?`
+        : `I matched a color from ${painting.name} with ${painting.whose} own paints. ${starText(stars)} in ${inParts(parts)}. Can you?`,
       link: `${PAGE}#game=${key}`,
     });
   }
   function shareDay() {
-    const { n, stars, parts, trail } = kept.day;
+    const { n, stars, parts, trail, found } = kept.day;
     const last = trail.slice(-TRAIL);
-    const text = `Getthought daily color ${n}\n${starText(stars)} ${inParts(parts)}\n${trail.length > TRAIL ? '…' : ''}${last.join('')}`;
+    const text = `Getthought daily color ${n}\n${starText(stars)} ${inParts(parts)}${found ? ', the most efficient mix' : ''}\n${trail.length > TRAIL ? '…' : ''}${last.join('')}`;
     const link = `${PAGE}#daily`;
     openCard({
       heading: 'Share today’s result',
       title: `Daily color ${n}`,
       line: `Matched in ${inParts(parts)}`,
-      dab: { amounts: fromCode(round.colors[0].recipe), stars, trail: last },
+      dab: { amounts: fromCode(round.colors[0].recipe), stars, trail: last, badge: found && BADGE },
       alt: `Daily color ${n}, matched in ${inParts(parts)} for ${inStars(stars)}`,
       file: `daily-color-${n}.png`,
       text,
@@ -791,7 +871,7 @@ export function mountGame(root, mixer) {
       });
     }
   }
-  passkeyButtons('[data-save-progress]', () => me.save(), () => 'Saved. On another device, choose “Sign in” in Color games.');
+  passkeyButtons('[data-save-progress]', () => me.save(), () => SAVED);
   passkeyButtons(
     '[data-sign-in]',
     async () => {
@@ -833,6 +913,8 @@ export function mountGame(root, mixer) {
     resting: () => resting,
     /** The pile on the board has matched, even if a streak is left at its edge. */
     hit: () => !!just,
+    /** The match card is up, so the stroke that made it is over. */
+    celebrating: () => !award.hidden,
     /** A hint costs a star only until one is taken or the color is matched. */
     hintCosts: () => !!round && !hinted[at] && (!round.results[at] || retrying),
   };

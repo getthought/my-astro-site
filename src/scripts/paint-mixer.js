@@ -283,11 +283,15 @@ export function mountMixer(root) {
       pile = next;
     } else if (!drag) pile = null;
     game?.check(pile, !!drag);
-    if (game && !game.playing()) {
-      const result = target && pile?.settled && compare(pile.amounts, target);
-      game.single(result?.matched ? { rgb: target, score: result.score, parts: sum(pile.parts), code: toCode(pile.parts), recipe: describe(pile.parts) } : null);
-    }
+    checkSingle();
     refresh();
+  }
+
+  /** Tell the games about a match with a color that isn't part of one. */
+  function checkSingle() {
+    if (!game || game.playing()) return;
+    const result = target && pile?.settled && compare(pile.amounts, target);
+    game.single(result?.matched ? { rgb: target, score: result.score, parts: pile.parts, paints: palette.paints } : null);
   }
 
   const listed = (names) => new Intl.ListFormat('en').format(names);
@@ -408,6 +412,11 @@ export function mountMixer(root) {
     if (event.timeStamp - drag.measured > 200) {
       drag.measured = event.timeStamp;
       measure(onBoard(event));
+      if (game?.celebrating()) {
+        board.endStroke();
+        drag = null;
+        canvas.releasePointerCapture(event.pointerId);
+      }
     }
     redraw();
   });
@@ -461,6 +470,7 @@ export function mountMixer(root) {
   const picker = mountPicker(matchPanel, matchPanel.dataset.start, (rgb, done) => {
     aim(rgb);
     if (done && matchMedia('(max-width: 720px)').matches) closePicker();
+    if (done) checkSingle(); // the paint on the board may already be the one
   });
 
   function aim(rgb) {
@@ -793,6 +803,10 @@ export function mountMixer(root) {
     dab,
     aim,
     matchOne: openPicker,
+    paintsOf: (id) => PALETTES.find((one) => one.id === id).paints.map(tubeNamed),
+    hasRecipe: () => !!pile?.mixed,
+    recipeSaved: () => saved.some(({ code }) => code === toCode(pile.parts)),
+    saveRecipe: () => saveButton.click(),
     refresh,
     usePalette(id) {
       if (!matchPanel.hidden) matchPanel.hidden = true;

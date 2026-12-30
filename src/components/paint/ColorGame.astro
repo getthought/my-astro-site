@@ -44,20 +44,27 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   <button type="button" data-game-leave>Save and exit</button>
 </section>
 
-<!-- Floods the board with the color that was just matched. -->
+<!-- Floods the board with the color that was just matched, under a card that stays until it is closed. -->
 <section class="award" aria-label="Your match" data-answers data-ui data-game-award hidden>
+  <div class="splats" aria-hidden="true" data-award-splats></div>
   <div class="award-card">
     <div role="status">
-      <strong>It’s a match!</strong>
+      <strong data-award-title></strong>
+      <p class="award-what" data-award-what></p>
       <p class="award-stars" role="img" data-award-stars><span>★</span><span>★</span><span>★</span></p>
-      <p data-award-result></p>
+      <p class="award-result" data-award-result></p>
       <p data-award-note></p>
+      <div class="best" data-award-best>
+        <b data-best-title></b>
+        <span class="best-dots" aria-hidden="true" data-best-dots></span>
+        <span data-best-recipe></span>
+      </div>
     </div>
     <div class="award-actions">
+      <button type="button" data-award-save></button>
+      <button type="button" data-award-share>Share it</button>
       <button type="button" class="main" data-award-main></button>
-      <button type="button" data-award-share></button>
-      <button type="button" data-award-again hidden>Try for three stars</button>
-      <button type="button" data-save-progress hidden>Save my progress</button>
+      <button type="button" class="again" data-award-again hidden>Mix it again for three stars</button>
     </div>
     <p role="status" data-answer></p>
     <button type="button" class="dismiss" aria-label="Back to the board" title="Back to the board" data-award-close>
@@ -422,13 +429,37 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       clip-path: circle(100% at 50% 60%);
     }
   }
+  /* Dabs of the paints that make the color, flung out from the middle. */
+  .splats {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .splats :global(i) {
+    position: absolute;
+    left: calc(50% + var(--x) * 50%);
+    top: calc(50% + var(--y) * 50%);
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2);
+    border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%;
+    rotate: var(--turn);
+    animation: splat 0.7s calc(0.1s + var(--late)) cubic-bezier(0.1, 0.8, 0.3, 1) backwards;
+  }
+  @keyframes splat {
+    from {
+      left: 50%;
+      top: 50%;
+      scale: 0;
+    }
+  }
   .award-card {
     position: relative;
     display: grid;
     gap: 16px;
-    width: min(27rem, 100%);
+    width: min(32rem, 100%);
     max-height: 100%;
-    padding: 24px;
+    padding: 28px;
     overflow: auto;
     border-radius: 16px;
     background: #fff;
@@ -444,10 +475,11 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     }
   }
   .award strong {
-    font-size: 2.5rem;
+    display: block;
+    font-size: 3.25rem;
     font-weight: 650;
-    letter-spacing: -0.03em;
-    line-height: 1.1;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
   }
   .award-stars {
     display: flex;
@@ -469,23 +501,60 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       transform: scale(0.2) rotate(-40deg);
     }
   }
-  [data-award-result] {
+  .award-what {
+    margin-top: 4px;
+    font-size: 1.1875rem;
+  }
+  .award-result {
     font-weight: 600;
   }
-  .award-actions {
+  .best {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    margin-top: 12px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: #f0f0ed;
+  }
+  .best b {
+    font-weight: 600;
+  }
+  .best-dots {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    gap: 4px;
+  }
+  .best-dots :global(i) {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.2);
+  }
+  .award-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
   .award-actions button {
-    min-height: 44px;
-    padding: 0 18px;
-    border-radius: 8px;
-    background: #f0f0ed;
+    min-height: 52px;
+    padding: 0 12px;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 2px var(--color-ink);
+    font-size: 1.0625rem;
+    font-weight: 600;
   }
   .award-actions button:hover {
-    background: #e4e3de;
+    background: #f0f0ed;
+  }
+  .award-actions button:disabled {
+    box-shadow: none;
+    background: #f0f0ed;
+  }
+  .award-actions .main,
+  .award-actions .again {
+    grid-column: 1 / -1;
   }
   .award-actions .main {
     background: var(--color-ink);
@@ -494,8 +563,18 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   .award-actions .main:hover {
     background: #3a3a40;
   }
+  .award-actions .again {
+    min-height: 44px;
+    box-shadow: none;
+    font-weight: 400;
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
   @media (prefers-reduced-motion: reduce) {
     .award,
+    .splats :global(i),
     .award-card,
     .award-stars span:global(.lit) {
       animation: none;
@@ -1180,15 +1259,19 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     .strip button {
       padding: 0 12px;
     }
-    .game:not([hidden]) ~ .award {
-      grid-column: 1;
+    /* Over everything, since the board alone is too small for it. */
+    .award {
+      position: fixed;
+      z-index: 20;
+      overflow: auto;
     }
     .award-card {
-      gap: 12px;
-      padding: 18px 16px;
+      gap: 14px;
+      max-height: none;
+      padding: 24px 16px 16px;
     }
     .award strong {
-      font-size: 2rem;
+      font-size: 2.5rem;
     }
     .award-stars {
       font-size: 2.25rem;
