@@ -5,6 +5,7 @@ import { gamesForMixer } from '../../lib/games';
 
 const games = await gamesForMixer();
 const json = JSON.stringify(games).replaceAll('<', '\\u003c');
+const sample = games.paintings.find(({ key }) => key === 'van-gogh/starry-night')!;
 const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map((painter) => games.paintings.filter((one) => one.painter === painter));
 ---
 
@@ -27,6 +28,25 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     </button>
   </template>
   <button type="button" class="leave" data-game-leave>Leave game</button>
+</section>
+
+<!-- On the bare board, until the visitor picks up some paint. -->
+<section class="invite" aria-labelledby="game-invite" data-ui data-game-invite hidden>
+  <button type="button" class="sample" tabindex="-1" aria-hidden="true" data-play>
+    <img src={sample.thumb} alt="" />
+    <img src={sample.thumb} alt="" />
+  </button>
+  <div>
+    <h2 id="game-invite">Can you mix a masterpiece?</h2>
+    <p>Pick a painting, get its painter’s paints and match five of its colors.</p>
+    <div class="invite-actions">
+      <button type="button" class="main" data-play>Pick a painting</button>
+      <button type="button" class="today" data-daily><i data-daily-swatch></i>Today’s color</button>
+    </div>
+  </div>
+  <button type="button" class="dismiss" aria-label="Close" title="Close" data-invite-close>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+  </button>
 </section>
 
 <dialog class="picker" aria-labelledby="game-picker" data-game-picker>
@@ -193,6 +213,105 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   }
   .leave:hover {
     background: rgb(23 23 26 / 0.07);
+  }
+
+  /* ---- The invitation on the bare board ---- */
+  .invite {
+    position: absolute;
+    z-index: 1;
+    top: calc(50% + 70px); /* the middle of the board, below the paints */
+    left: 50%;
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+    width: min(42rem, calc(100% - 320px));
+    padding: 16px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgb(23 23 26 / 0.22);
+    translate: -50% -50%;
+  }
+  .invite[hidden] {
+    display: none;
+  }
+  .sample {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 3;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .sample img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* Half still gray, half already matched. */
+  .sample img:last-child {
+    filter: grayscale(1);
+    clip-path: polygon(0 0, 58% 0, 42% 100%, 0 100%);
+  }
+  .invite h2 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+  /* Clear of the button in the corner. */
+  .invite h2 {
+    padding-right: 32px;
+  }
+  .dismiss {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+  }
+  .dismiss:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .dismiss svg {
+    width: 16px;
+  }
+  .invite p {
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+  .invite-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 14px;
+  }
+  .invite-actions button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 8px;
+  }
+  .invite-actions .main {
+    padding: 0 18px;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .invite-actions .main:hover {
+    background: #3a3a40;
+  }
+  .today:hover {
+    background: rgb(23 23 26 / 0.07);
+  }
+  .today i {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
   }
 
   /* ---- Dialogs ---- */
@@ -372,6 +491,13 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     background: #3a3a40;
   }
 
+  @media (max-width: 960px) {
+    .invite {
+      grid-template-columns: 11rem minmax(0, 1fr);
+      width: min(42rem, calc(100% - 280px));
+    }
+  }
+
   :global(.game-drop) {
     position: absolute;
     z-index: 2;
@@ -381,6 +507,40 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   }
 
   @media (max-width: 720px) {
+    .invite {
+      top: auto;
+      right: 12px;
+      bottom: 12px;
+      left: 12px;
+      grid-template-columns: 6rem minmax(0, 1fr);
+      gap: 10px 14px;
+      width: auto;
+      padding: 12px;
+      translate: none;
+    }
+    .invite > div {
+      display: contents;
+    }
+    .invite h2 {
+      font-size: 1.25rem;
+    }
+    .invite p {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+    .invite-actions {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+    @media (max-width: 374px) {
+      .invite p {
+        display: none; /* leaves room for the paints */
+      }
+    }
+    /* The knife would lie across the card, and only moves once a paint is tapped. */
+    .invite:not([hidden]) ~ :global(.knife) {
+      opacity: 0;
+    }
     /* A strip above the paints. The names give way, since the line under the board says which color is up. */
     .game {
       grid-row: auto;

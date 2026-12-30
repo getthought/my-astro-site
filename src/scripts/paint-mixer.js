@@ -154,11 +154,12 @@ export function mountMixer(root) {
     const box = el.getBoundingClientRect();
     return [box.left + box.width * ax, box.top + box.height * ay];
   };
-  moveKnife(...middle(canvas, 0.58, 0.4), false);
+  moveKnife(...middle(canvas, 0.86, 0.2), false); // clear of the invitation to play
 
   const dirty = () => sum(board.dirt) > 0.005;
 
   function showLoad() {
+    if (loads) game?.begin();
     label.hidden = !loads;
     blob.hidden = !loads;
     if (loads) {
@@ -471,6 +472,7 @@ export function mountMixer(root) {
   matchButton.addEventListener('click', () => {
     if (!matchPanel.hidden) return closePicker();
     if (!tintPanel.hidden) openTints(false);
+    game.begin();
     matchPanel.hidden = false;
     matchButton.setAttribute('aria-expanded', 'true');
     picker.open();
@@ -684,6 +686,7 @@ export function mountMixer(root) {
   /** Lay a recipe's paints down side by side, ready to mix. */
   function lay(parts) {
     if (stirring) return;
+    game?.begin();
     if (pile) remember();
     justSaved = null;
     board.dirt = parts.map(() => 0);
