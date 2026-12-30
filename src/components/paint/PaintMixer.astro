@@ -1,6 +1,7 @@
 ---
 // The paint mixer: paints to choose from, a board to mix on, a color to match, and the recipes the visitor keeps.
 import { getImage } from 'astro:assets';
+import ColorGame from './ColorGame.astro';
 import KnifeArt from './KnifeArt.astro';
 import elephant from '../../assets/pieces/pink-elephant.jpg';
 
@@ -14,6 +15,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     Back to your painting
   </a>
   <div class="table" data-table>
+    <ColorGame />
     <div class="bar" data-ui>
       <label class="palette">
         <span>Palette</span>
@@ -21,7 +23,8 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
       </label>
       <p class="palette-note" data-palette-note></p>
       <button type="button" class="match-button" data-own-edit hidden>Edit<span class="wide">&nbsp;paints</span></button>
-      <button type="button" class="match-button" aria-expanded="false" aria-controls="mixer-match" data-match>Match a color</button>
+      <button type="button" class="match-button" aria-expanded="false" aria-controls="mixer-match" data-match>Match<span class="wide">&nbsp;a color</span></button>
+      <button type="button" class="match-button play" data-play><span class="wide">Color games</span><span class="slim">Play</span></button>
     </div>
     <div class="paints" role="group" aria-label="Paints. Each press loads one part onto the knife." data-tubes></div>
     <template data-tube-card>
@@ -115,7 +118,12 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
       <p aria-live="polite" data-say>Click a paint to load the knife. Each click is one part.</p>
       <div class="dots" aria-hidden="true" data-dots></div>
       <div class="score-line" data-score-line hidden>
+        <span class="meter" aria-hidden="true" data-meter><i></i></span>
         <p aria-live="polite" data-score></p>
+        <span class="goal" data-game-goal hidden></span>
+        <button type="button" class="go" data-game-next hidden>Next color</button>
+        <button type="button" class="go" data-game-share hidden>Share result</button>
+        <button type="button" data-game-again hidden>Try for three stars</button>
         <button type="button" data-hint>Give me a hint</button>
         <button type="button" data-stop>Stop matching</button>
       </div>
@@ -226,6 +234,27 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   }
   .match-button {
     flex: none;
+  }
+  .play {
+    background-color: var(--color-ink);
+    color: #fff;
+  }
+  .match-button.play:hover {
+    background-color: #3a3a40;
+  }
+  .slim {
+    display: none;
+  }
+  /* A game takes the place of the bar and puts its painting beside the board. */
+  .table:has(> :global(.game:not([hidden]))) {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: 18rem minmax(0, 1fr);
+  }
+  .table:has(> :global(.game:not([hidden]))) .bar {
+    display: none;
+  }
+  .table:has(> :global(.game:not([hidden]))) :is(.paints, .board) {
+    grid-column: 2;
   }
   .match-button:hover,
   .match-actions button:hover,
@@ -463,6 +492,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     translate: -90% 0;
   }
   .match-button[hidden],
+  .goal[hidden],
   .blob[hidden],
   .label[hidden],
   .match[hidden],
@@ -688,6 +718,45 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     font-size: 1rem;
     font-weight: 600;
   }
+  /* How close the mix is. Full means matched. */
+  .meter {
+    flex: none;
+    width: 100%;
+    max-width: 14rem;
+    height: 10px;
+    margin: 6px 12px 6px 0;
+    border-radius: 5px;
+    background: #dddcd7;
+    overflow: hidden;
+  }
+  .meter i {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    background: var(--color-ink);
+    transform: translateX(calc((var(--full, 0) - 1) * 100%));
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .meter:global(.matched) i {
+    background: var(--color-orange);
+  }
+  .meter + p {
+    flex: 0 1 auto;
+  }
+  .goal {
+    margin-right: 8px;
+    color: var(--color-muted);
+  }
+  .score-line button.go {
+    padding: 0 16px;
+    margin-right: 4px;
+    background: var(--color-ink);
+    color: #fff;
+    text-decoration: none;
+  }
+  .score-line button.go:hover {
+    background: #3a3a40;
+  }
   .score-line button {
     min-height: 40px;
     padding: 0 10px;
@@ -901,6 +970,13 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     .wide {
       display: none;
     }
+    .slim {
+      display: inline;
+    }
+    .meter {
+      max-width: none;
+      margin-right: 0;
+    }
     /* The whole screen, so every paint fits with little or no scrolling. */
     .own {
       width: 100%;
@@ -1008,7 +1084,20 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
       padding-inline: 24px;
     }
   }
+  @media (max-width: 720px) {
+    .table:has(> :global(.game:not([hidden]))) {
+      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 32rem;
+    }
+    .table:has(> :global(.game:not([hidden]))) :is(.paints, .board) {
+      grid-column: 1;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
+    .meter i {
+      transition: none;
+    }
     .tests {
       animation: none;
     }

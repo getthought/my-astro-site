@@ -113,6 +113,9 @@ const apart = (amounts, lab) => {
 const oneMore = (amounts, k) => amounts.map((v, i) => (i === k ? v + 1 : v));
 const nearest = (options) => options.reduce((best, next) => (next.off < best.off ? next : best));
 
+/** The lowest score that counts as a match. */
+export const MATCH = 95;
+
 /** How a mix compares with a target color: a score out of 100, and which way it needs to go. */
 export function compare(amounts, rgb) {
   const mix = toLab(mixInto([0, 0, 0], amounts)),
@@ -124,10 +127,12 @@ export function compare(amounts, rgb) {
     [Math.abs(yellow), yellow > 0 ? 'yellower' : 'bluer'],
   ].sort((a, b) => b[0] - a[0]);
   const off = Math.hypot(light, red, yellow);
+  const matched = off < 0.026;
+  const score = Math.round(100 * Math.max(0, 1 - off / 0.5));
   return {
     off,
-    score: Math.round(100 * Math.max(0, 1 - off / 0.5)),
-    matched: off < 0.026,
+    score: matched ? score : Math.min(MATCH - 1, score), // so rounding never makes a near miss look like a match
+    matched,
     // Mention a second direction only when it matters about as much.
     ways: ways.filter(([size], i) => i < 2 && size > 0.012 && size > ways[0][0] * 0.4).map(([, way]) => way),
   };
