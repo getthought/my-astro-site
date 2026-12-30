@@ -7,6 +7,7 @@ import { gripAt, handFor, holdFromBefore, keepHold, NEAR, tipFrom } from './hand
 import { heldTool } from './held-tool.js';
 import { fetchPainting, forgetPainting, keepPainting, keptPainting, tidyPaintings } from './kept-painting.js';
 import { onMixes, readMixes, writeMixes } from './mixes.js';
+import { paintSurface } from './paint-surface.js';
 import { PAINTS } from './paints.js';
 import { sketchPhoto } from './photo-sketch.js';
 import { mountTints } from './tint-strip.js';
@@ -675,7 +676,8 @@ export function mountPaint(root) {
       hint.classList.remove('gone');
       if (!stay) quiet = setTimeout(() => hint.classList.add('gone'), 2600);
     }
-    // The brush or knife shows where it paints: always under a mouse, and only while painting for a finger or pen.
+    // The brush or knife shows where it paints: always under a mouse, and only while painting for a finger.
+    // A pen is a brush already, so it gets neither the picture nor a handle to hold.
     // Held by its handle, it stays on the paper between strokes, so you can see where to take hold of it.
     const toolArt = $('[data-tool]');
     const tool = heldTool(toolArt);
@@ -683,6 +685,7 @@ export function mountPaint(root) {
     const dial = $('[data-dial]'),
       ways = $('[data-ways]');
     let penSeen = false,
+      penInUse = false, // from the first touch of a pen until a mouse paints
       second = null; // a second finger, turning the brush
     const angle = brushAngle(dial, { changed: redraw, keys: () => way() === 'turn' && visible && (brushes.size > 0 || toolArt.classList.contains('by-mouse')) });
     const inHand = () => TIPS[picked('tip')][1];
@@ -725,13 +728,13 @@ export function mountPaint(root) {
       const mouse = e.pointerType === 'mouse';
       const leaning = e.pointerType === 'pen' && way() === 'pen';
       if (!b && leaning) angle.lean(e);
-      if (!b && !mouse && !(side && e.pointerType === 'pen') && !leaning) return;
+      if (e.pointerType === 'pen' || (!b && !mouse)) return;
       if (b && b !== [...brushes.values()].pop()) return; // with several fingers down, follow the newest
       const tip = b?.tip ?? inHand(),
         radius = b?.radius ?? radiusOf(tip),
         held = b ? b.held : holding(tip, radius);
       draw(landing(e, canvas.getBoundingClientRect(), held), { b, tip, radius, held, touch: !mouse });
-      toolArt.classList.toggle('by-mouse', e.pointerType !== 'touch');
+      toolArt.classList.toggle('by-mouse', mouse);
     }
     let drawn = null; // what was drawn last, to draw again when the brush turns
     function redraw() {
@@ -775,6 +778,21 @@ export function mountPaint(root) {
       holdNote.hidden = !side;
       layDown();
     });
+    function usePen(on) {
+      if (penInUse === on) return;
+      penInUse = holds.hidden = on;
+      if (!on) return;
+      side = 0;
+      holds.querySelector('input[value="0"]').checked = true;
+      holdNote.hidden = true;
+      tool.hide();
+      // A pen turns its own setting on, the first time.
+      if (!penSeen) setWay('pen');
+      penSeen = true;
+    }
+    // Pressing the brush button with a pen counts too, so its panel opens without the handles.
+    for (const el of [canvas, brushButton]) el.addEventListener('pointerdown', (e) => e.pointerType !== 'touch' && usePen(e.pointerType === 'pen'));
+    paintSurface(canvas);
     /** Put the brush on open paper, leaning toward the hand that will take it. */
     function layDown() {
       resting = { x: root.clientWidth / 2 - side * 30, y: headerDepth() + 40 };
@@ -786,11 +804,6 @@ export function mountPaint(root) {
     let waiting = null;
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
-      if (e.pointerType === 'pen' && !penSeen) {
-        // A pen on the paper turns its own setting on, the first time.
-        penSeen = true;
-        setWay('pen');
-      }
       if (e.pointerType === 'touch') {
         if (penSeen && way() === 'pen') return; // most likely a palm, resting while the pen paints
         const first = brushes.size === 1 && [...brushes.values()][0];
@@ -1185,7 +1198,7 @@ export function mountPaint(root) {
     function colorAt(input) {
       const i = +input.value,
         mix = shown[i - tubes.length];
-      return { hex: colors[i], tube: i < tubes.length ? tubes[i][0] : null, code: mix?.code, white: tubes.find(([name]) => name.endsWith(' white'))?.[0] };
+      return { hex: colors[i], tube: i < tubes.length ? tubes[i][0] : null, code: mix?.code, short: mix?.short, white: tubes.find(([name]) => name.endsWith(' white'))?.[0] };
     }
 
     // ---- The small mixer ----

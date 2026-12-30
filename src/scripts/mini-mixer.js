@@ -3,7 +3,8 @@
 // simply what went on. The full mixer is paint-mixer.js, and both use the same paint and pigment code.
 import { Board, stirring } from './paint-board.js';
 import { lightBoard } from './board-view.js';
-import { TUBES, describe, fromCode, mixHex, toCode } from './pigment.js';
+import { paintSurface } from './paint-surface.js';
+import { TUBES, describe, fromCode, inWords, mixHex, toCode } from './pigment.js';
 
 // ---- Things worth tuning -------------------------------------------------
 const MOST = 16; // parts the board has room for
@@ -23,6 +24,16 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** What makes up a color from the paint box, as parts of each tube, or null for one without a recipe. */
 const partsOf = ({ tube, code }) => (code ? fromCode(code) : tube ? TUBES.map(({ name }) => +(name === tube)) : null);
+
+/** What to call a color from the paint box: a tube, a painter's mix, or one the visitor made. */
+const calledOf = ({ tube, short }) => (tube ? inWords(tube) : short ? short[0].toLowerCase() + short.slice(1) : 'your own mix');
+
+/** What the visitor put on, press by press: "2 parts leaves, 1 part zinc white". A mix goes by its own name, not its recipe. */
+function pressed(added) {
+  const by = new Map();
+  for (const { called, count } of added) by.set(called, (by.get(called) ?? 0) + count);
+  return [...by].map(([called, n]) => `${n} ${n === 1 ? 'part' : 'parts'} ${called}`).join(', ');
+}
 
 /** The recipe for everything on the board. A saved mix counts as one part, split the way it was mixed. */
 function recipeOf(added) {
@@ -49,10 +60,11 @@ export function mountMiniMixer({ panel, use, changed }) {
     wipeButton = $('[data-mini-wipe]'),
     useButton = $('[data-mini-use]');
   const light = lightBoard(canvas);
+  paintSurface(canvas);
   const plain = light ? null : canvas.getContext('2d');
 
   let board = null,
-    added = [], // what went on, as { key, parts, count }, in the order the colors first came
+    added = [], // what went on, as { key, called, parts, count }, in the order the colors first came
     stirred = false, // whether the knife has been through it
     mixed = false,
     drag = null,
@@ -115,10 +127,10 @@ export function mountMiniMixer({ panel, use, changed }) {
     const measured = drag ? null : board.whole();
     if (!drag) mixed = !!measured && added.length > 1 && measured.uneven < MIXED;
     const recipe = recipeOf(added),
-      name = describe(recipe);
+      name = pressed(added);
     let text;
     if (!added.length) text = `${PRESS} the paints below. Each ${PRESS.toLowerCase()} adds one part.`;
-    else if (added.length === 1) text = `${describe(recipe.map((n) => n * (sum(recipe) === 1 ? parts() : 1)))}. Add another color.`;
+    else if (added.length === 1) text = `${name}. Add another color.`;
     else text = mixed ? name : `${name}. Drag to mix.`;
     text = text.replace(/(\d) part/g, '$1\u00a0part');
     if (words.textContent !== text) words.textContent = text;
@@ -145,7 +157,7 @@ export function mountMiniMixer({ panel, use, changed }) {
     remember();
     const key = keyOf(color);
     let one = added.find((old) => old.key === key);
-    if (!one) added.push((one = { key, parts: made, count: 0 }));
+    if (!one) added.push((one = { key, called: calledOf(color), parts: made, count: 0 }));
     one.count++;
     // New colors go side by side, touching. Once it has been mixed, more goes on top.
     const pile = stirred && board.whole(),

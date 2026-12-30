@@ -14,7 +14,8 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     <img alt="" width="48" height="36" />
     Back to your painting
   </a>
-  <div class="table" data-table>
+  {/* The build drops -webkit-user-select from stylesheets, and Safari needs it. */}
+  <div class="table" style="-webkit-user-select: none" data-table>
     <ColorGame />
     <div class="bar" data-ui>
       <label class="palette">
@@ -206,7 +207,6 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     overflow: hidden;
     background: #bebdb9;
     user-select: none;
-    -webkit-user-select: none;
   }
   .bar {
     display: flex;
