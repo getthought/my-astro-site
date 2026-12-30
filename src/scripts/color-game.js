@@ -1,13 +1,14 @@
 // The mixer's color games: match five colors from a painting with its painter's paints, or one color a day.
 // Results stay in this browser. The mixer passes in what a game needs from it, and asks it what to say.
 import { mountReveal } from './color-reveal.js';
-import { MOST, better, paintingTitle, standing, starsIn } from './mixer-titles.js';
+import { dayNumber, pickDaily, starsFor } from './daily.js';
+import { mountLeaderboard, ordinal } from './leaderboard.js';
+import { MOST, better, mergeProgress, paintingTitle, standing, starsIn } from './mixer-titles.js';
 import { TUBES, compare, fromCode, inWords, nextPart } from './pigment.js';
 import { SITE } from './places.js';
 import { mountShareCard } from './share-card.js';
 
 const STORE = 'getthought-color-games';
-const FIRST_DAY = Date.UTC(2026, 11, 29) / 864e5; // daily color 1
 const TRAIL = 12; // squares in a shared result
 
 const sum = (list) => list.reduce((total, v) => total + v, 0);
@@ -18,10 +19,13 @@ const PAGE = `${SITE}/experiments/paint-mixer/`;
 const named = ({ article, name }) => `${article} ${name}`; // a title, as in 'a Colorist'
 const inStars = (n) => `${n} ${n === 1 ? 'star' : 'stars'}`;
 
+/** What is in a pile, by paint, for the server to check. */
+const mixOf = (amounts) => Object.fromEntries(amounts.flatMap((v, k) => (v > 0.0005 ? [[TUBES[k].id, +v.toFixed(3)]] : [])));
+
 /** Today's number by the visitor's own calendar, so the color changes at their midnight. */
 function today() {
   const now = new Date();
-  return Math.max(1, Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5 - FIRST_DAY + 1);
+  return Math.max(1, dayNumber(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
 }
 
 /**
@@ -43,12 +47,6 @@ function read() {
   const best = kept.best ?? structuredClone(paintings);
   const days = kept.days ?? (day?.stars ? { [day.n]: { stars: day.stars, parts: day.parts } } : {});
   return { paintings, effort, best, day, days, streak };
-}
-
-/** Three for the shortest recipe, two for up to half as many parts again, and a hint costs one. */
-function starsFor(parts, best, hinted) {
-  const stars = parts <= best ? 3 : parts <= Math.ceil(best * 1.5) ? 2 : 1;
-  return hinted ? Math.min(2, stars) : stars;
 }
 
 /**
@@ -85,6 +83,30 @@ export function mountGame(root, mixer) {
   let saves = true; // whether the browser lets results be kept
   let live = false; // working on a color, so tries and time count
   let since = null; // when the clock last started, or null while it is stopped
+  const board = mountLeaderboard($('[data-board-dialog]'), {
+    today,
+    progress: () => ({ best: kept.best, days: kept.days, streak: kept.streak }),
+    /** fresh: a code was just entered, so paintings not started here pick up where they were. */
+    take(progress, fresh) {
+      const merged = mergeProgress({ best: kept.best, days: kept.days, streak: kept.streak }, progress);
+      Object.assign(kept, merged);
+      if (fresh) for (const [key, results] of Object.entries(kept.best)) if (key !== round?.key) kept.paintings[key] ??= structuredClone(results);
+      keep();
+      fillPicker();
+    },
+    result() {
+      const { n, stars, mix, hinted, sent } = kept.day ?? {};
+      if (!stars || !mix || sent || n !== today()) return null;
+      const { tries, ms } = kept.days[n] ?? {};
+      return { day: n, mix, tries, ms, hinted };
+    },
+    early: () => kept.day?.n === today() && !!kept.day.stars && !kept.day.mix,
+    sent(day) {
+      if (kept.day?.n === day) kept.day.sent = true;
+      keep();
+    },
+    changed: () => fillPicker(),
+  });
   const openCard = mountShareCard($('[data-card-dialog]'), mixer.dab);
 
   function keep() {
@@ -146,12 +168,15 @@ export function mountGame(root, mixer) {
     const { stars, all, title, full, colors, paintings: matched, streak } = status;
     $('[data-play-title]').textContent = title ? `${title.name}, ${inStars(stars)}` : 'Earn a title';
     fillStrip(status);
+    $('[data-standing-code]').textContent = board.player() ? 'Your code' : 'Pick a nickname';
     $('[data-standing-share]').hidden = !title;
     $('[data-standing-title]').textContent = title?.name ?? 'No title yet';
     $('[data-standing-next]').textContent = nextLine(status);
     $('[data-standing-bar]').style.setProperty('--full', full);
     $('[data-standing-saved]').textContent = saves
-      ? 'Your progress saves itself after every match, in this browser on this device. Clearing the browser’s data erases it.'
+      ? board.player()
+        ? `Saved after every match, here and under your nickname, ${board.player().name}. Your code brings it back in any browser.`
+        : 'Saved after every match, in this browser only. Pick a nickname to get a code that brings it back if you clear the browser or change devices.'
       : 'This browser won’t save your progress, so it lasts until you close the page.';
     $('[data-total-stars]').textContent = `${stars} of ${all}`;
     $('[data-total-colors]').textContent = colors;
@@ -183,7 +208,7 @@ export function mountGame(root, mixer) {
   function fillPicker() {
     fillStanding();
     const n = today();
-    const color = daily[(n - 1) % daily.length];
+    const color = pickDaily(daily, n);
     const done = kept.day?.n === n && kept.day.stars;
     for (const swatch of root.querySelectorAll('[data-daily-swatch]')) swatch.style.background = `rgb(${color.rgb})`;
     $('[data-daily-name]').textContent = `Daily color ${n}`;
@@ -259,7 +284,7 @@ export function mountGame(root, mixer) {
       picker.close();
       start('daily');
     });
-  for (const dialog of [picker, won, $('[data-card-dialog]')]) {
+  for (const dialog of [picker, won, $('[data-board-dialog]'), $('[data-card-dialog]')]) {
     dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
     // Escape closes the dialog. Keep it from also emptying the knife.
@@ -273,7 +298,7 @@ export function mountGame(root, mixer) {
     since = null;
     if (key === 'daily') {
       const n = today();
-      const one = daily[(n - 1) % daily.length];
+      const one = pickDaily(daily, n);
       if (kept.day?.n !== n) kept.day = { n, trail: [], hinted: false };
       round = {
         key,
@@ -409,7 +434,7 @@ export function mountGame(root, mixer) {
       if (round.day) {
         const run = kept.streak?.last === round.day - 1 ? kept.streak.days + 1 : 1;
         kept.streak = { last: round.day, days: run };
-        kept.day = { n: round.day, trail, hinted: !!hinted[0], stars, parts, effort: round.effort };
+        kept.day = { n: round.day, trail, hinted: !!hinted[0], stars, parts, effort: round.effort, mix: mixOf(pile.amounts) };
         kept.days[round.day] = result;
       } else kept.paintings[round.key] = round.results;
     }
@@ -425,6 +450,7 @@ export function mountGame(root, mixer) {
     keep();
     fillStanding();
     showAward();
+    board.sync();
     showList();
     splash();
     if (narrow.matches && !before) zoom(true);
@@ -434,6 +460,8 @@ export function mountGame(root, mixer) {
 
   /** What the match was worth, over the board until the visitor moves on. */
   function showAward() {
+    $('[data-award-board]').hidden = !round.day;
+    if (round.day) return showDayAward();
     award.hidden = !just.gained;
     if (!just.gained) return;
     const status = now();
@@ -442,6 +470,30 @@ export function mountGame(root, mixer) {
     $('[data-award-note]').textContent = `${just.promoted ? `${earned}. ` : ''}${nextLine(status)}${saves ? ' Saved.' : ''}`;
     // The first title comes with the first match, which is a little early to be asked to share.
     $('[data-award-share]').hidden = !just.promoted || !status.rank;
+  }
+
+  /** The day's match, with a place on the board or a way onto it. */
+  async function showDayAward() {
+    const { day } = round;
+    const title = $('[data-award-title]'),
+      note = $('[data-award-note]'),
+      button = $('[data-award-board]');
+    $('[data-award-share]').hidden = true;
+    award.hidden = false;
+    title.textContent = 'You matched today’s color';
+    button.textContent = board.player() ? 'See the board' : 'Join today’s board';
+    note.textContent = board.player() ? 'Putting you on the board…' : 'Pick a nickname to see how you compare.';
+    if (!board.player()) return;
+    let place = null,
+      trouble = '';
+    try {
+      place = (await board.send())?.you;
+    } catch (error) {
+      trouble = error.message;
+    }
+    if (round?.day !== day || award.hidden) return;
+    if (place) title.textContent = `You’re ${ordinal(place.rank)} today`;
+    note.textContent = trouble || 'The board stays open until the day ends.';
   }
 
   /** Drops of the matched color fly off the board. */
@@ -480,6 +532,7 @@ export function mountGame(root, mixer) {
     nextButton.hidden = !result || !!round.day;
     againButton.hidden = !showing || !!round.day || result.stars === MOST;
     shareButton.hidden = !result || !round.day;
+    $('[data-game-board]').hidden = !round?.day;
     goal.hidden = !round || showing || (!!round.day && !!result);
     if (!round) return usual;
     const best = partsOf(color().recipe);
@@ -623,6 +676,8 @@ export function mountGame(root, mixer) {
   }
   shareButton.addEventListener('click', shareDay);
   $('[data-award-share]').addEventListener('click', shareTitle);
+  for (const button of root.querySelectorAll('[data-board-open]')) button.addEventListener('click', () => board.open());
+  $('[data-standing-code]').addEventListener('click', () => board.open(true));
   won.querySelector('[data-won-share]').addEventListener('click', sharePainting);
   $('[data-standing-share]').addEventListener('click', shareTitle);
 
@@ -634,6 +689,9 @@ export function mountGame(root, mixer) {
   fillPicker();
   fillInvite();
   invite.hidden = false;
+  // Anything the server missed last time.
+  board.send().catch(() => {});
+  board.sync();
 
   return {
     start,

@@ -54,3 +54,19 @@ export function standing(kept, paintings, today) {
     streak: kept.streak && kept.streak.last >= today - 1 ? kept.streak.days : 0, // still alive until today's is missed
   };
 }
+
+/**
+ * Two records of the same player put together, such as a phone's and a computer's: { best, days, streak }.
+ * The best result wins for each painting's color. A day's first result stands.
+ */
+export function mergeProgress(a, b) {
+  const best = {};
+  for (const key of new Set([...Object.keys(a.best), ...Object.keys(b.best)])) {
+    const [one = [], two = []] = [a.best[key], b.best[key]];
+    best[key] = Array.from({ length: Math.max(one.length, two.length) }, (_, i) => (two[i] ? better(one[i], two[i]) : (one[i] ?? null)));
+  }
+  const days = { ...b.days, ...a.days };
+  const [one, two] = [a.streak, b.streak];
+  const streak = !one || !two ? (one ?? two ?? null) : one.last !== two.last ? (one.last > two.last ? one : two) : one.days >= two.days ? one : two;
+  return { best, days, streak };
+}
