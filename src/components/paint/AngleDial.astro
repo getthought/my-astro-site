@@ -1,0 +1,60 @@
+---
+// The dial that shows and sets a flat brush's angle. brush-angle.js runs it. The page says where it goes.
+---
+
+<label class="dial" title="Turn the brush" style="-webkit-user-select: none" data-dial hidden>
+  <input type="range" min="0" max="175" step="5" value="45" autocomplete="off" aria-label="Angle of the brush" data-angle />
+  <i></i>
+  <b data-degrees>45°</b>
+</label>
+
+<style>
+  /* The bar is the edge of the brush. Drag it round to turn the brush. */
+  .dial {
+    position: relative;
+    display: grid;
+    width: var(--dial, 76px);
+    height: var(--dial, 76px);
+    place-items: center;
+    border: 1px solid var(--color-line);
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.94);
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+  .dial[hidden] {
+    display: none;
+  }
+  .dial:active {
+    cursor: grabbing;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  i {
+    position: absolute;
+    inset: 0;
+    rotate: var(--turn, -45deg);
+  }
+  i::before {
+    position: absolute;
+    inset: calc(50% - 4px) 7px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--color-ink) 22%, transparent 22% 78%, var(--color-ink) 78%);
+    content: '';
+  }
+  b {
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .dial:has(:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+</style>

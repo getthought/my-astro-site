@@ -2,6 +2,7 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
+import { brushAngle, wayHint } from './brush-angle.js';
 import { gripAt, handFor, holdFromBefore, keepHold, NEAR, tipFrom } from './handle-hold.js';
 import { heldTool } from './held-tool.js';
 import { fetchPainting, forgetPainting, keepPainting, keptPainting, tidyPaintings } from './kept-painting.js';
@@ -14,15 +15,36 @@ import { mountTints } from './tint-strip.js';
 export const FIRST_PAINT = 'Orange';
 export const SIZES = [3, 5, 8, 11, 17, 24, 34, 46]; // brush radius in CSS px
 export const FIRST_SIZE = 24;
-// Tip shapes. wide and deep are half-measures relative to the brush size.
-// turn: the tip swings to face the stroke. Otherwise it keeps its slant (degrees), so width changes with direction.
+// Tip shapes. wide and deep are half-measures relative to the brush size. power: how square the tip is.
+// turns: a flat brush, so its angle matters. The visitor sets how that angle changes, and width comes from direction.
+// pointed: how thin it gets with no pressure, for brushes that swell when pressed.
+// size: how big it is beside the others. marks, amount and reach multiply those of the paint (see BODIES).
+// soft: 1 leaves no hard edge. comb: 1 leaves gaps between clumps of hair. long and cuff: the head drawn in the hand.
+// about: its page in the brush explorer, and what to say of it here.
 export const TIPS = [
-  ['Round', { wide: 1, deep: 1, power: 2, turn: true, gap: 0.2, bristles: 'M9 17c-2 5 1 9 5 12 4-3 7-7 5-12z' }],
-  ['Flat', { wide: 1.15, deep: 0.3, power: 8, turn: true, gap: 0.1, bristles: 'M7 17v11h14V17z' }],
-  ['Angled', { wide: 1.2, deep: 0.24, power: 8, slant: 45, gap: 0.1, bristles: 'M7 17v12l14-6v-6z' }],
+  ['Round', { wide: 1, deep: 1, power: 2, gap: 0.2, bristles: 'M9 17c-2 5 1 9 5 12 4-3 7-7 5-12z', about: ['round', 'An even line in every direction.'] }],
+  ['Flat', { wide: 1.15, deep: 0.3, power: 8, turns: true, gap: 0.1, bristles: 'M7 17v11h14V17z', about: ['flat', 'A square end: broad one way, thin the other.'] }],
+  ['Bright', { wide: 1.1, deep: 0.32, power: 8, turns: true, gap: 0.1, marks: 1.35, amount: 1.25, reach: 0.55, long: -12, bristles: 'M7 17v6h14v-6z', about: ['bright', 'Short, stiff hair for thick, ridged touches.'] }],
+  ['Filbert', { wide: 1.1, deep: 0.5, power: 2.2, turns: true, gap: 0.1, long: 8, bristles: 'M8 17v6c0 5 3 7 6 7s6-2 6-7v-6z', about: ['filbert', 'A flat with a rounded end, so no hard corners.'] }],
+  ['Angled', { wide: 1.2, deep: 0.24, power: 8, turns: true, gap: 0.1, bristles: 'M7 17v12l14-6v-6z', about: ['angled', 'Thin and slanted. Good for edges and ribbons.'] }],
+  ['Fan', { wide: 1.2, deep: 0.12, power: 6, turns: true, gap: 0.06, size: 1.4, amount: 0.7, reach: 0.6, comb: 1, long: -4, cuff: 0.2, bristles: 'M10 17C8 21 4 24 1 26q13 8 26 0c-3-2-7-5-9-9z', about: ['fan', 'Separate fine lines, for grass, fur and soft blending.'] }],
+  ['Rigger', { wide: 1, deep: 1, power: 2, gap: 0.2, pointed: 0.6, size: 0.2, marks: 0.3, amount: 0.8, reach: 4, trail: 5, long: 40, bristles: 'M12 17c0 6 1 10 2 15 1-5 2-9 2-15z', about: ['rigger', 'Long hair for thin lines that keep going.'] }],
+  ['Dagger', { wide: 1, deep: 0.22, power: 3, gap: 0.08, pointed: 0.1, size: 0.8, marks: 0.4, amount: 0.8, reach: 2.2, long: 30, bristles: 'M9 17v4l9 11 1-15z', about: ['dagger', 'A hairline that swells as you slow down or press.'] }],
+  ['Mop', { wide: 1.15, deep: 1, power: 2, gap: 0.15, size: 1.3, marks: 0.15, amount: 0.55, reach: 1.6, soft: 1, long: 6, cuff: 0.4, bristles: 'M8 17c-6 5-5 13 6 14 11-1 12-9 6-14z', about: ['mop', 'Big and soft. It leaves hardly any marks.'] }],
+  ['Hake', { wide: 1.2, deep: 0.16, power: 8, turns: true, gap: 0.08, size: 1.7, marks: 0.45, amount: 0.55, reach: 1.1, soft: 0.45, long: -50, bristles: 'M2 17v8h24v-8z', about: ['hake', 'Very wide and soft, for skies and washes.'] }],
+  ['Ink brush', { wide: 1, deep: 1, power: 2, gap: 0.12, pointed: 0.08, marks: 0.5, amount: 0.8, reach: 1.4, long: 22, bristles: 'M10 17c-3 5 1 10 4 15 3-5 7-10 4-15z', about: ['ink', 'From a hairline to a full belly as you slow down or press.'] }],
+  ['House painter’s', { wide: 1.2, deep: 0.24, power: 8, turns: true, gap: 0.08, size: 1.6, marks: 1.5, amount: 1.1, reach: 0.8, long: -45, bristles: 'M4 17v10l2 2 2-2 3 2 3-2 3 2 3-2 2 2 2-2V17z', about: ['house', 'Wide and coarse, with uneven streaks.'] }],
   // The knife has no bristles: it lays a smooth, thick slab, scrapes what is under it and keeps more of what it picks up.
-  ['Palette knife', { wide: 1.25, deep: 0.17, power: 10, turn: true, gap: 0.08, knife: true }],
+  ['Palette knife', { wide: 1.25, deep: 0.17, power: 10, gap: 0.08, knife: true, about: [null, 'Smooth, thick slabs. It scrapes wet paint along.'] }],
 ];
+// How a flat brush turns. The words to go with each are in brush-angle.js.
+export const WAYS = [
+  ['hold', 'Hold angle'],
+  ['turn', 'Turn it'],
+  ['pen', 'I have a pen'],
+  ['follow', 'Follow stroke'],
+];
+const OLD_TIPS = ['Round', 'Flat', 'Angled', 'Palette knife']; // paintings kept before the others joined have only a number
 // How thick the paint is mixed, from watery to stiff. Paint keeps its thickness on the canvas, so thick strokes stay
 // put when the next color is thin.
 // stiff: how firmly it holds its place, in doublings. Regular is 0; at -1 it runs when half as deep.
@@ -167,7 +189,7 @@ export function mountPaint(root) {
       brush:
         HEAD +
         `
-    uniform sampler2D skin; uniform vec2 at,dir,axis; uniform vec3 tip; uniform float radius,load,seed,still,travel,knife,stiff,amount,marks;
+    uniform sampler2D skin; uniform vec2 at,dir,axis; uniform vec3 tip; uniform float radius,load,seed,still,travel,knife,stiff,amount,marks,soft,comb;
     layout(location=0) out vec4 o; layout(location=1) out float ob;
     void main(){
       vec2 p=gl_FragCoord.xy, q=p-at;
@@ -186,6 +208,9 @@ export function mountPaint(root) {
       hair=mix(hair,smoothstep(.15,.85,clump),clamp(marks-1.,0.,.85));
       float rag=noise(vec2(side*.9,along*.06)+seed*13.);
       float edge=1.-smoothstep(.78+.14*rag,.98+.12*rag,r);
+      edge=mix(edge,1.-smoothstep(.2,1.05,r),soft);
+      // Clumps of hair with gaps between them. They stay put on the brush, so each draws its own line.
+      if(comb>0.) edge*=mix(1.,smoothstep(.34,.52,noise(vec2(dot(q,axis)/(radius*tip.x)*15.+seed*50.,seed*9.))),comb);
       float bristle=mix(smoothstep(1.-load*1.25,1.12-load,hair),1.,clamp(load*1.5-.55,0.,1.))*edge;
       vec3 paint=texture(skin,q/radius/2.9+.5).rgb;
       if(knife>.5){
@@ -524,12 +549,12 @@ export function mountPaint(root) {
     }
 
     function press(b, x, y, dir, travel, still) {
-      const r = b.radius * scale,
+      const r = b.radius * scale * swell(b),
         pigment = pigments[b.paint],
-        { wide, deep, power, turn, slant } = b.tip,
+        { wide, deep, power } = b.tip,
         reach = r * 1.45;
-      const a = (slant * Math.PI) / 180,
-        axis = turn ? [-dir[1], dir[0]] : [Math.cos(a), Math.sin(a)];
+      const a = (b.degrees * Math.PI) / 180,
+        axis = b.degrees === null ? [-dir[1], dir[0]] : [Math.cos(a), Math.sin(a)];
       if (!still) {
         run('pick', b.skin.next, { skin: b.skin.now, at: [x, y], radius: r, seed: b.seed, pigment, knife: b.tip.knife ? 1 : 0 });
         swap(b.skin);
@@ -555,8 +580,10 @@ export function mountPaint(root) {
         knife: b.tip.knife ? 1 : 0,
         travel,
         stiff: b.body.stiff,
-        amount: b.body.amount,
-        marks: b.body.marks,
+        amount: b.body.amount * (b.tip.amount ?? 1),
+        marks: b.body.marks * (b.tip.marks ?? 1),
+        soft: b.tip.soft ?? 0,
+        comb: b.tip.comb ?? 0,
       });
       gl.disable(gl.SCISSOR_TEST);
       gl.activeTexture(gl.TEXTURE0);
@@ -569,6 +596,8 @@ export function mountPaint(root) {
         gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x0, y0, w, h);
       }
     }
+    /** How much of its full width a pointed brush has reached. */
+    const swell = ({ tip, pressed }) => (tip.pointed ? tip.pointed + (1 - tip.pointed) * pressed : 1);
     function dab(b, x, y, still) {
       if (!b.skin) {
         b.skin = pair(48, 48);
@@ -583,13 +612,14 @@ export function mountPaint(root) {
       }
       if (!b.at) {
         b.at = to;
-        if (b.tip === TIPS[0][1]) {
+        if (b.degrees !== null || b.tip.power === 2) {
           press(b, ...to, b.dir, 0);
           b.set = true;
         }
         return;
       }
-      const gap = Math.max(1, b.radius * scale * b.tip.gap);
+      const gap = Math.max(1, b.radius * scale * swell(b) * b.tip.gap),
+        trail = (b.tip.trail ?? 0) * scale; // long hair is pulled along behind the hand, which rounds off its shakes
       let dx = to[0] - b.at[0],
         dy = to[1] - b.at[1],
         dist = Math.hypot(dx, dy);
@@ -599,14 +629,18 @@ export function mountPaint(root) {
         b.dir = [dx / dist, dy / dist];
         b.set = true;
       }
-      while (dist >= gap) {
+      while (dist >= gap + trail) {
+        // Pressure and angle ease in along the stroke, so its width never jumps.
+        const near = Math.min(1, gap / (b.radius * scale * 0.5));
+        b.pressed += (b.press - b.pressed) * near;
+        if (b.degrees !== null) b.degrees += (((((angle.degrees - b.degrees) % 180) + 270) % 180) - 90) * near;
         // Ease the angle so the bristles swing round corners.
         let ux = b.dir[0] * 0.6 + (dx / dist) * 0.4,
           uy = b.dir[1] * 0.6 + (dy / dist) * 0.4,
           m = Math.hypot(ux, uy);
         b.dir = m > 0.2 ? [ux / m, uy / m] : [dx / dist, dy / dist];
         b.at = [b.at[0] + (dx / dist) * gap, b.at[1] + (dy / dist) * gap];
-        b.load = Math.max(0.36, b.load - gap / scale / (520 + b.radius * 38) / b.body.reach); // the brush runs low as you go
+        b.load = Math.max(0.36, b.load - gap / scale / (520 + b.radius * 38) / b.body.reach / (b.tip.reach ?? 1)); // the brush runs low as you go
         press(b, ...b.at, b.dir, gap);
         dx = to[0] - b.at[0];
         dy = to[1] - b.at[1];
@@ -618,6 +652,9 @@ export function mountPaint(root) {
       body,
       radius,
       tip: TIPS[tip][1],
+      degrees: null, // the angle a flat brush is held at, or null if it follows the stroke
+      press: 1, // how hard the hand presses, and how far the hairs have given way
+      pressed: 1,
       set: false,
       load: 1,
       seed: Math.random(),
@@ -643,6 +680,31 @@ export function mountPaint(root) {
     // Held by its handle, it stays on the paper between strokes, so you can see where to take hold of it.
     const toolArt = $('[data-tool]');
     const tool = heldTool(toolArt);
+    // Flat brushes: how the angle changes is up to the visitor.
+    const dial = $('[data-dial]'),
+      ways = $('[data-ways]');
+    let penSeen = false,
+      second = null; // a second finger, turning the brush
+    const angle = brushAngle(dial, { changed: redraw, keys: () => way() === 'turn' && visible && (brushes.size > 0 || toolArt.classList.contains('by-mouse')) });
+    const inHand = () => TIPS[picked('tip')][1];
+    /** How the brush in hand turns, or null if its angle makes no difference. */
+    function way() {
+      return inHand().turns ? chosen('way').value : null;
+    }
+    const setWay = (to) => {
+      $(`input[name="way"][value="${to}"]`).checked = true;
+      showWay();
+    };
+    function showWay() {
+      const now = way();
+      ways.hidden = !now;
+      dial.hidden = !now || now === 'follow';
+      if (now) $('[data-way-note]').textContent = wayHint(now);
+    }
+    ways.addEventListener('change', showWay);
+    const radiusOf = (tip) => Math.max(1.2, SIZES[picked('size')] * (tip.size ?? 1));
+    /** A pen knows how hard it is pressed. A mouse or finger doesn't, so a quick stroke counts as a light one. */
+    const pressure = (e, speed) => (e.pointerType === 'pen' && e.pressure > 0 ? Math.min(1, e.pressure * 1.5) : 0.95 * (1 - 0.65 * Math.min(1, speed / 1.6)));
     let facing = [1, 0]; // which way the tip's wide edge last pointed
     let side = holdFromBefore(), // which hand has the handle, or 0 for painting right under the pointer
       resting = null; // where the brush was left on the paper
@@ -662,24 +724,32 @@ export function mountPaint(root) {
     }
     function hold(e, b) {
       const mouse = e.pointerType === 'mouse';
-      if (!b && !mouse && !(side && e.pointerType === 'pen')) return;
+      const leaning = e.pointerType === 'pen' && way() === 'pen';
+      if (!b && leaning) angle.lean(e);
+      if (!b && !mouse && !(side && e.pointerType === 'pen') && !leaning) return;
       if (b && b !== [...brushes.values()].pop()) return; // with several fingers down, follow the newest
-      const tip = b?.tip ?? TIPS[picked('tip')][1],
-        radius = b?.radius ?? SIZES[picked('size')],
+      const tip = b?.tip ?? inHand(),
+        radius = b?.radius ?? radiusOf(tip),
         held = b ? b.held : holding(tip, radius);
       draw(landing(e, canvas.getBoundingClientRect(), held), { b, tip, radius, held, touch: !mouse });
       toolArt.classList.toggle('by-mouse', e.pointerType !== 'touch');
     }
+    let drawn = null; // what was drawn last, to draw again when the brush turns
+    function redraw() {
+      if (drawn && toolArt.classList.contains('held')) draw(...drawn);
+    }
     function draw(at, { b, tip, radius, held, touch }) {
+      drawn = [at, { b, tip, radius, held, touch }];
       if (b?.set) facing = [-b.dir[1], -b.dir[0]]; // the paint's y axis runs up, the screen's runs down
-      const slant = (tip.slant * Math.PI) / 180;
+      const turned = tip.turns && (b ? b.degrees !== null : way() !== 'follow'),
+        a = (angle.degrees * Math.PI) / 180;
       if (held) resting = { x: at.x, y: at.y };
       tool.show({
         ...at,
         tip,
-        radius,
+        radius: radius * (b ? swell(b) : 1),
         color: colors[b?.paint ?? picked('paint')],
-        axis: tip.turn ? facing : [Math.cos(slant), -Math.sin(slant)],
+        axis: turned ? [Math.cos(a), -Math.sin(a)] : facing,
         touch,
       });
     }
@@ -687,8 +757,8 @@ export function mountPaint(root) {
     function showResting() {
       if (!side) tool.hide();
       if (!side || !resting) return;
-      const tip = TIPS[picked('tip')][1],
-        radius = SIZES[picked('size')];
+      const tip = inHand(),
+        radius = radiusOf(tip);
       const held = holding(tip, radius),
         hand = handFor(resting.x, resting.y, held);
       draw({ ...tipFrom(hand.x, hand.y, held), ...resting }, { tip, radius, held, touch: true });
@@ -717,6 +787,20 @@ export function mountPaint(root) {
     let waiting = null;
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
+      if (e.pointerType === 'pen' && !penSeen) {
+        // A pen on the paper turns its own setting on, the first time.
+        penSeen = true;
+        setWay('pen');
+      }
+      if (e.pointerType === 'touch') {
+        if (penSeen && way() === 'pen') return; // most likely a palm, resting while the pen paints
+        const first = brushes.size === 1 && [...brushes.values()][0];
+        if (first?.finger && !second && way() === 'turn') {
+          canvas.setPointerCapture(e.pointerId);
+          second = { pointer: e.pointerId, x: e.clientX, y: e.clientY };
+          return;
+        }
+      }
       canvas.setPointerCapture(e.pointerId);
       if (panels.some(([, panel]) => !panel.hidden) || tints.isOpen()) {
         openPanel(null);
@@ -734,7 +818,12 @@ export function mountPaint(root) {
         touched = true;
         setTimeout(() => hint.classList.add('gone'), 1800);
       }
-      const b = newBrush(picked('paint'), SIZES[picked('size')], picked('tip'), BODIES[picked('body')]);
+      const b = newBrush(picked('paint'), radiusOf(inHand()), picked('tip'), BODIES[picked('body')]);
+      if (way() === 'pen' && e.pointerType === 'pen') angle.lean(e, 1);
+      if (way() && way() !== 'follow') b.degrees = angle.degrees;
+      b.finger = e.pointerType === 'touch' && { x: e.clientX, y: e.clientY };
+      b.press = b.pressed = pressure(e, 0) * 0.25;
+      Object.assign(b, { time: e.timeStamp, speed: 0, vx: 0, vy: 0 });
       b.held = holding(b.tip, b.radius);
       const box = canvas.getBoundingClientRect();
       if (b.held && e.pointerType === 'touch') {
@@ -753,6 +842,13 @@ export function mountPaint(root) {
     }
     let strokes = 0;
     canvas.addEventListener('pointermove', (e) => {
+      if (second?.pointer === e.pointerId) {
+        const to = { x: e.clientX, y: e.clientY },
+          first = [...brushes.values()][0];
+        if (first?.finger) angle.twist(second, to, first.finger);
+        Object.assign(second, to);
+        return;
+      }
       if (waiting?.pointerId === e.pointerId && Math.hypot(e.clientX - waiting.clientX, e.clientY - waiting.clientY) > 6) {
         const start = waiting;
         waiting = null;
@@ -767,7 +863,16 @@ export function mountPaint(root) {
       const box = canvas.getBoundingClientRect();
       for (const m of all.length ? all : [e]) {
         const { x, y } = landing(m, box, b.held);
-        if (Math.hypot(x - b.x, y - b.y) < 2) continue;
+        if (e.pointerType === 'pen' && b.degrees !== null && way() === 'pen') angle.lean(m);
+        const far = Math.hypot(x - b.x, y - b.y);
+        if (far < 2) continue;
+        const ms = Math.max(1, m.timeStamp - b.time);
+        b.time = m.timeStamp;
+        b.speed = b.speed ? b.speed + (far / ms - b.speed) * 0.25 : far / ms;
+        b.vx += ((x - b.x) / ms - b.vx) * 0.4;
+        b.vy += ((y - b.y) / ms - b.vy) * 0.4;
+        b.press = pressure(m, b.speed);
+        if (b.finger) b.finger = { x: m.clientX, y: m.clientY };
         b.x = x;
         b.y = y;
         b.moved = true;
@@ -779,12 +884,42 @@ export function mountPaint(root) {
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
       canvas.addEventListener(t, (e) => {
         if (waiting?.pointerId === e.pointerId) waiting = null;
+        if (second?.pointer === e.pointerId) second = null;
+        if (t === 'pointerup') liftOff(brushes.get(e.pointerId), e);
         const b = endStroke(e.pointerId);
         if (!b) return;
         if (++strokes === NUDGE) say('Happy with it? Press Finish & share to save it or show someone.');
         changed();
         if (e.pointerType !== 'mouse' && !b.held) tool.hide();
       });
+    // Over the paper, the scroll wheel turns the brush while it paints. Otherwise it scrolls the page as usual.
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (way() !== 'turn' || !brushes.size || e.ctrlKey) return;
+        e.preventDefault();
+        angle.wheel(e);
+      },
+      { passive: false },
+    );
+    /** Long hair catches up with the hand, and a pointed brush comes off the paper in a taper. */
+    function liftOff(b, e) {
+      if (!b?.at || (!b.tip.trail && !b.tip.pointed)) return;
+      const { x, y, vx, vy, speed } = b;
+      b.tip = { ...b.tip, trail: 0 };
+      if (!speed) {
+        // A press without a stroke leaves the print of the brush.
+        b.pressed = pressure(e, 0) || 0.7;
+        press(b, ...b.at, b.dir, 0);
+      } else if (e.timeStamp - b.time < 80 && speed > 0.08) {
+        const long = Math.min(34, 8 + speed * 22),
+          fast = Math.hypot(vx, vy) || 1;
+        for (let i = 1; i <= 10; i++) {
+          b.press = b.pressed = b.pressed * (1 - i / 10) ** 0.35;
+          dab(b, x + ((vx / fast) * long * i) / 10, y + ((vy / fast) * long * i) / 10);
+        }
+      } else dab(b, x, y);
+    }
     function endStroke(id) {
       const b = brushes.get(id);
       brushes.delete(id);
@@ -1197,6 +1332,12 @@ export function mountPaint(root) {
         size = chosen('size'),
         body = BODIES[picked('body')];
       $('[data-body-note]').textContent = body.note;
+      const [page, words] = inHand().about;
+      $('[data-tip-name]').textContent = tip.ariaLabel;
+      $('[data-tip-note]').textContent = words;
+      $('[data-tip-link]').hidden = !page;
+      if (page) $('[data-tip-link]').href = `/experiments/brush-explorer/#brush=${page}`;
+      showWay();
       $('[data-brush-tip]').replaceChildren(tip.nextElementSibling.firstElementChild.cloneNode(true));
       $('[data-brush-size]').style.cssText = size.nextElementSibling.style.cssText;
       brushButton.setAttribute('aria-label', `Brush: ${tip.ariaLabel}, ${size.ariaLabel}, ${body.name.toLowerCase()} paint`);
@@ -1312,11 +1453,12 @@ export function mountPaint(root) {
       $(`input[name="body"][value="${BODIES.findIndex(({ name }) => name === body)}"]`).checked = true;
     };
     function takeBrush({ tip, width, body }) {
-      const radius = (width / 2) * (page?.zoom ?? 0.5),
+      const radius = (width / 2) * (page?.zoom ?? 0.5), // these brushes are all of regular size
         size = SIZES.reduce((best, r, i) => (Math.abs(r - radius) < Math.abs(SIZES[best] - radius) ? i : best), 0);
       $(`input[name="tip"][value="${TIPS.findIndex(([name]) => name === tip)}"]`).checked = true;
       $(`input[name="size"][value="${size}"]`).checked = true;
       pickBody(body);
+      if (chosen('way').value === 'hold') setWay('follow'); // the painter's strokes were matched to a brush that follows
       showBrush();
     }
     // The painting itself, small, to look at while you work.
@@ -1723,12 +1865,13 @@ export function mountPaint(root) {
         h = root.clientHeight,
         m = Math.min(w, h),
         out = [];
-      const stroke = (paint, radius, tip, pts, wait) => {
+      const stroke = (paint, radius, tip, pts, wait, degrees = null) => {
         const b = newBrush(
           tubes.findIndex(([name]) => name === paint),
           radius,
-          tip,
+          TIPS.findIndex(([name]) => name === tip),
         );
+        b.degrees = degrees;
         b.seed = out.length * 0.013 + 0.2;
         for (let i = 0; i < wait; i++) out.push(null);
         const n = 34;
@@ -1745,7 +1888,7 @@ export function mountPaint(root) {
       stroke(
         'Cobalt blue',
         r,
-        0,
+        'Round',
         [
           [w * 0.14, h * 0.36],
           [w * 0.34, h * 0.1],
@@ -1757,7 +1900,7 @@ export function mountPaint(root) {
       stroke(
         'Cadmium yellow',
         r * 0.9,
-        1,
+        'Flat',
         [
           [w * 0.24, h * 0.5],
           [w * 0.44, h * 0.3],
@@ -1769,7 +1912,7 @@ export function mountPaint(root) {
       stroke(
         'Orange',
         r * 0.75,
-        2,
+        'Angled',
         [
           [w * 0.42, h * 0.2],
           [w * 0.52, h * 0.24],
@@ -1777,6 +1920,7 @@ export function mountPaint(root) {
           [w * 0.7, h * 0.54],
         ],
         8,
+        45,
       );
       return out;
     }
@@ -1886,7 +2030,9 @@ export function mountPaint(root) {
         made,
         color: colors[picked('paint')],
         size: picked('size'),
-        tip: picked('tip'),
+        tip: TIPS[picked('tip')][0],
+        way: chosen('way').value,
+        degrees: angle.degrees,
         body: BODIES[picked('body')].name,
         stiffness: readBody(wet.now),
       };
@@ -1958,7 +2104,10 @@ export function mountPaint(root) {
         free(from);
       }
       $(`input[name="size"][value="${kept.size}"]`).checked = true;
-      $(`input[name="tip"][value="${kept.tip}"]`).checked = true;
+      const tip = TIPS.findIndex(([name]) => name === (OLD_TIPS[kept.tip] ?? kept.tip));
+      $(`input[name="tip"][value="${Math.max(0, tip)}"]`).checked = true;
+      if (kept.way) setWay(kept.way);
+      if (kept.degrees !== undefined) angle.turnTo(kept.degrees);
       const body = BODIES.findIndex(({ name }) => name === kept.body);
       if (body >= 0) $(`input[name="body"][value="${body}"]`).checked = true;
       showBrush();
