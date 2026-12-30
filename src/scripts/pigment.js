@@ -115,6 +115,8 @@ const nearest = (options) => options.reduce((best, next) => (next.off < best.off
 
 /** The lowest score that counts as a match. */
 export const MATCH = 95;
+/** And how far off it can be. */
+const REACH = 0.026;
 
 /** How a mix compares with a target color: a score out of 100, and which way it needs to go. */
 export function compare(amounts, rgb) {
@@ -127,7 +129,7 @@ export function compare(amounts, rgb) {
     [Math.abs(yellow), yellow > 0 ? 'yellower' : 'bluer'],
   ].sort((a, b) => b[0] - a[0]);
   const off = Math.hypot(light, red, yellow);
-  const matched = off < 0.026;
+  const matched = off < REACH;
   const score = Math.round(100 * Math.max(0, 1 - off / 0.5));
   return {
     off,
@@ -153,6 +155,32 @@ export function closest(rgb, set, most = 14) {
       return best;
     }),
   );
+}
+
+/**
+ * The match with the fewest parts, of at most four paints, or null if it takes more than most parts.
+ * Of two that take the same, the closer one. It has to match with a little to spare, so that it also does on the board.
+ */
+export function shortest(rgb, set, most) {
+  const lab = toLab(rgb);
+  const amounts = TUBES.map(() => 0);
+  let best = null;
+  const add = (from, left, kinds) => {
+    if (!left) {
+      const off = apart(amounts, lab);
+      if (off < 0.96 * REACH && (!best || off < best.off)) best = { parts: [...amounts], off };
+      return;
+    }
+    if (kinds === 4) return;
+    for (let i = from; i < set.length; i++)
+      for (let n = 1; n <= left; n++) {
+        amounts[set[i]] = n;
+        add(i + 1, left - n, kinds + 1);
+        amounts[set[i]] = 0;
+      }
+  };
+  for (let n = 1; n <= most && !best; n++) add(0, n, 0);
+  return best?.parts ?? null;
 }
 
 /** The one paint that would bring a pile closer to a color, or null if another part of anything overshoots. */

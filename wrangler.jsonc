@@ -1,8 +1,21 @@
 {
   "name": "my-astro-site",
   "compatibility_date": "2026-06-28",
+  // Only answers /api/. Everything else is a file from dist.
+  "main": "./worker/index.js",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  // Its tables are in worker/schema.sql.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "getthought-games", "database_id": "a4a463b0-15df-4903-ad67-32af5303c896" }
+  ],
+  // Requests a minute from one address.
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "4401", "simple": { "limit": 60, "period": 60 } },
+    { "name": "LIMIT_JOIN", "namespace_id": "4402", "simple": { "limit": 12, "period": 60 } }
+  ]
 }

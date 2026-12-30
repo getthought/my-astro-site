@@ -14,8 +14,11 @@
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource/old-standard-tt": "^6.0.1",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@tailwindcss/vite": "^4.3.1",
     "astro": "^7.5.5",
+    "obscenity": "^0.4.6",
     "spectral.js": "^3.0.0",
     "tailwindcss": "^4.3.1"
   }
