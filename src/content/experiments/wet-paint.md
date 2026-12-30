@@ -5,6 +5,8 @@ summary: Thick paint for the browser. It holds bristle marks, mixes where wet co
 image: ../../assets/pieces/wet-paint.jpg
 imageAlt: Overlapping strokes of blue, yellow and orange paint, mixing to brown and green where they cross
 order: 1
+catalog: "2026.1"
+colors: ["#2057c5", "#f2cd1d", "#e65f2e", "#ed90b7", "#d48b79"]
 demo: wet-paint
 app: design
 searchTitle: "Wet paint: a free, realistic online painting simulator"

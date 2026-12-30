@@ -1,6 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import Stream from '../components/pieces/Stream.astro';
+import Folders from '../components/pieces/Folders.astro';
 import WetPaint from '../components/paint/WetPaint.astro';
 import { getStream } from '../lib/pieces';
 import { personData, websiteData } from '../lib/seo';
@@ -24,6 +24,6 @@ const pieces = await getStream();
       I'm Gabe. I draw, paint and build things for the browser. Finished pieces and half-finished ideas
       sit side by side here.
     </p>
-    <Stream pieces={pieces} />
+    <Folders pieces={pieces} />
   </section>
 </Layout>

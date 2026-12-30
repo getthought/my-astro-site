@@ -5,6 +5,8 @@ summary: Pick up 12 kinds of brush, from flats and fans to fine riggers. Try the
 image: ../../assets/pieces/brush-explorer.jpg
 imageAlt: Seven paintbrushes side by side, each at the end of its own stroke, from a wide yellow band to a thin white line of loops
 order: 3
+catalog: "2026.4"
+colors: ["#275ccd", "#f5d01e", "#e95b2c", "#61aa6a", "#ec8bb6", "#2a2b30", "#49acc2"]
 demo: brush-explorer
 app: design
 searchTitle: "Types of paint brushes: try 12 shapes and their strokes"
