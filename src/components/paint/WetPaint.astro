@@ -1,9 +1,10 @@
 ---
 // The wet paint toy. It fills whatever box it is put in.
+import AngleDial from './AngleDial.astro';
 import HeldTool from './HeldTool.astro';
 import KnifeArt from './KnifeArt.astro';
 import { PAINTS } from '../../scripts/paints.js';
-import { BODIES, FIRST_BODY, FIRST_PAINT, FIRST_SIZE, GROUNDS, PLACES, SIZES, TIPS } from '../../scripts/wet-paint.js';
+import { BODIES, FIRST_BODY, FIRST_PAINT, FIRST_SIZE, GROUNDS, PLACES, SIZES, TIPS, WAYS } from '../../scripts/wet-paint.js';
 import bouquet from '../../assets/starters/bouquet.svg?url';
 import canal from '../../assets/starters/canal.svg?url';
 import cat from '../../assets/starters/cat.svg?url';
@@ -73,6 +74,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       <input type="file" accept="image/*" aria-label="Your photo" hidden data-photo />
     </div>
     <div class="panel brush" id="paint-brush" role="group" aria-label="Brush" data-brush hidden>
+      <button type="button" class="reset" title="Put the brush back to how it started" data-brush-reset>Reset<span>&nbsp;brush</span></button>
       <button type="button" class="close" aria-label="Close brushes" title="Close" data-close>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
       </button>
@@ -107,6 +109,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
           ))
         }
       </fieldset>
+      <p class="note about-tip"><b data-tip-name>Round</b>. <span data-tip-note></span> <a href="/experiments/brush-explorer/" data-tip-link>Learn about it</a></p>
       <fieldset class="sizes">
         <legend>Brush size</legend>
         {
@@ -117,6 +120,19 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
             </label>
           ))
         }
+      </fieldset>
+      <fieldset class="chips bodies" aria-describedby="paint-way-note" data-ways hidden>
+        <legend>How the brush turns</legend>
+        <span class="title" aria-hidden="true">How the brush turns</span>
+        {
+          WAYS.map(([way, words], i) => (
+            <label>
+              <input type="radio" autocomplete="off" name="way" value={way} aria-label={words} checked={i === 0} />
+              <span>{words}</span>
+            </label>
+          ))
+        }
+        <p class="note" id="paint-way-note" data-way-note></p>
       </fieldset>
       <fieldset class="chips bodies" aria-describedby="paint-body-note">
         <legend>Paint thickness</legend>
@@ -218,6 +234,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       </div>
     </div>
     <div class="box" data-box>
+      <div class="dial-spot"><AngleDial /></div>
       <button type="button" class="tab" aria-expanded="true" aria-controls="paint-tray" aria-label="Paint controls" data-tab>
         <span class="loaded" data-loaded></span>
         <svg viewBox="0 0 16 8" aria-hidden="true"><path d="M2 2l6 4 6-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -351,6 +368,11 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
   }
   .hint:global(.gone) {
     opacity: 0;
+  }
+  @media (max-width: 640px) {
+    .dock:has([data-dial]:not([hidden])) .hint {
+      margin-left: 72px; /* clear of the dial */
+    }
   }
   /* The tab rides on top of the paint box. Sliding the box down leaves only the tab, on the bottom edge. */
   .box {
@@ -606,6 +628,24 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     position: absolute;
     top: 8px;
     right: 8px;
+  }
+  .brush .reset {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 0 8px;
+    font-size: 0.875rem;
+  }
+  @media (max-width: 640px) {
+    .brush .reset {
+      left: 4px;
+      padding: 0 6px;
+    }
+    /* No room to show it, but it is still read out. */
+    .reset span {
+      position: absolute;
+      clip-path: inset(50%);
+    }
   }
   .brush {
     position: relative;
@@ -1088,6 +1128,49 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     text-align: center;
   }
   .note[hidden] {
+    display: none;
+  }
+  .tips {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0 36px; /* clear of the buttons in the corners */
+  }
+  @media (min-width: 641px) {
+    .tips {
+      padding: 0 104px;
+    }
+  }
+  .about-tip {
+    width: 0;
+    min-width: 100%;
+  }
+  .about-tip b {
+    font-weight: 650;
+  }
+  .about-tip a {
+    white-space: nowrap;
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  .about-tip a[hidden] {
+    display: none;
+  }
+  .bodies[hidden] {
+    display: none;
+  }
+  .bodies .note {
+    width: 100%;
+  }
+  /* On the paper, just above the corner of the paint box. It stays when the box slides away. */
+  .dial-spot {
+    --dial: 64px;
+    position: absolute;
+    bottom: calc(100% - var(--tab) + 10px);
+    left: 0;
+  }
+  .dock:has(.panel:not([hidden])) .dial-spot {
     display: none;
   }
   .sizes i {
