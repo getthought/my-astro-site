@@ -1,0 +1,78 @@
+---
+interface Props {
+  // A filled button for the About page, or a plain link for the footer.
+  look?: 'button' | 'link';
+}
+const { look = 'button' } = Astro.props;
+---
+
+{/* The address is never written out in the page or this repo, so simple scrapers can't collect it.
+    It is put together in the browser when someone presses the button. */}
+<email-me class:list={['notes', look]}>
+  <button type="button">Email me</button>
+  <span role="status"></span>
+  <noscript>Turn on JavaScript to see my email address.</noscript>
+</email-me>
+
+<style>
+  email-me {
+    display: block;
+  }
+  button {
+    cursor: pointer;
+  }
+  .button {
+    font-size: 1.125rem;
+  }
+  .button button {
+    padding: 0.75rem 1.5rem;
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .button button:hover {
+    background: var(--color-orange);
+    color: var(--color-ink);
+  }
+  .link button,
+  .link :global(a) {
+    padding-block: 0.625rem;
+  }
+  .link button {
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  /* The link takes the button's place without moving the page. */
+  .button :global(a) {
+    display: inline-block;
+    padding-block: 0.75rem;
+  }
+  [hidden] {
+    display: none;
+  }
+</style>
+
+<script>
+  // Stored backwards so the built script doesn't hold the address either.
+  const backwards = ['ofni', 'moc.thguohtteg'];
+  const forwards = (text: string) => [...text].reverse().join('');
+
+  class EmailMe extends HTMLElement {
+    connectedCallback() {
+      const button = this.querySelector('button')!;
+      button.addEventListener('click', () => {
+        const address = backwards.map(forwards).join('@');
+        const link = document.createElement('a');
+        link.href = `mailto:${address}`;
+        link.textContent = address;
+        this.querySelector('[role=status]')!.append(link);
+        button.hidden = true;
+        link.focus();
+        // Opens their mail app. Without one, the address is there to copy.
+        link.click();
+      }, { once: true });
+    }
+  }
+  customElements.define('email-me', EmailMe);
+</script>
