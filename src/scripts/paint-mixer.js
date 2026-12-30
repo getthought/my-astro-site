@@ -28,9 +28,9 @@ const PRESS = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** A single dab of paint drawn on its own small canvas. */
-function dab(canvas, amounts, width, height, seed) {
+function dab(canvas, amounts, width, height, seed, scale = 1) {
   const cell = 0.75;
-  const board = new Board(Math.round(width / cell), Math.round(height / cell), cell);
+  const board = new Board(Math.round(width / cell), Math.round(height / cell), cell, scale);
   canvas.width = board.width;
   canvas.height = board.height;
   board.drop(board.width / 2, board.height / 2, amounts, seed);
@@ -471,14 +471,14 @@ export function mountMixer(root) {
     matchButton.focus({ preventScroll: true });
   }
 
-  matchButton.addEventListener('click', () => {
-    if (!matchPanel.hidden) return closePicker();
+  function openPicker() {
     if (!tintPanel.hidden) openTints(false);
     game.begin();
     matchPanel.hidden = false;
     matchButton.setAttribute('aria-expanded', 'true');
     picker.open();
-  });
+  }
+  matchButton.addEventListener('click', () => (matchPanel.hidden ? openPicker() : closePicker()));
   $('[data-match-close]').addEventListener('click', closePicker);
 
   // A random color is a real mix of two or three paints on offer, so it can always be matched.
@@ -785,7 +785,9 @@ export function mountMixer(root) {
   game = mountGame(root, {
     table,
     calm,
+    dab,
     aim,
+    matchOne: openPicker,
     refresh,
     usePalette(id) {
       if (!matchPanel.hidden) matchPanel.hidden = true;

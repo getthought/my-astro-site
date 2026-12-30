@@ -2,6 +2,7 @@
 // The mixer's color games: the painting being matched, the dialog that picks one, and the finished picture.
 // Sits inside the mixer's table. color-game.js runs it.
 import { gamesForMixer } from '../../lib/games';
+import { PLACE_NAMES } from '../../scripts/places.js';
 
 const games = await gamesForMixer();
 const json = JSON.stringify(games).replaceAll('<', '\\u003c');
@@ -27,7 +28,27 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       <b data-stars></b>
     </button>
   </template>
-  <button type="button" class="leave" data-game-leave>Leave game</button>
+  <button type="button" class="switch" data-play data-game-switch></button>
+</section>
+
+<!-- Over the paints during a game: the title being worked toward, and the way out. -->
+<section class="strip" aria-label="Your progress" data-ui data-game-strip hidden>
+  <p>
+    <strong data-strip-title></strong>
+    <span data-strip-next></span>
+  </p>
+  <p class="along">
+    <span class="bar" aria-hidden="true" data-strip-bar><i></i></span>
+    <span data-strip-saved></span>
+  </p>
+  <button type="button" data-game-leave>Save and exit</button>
+</section>
+
+<!-- Over the board after a match. -->
+<section class="award" role="status" data-ui data-game-award hidden>
+  <strong data-award-title></strong>
+  <span data-award-note></span>
+  <button type="button" data-award-share hidden>Share your title</button>
 </section>
 
 <!-- On the bare board, until the visitor picks up some paint. -->
@@ -37,11 +58,13 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     <img src={sample.thumb} alt="" />
   </button>
   <div>
-    <h2 id="game-invite">Can you mix a masterpiece?</h2>
-    <p>Pick a painting, get its painter’s paints and match five of its colors.</p>
+    <h2 id="game-invite" data-invite-title>Can you mix a masterpiece?</h2>
+    <p data-invite-note></p>
     <div class="invite-actions">
-      <button type="button" class="main" data-play>Pick a painting</button>
-      <button type="button" class="today" data-daily><i data-daily-swatch></i>Today’s color</button>
+      <button type="button" class="main" data-invite-back hidden>Carry on</button>
+      <button type="button" class="main" data-play data-invite-pick>Pick a painting</button>
+      <button type="button" data-match-one data-invite-one hidden>Match a single color</button>
+      <button type="button" class="today" data-daily data-invite-daily><i data-daily-swatch></i>Today’s color</button>
     </div>
   </div>
   <button type="button" class="dismiss" aria-label="Close" title="Close" data-invite-close>
@@ -54,6 +77,21 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     <h2 id="game-picker">Color games</h2>
     <button type="button" data-close>Close</button>
   </div>
+  <section class="standing" aria-labelledby="game-standing" data-standing>
+    <div>
+      <h3 id="game-standing" data-standing-title></h3>
+      <p data-standing-next></p>
+    </div>
+    <button type="button" class="main" data-standing-share>Share your title</button>
+    <span class="bar" aria-hidden="true" data-standing-bar><i></i></span>
+    <dl>
+      <div><dt>Stars</dt><dd data-total-stars></dd></div>
+      <div><dt>Colors matched</dt><dd data-total-colors></dd></div>
+      <div><dt>Paintings matched</dt><dd data-total-paintings></dd></div>
+      <div><dt>Daily streak</dt><dd data-total-streak></dd></div>
+    </dl>
+    <p class="saved" data-standing-saved></p>
+  </section>
   <button type="button" class="daily" data-daily>
     <i data-daily-swatch></i>
     <span>
@@ -61,10 +99,17 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       <span data-daily-note></span>
     </span>
   </button>
+  <button type="button" class="daily" data-match-one>
+    <i class="any"></i>
+    <span>
+      <strong>Match a single color</strong>
+      <span>Any color you like, from a picture, your own photo or at random. Just for practice, so no stars.</span>
+    </span>
+  </button>
   <h3>Match a painting</h3>
   <p>
     You get the painter’s paints and five colors from the picture. Mix each one to bring its color back. Fewer parts earn
-    more stars.
+    more stars, and stars earn titles, from Apprentice to Old Master. Stop whenever you like and carry on later.
   </p>
   {
     painters.map((works) => (
@@ -75,6 +120,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
             <button type="button" data-painting={key}>
               <img src={thumb} alt="" loading="lazy" />
               <strong>{name}</strong>
+              <b data-painting-title />
               <span data-progress />
             </button>
           ))}
@@ -88,7 +134,10 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   <img alt="" data-won-picture />
   <div>
     <h2 id="game-won">You matched <span data-won-name></span></h2>
-    <p class="total" data-won-stars></p>
+    <p class="grade" data-won-title></p>
+    <p data-won-stars></p>
+    <p class="rise" data-won-rise hidden></p>
+    <button type="button" class="share" data-won-share>Share it</button>
     <ul data-won-colors></ul>
     <template data-won-color>
       <li>
@@ -99,10 +148,30 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     </template>
     <p class="credit"><span data-won-details></span><a data-won-credit></a></p>
     <div class="won-actions">
-      <button type="button" class="main" data-play>Pick another painting</button>
+      <button type="button" data-play>Pick another painting</button>
       <button type="button" data-won-again>Start this one over</button>
       <button type="button" data-close>Close</button>
     </div>
+  </div>
+</dialog>
+
+<!-- A picture of a title or a result, to post. share-card.js runs it. -->
+<dialog class="card" aria-labelledby="game-card" data-card-dialog>
+  <img alt="" width="1080" height="1350" data-card-picture />
+  <div>
+    <h2 id="game-card" data-card-heading></h2>
+    <button type="button" data-card-menu hidden></button>
+    <div class="places" role="group" aria-label="Post it" data-card-places hidden>
+      <p>Post it on</p>
+      {PLACE_NAMES.map((name) => <button type="button" data-place={name}>{name}</button>)}
+    </div>
+    <div class="won-actions">
+      <a data-card-save hidden>Save</a>
+      <button type="button" data-card-copy hidden>Copy</button>
+      <button type="button" data-card-text hidden>Copy as text</button>
+      <button type="button" data-close>Close</button>
+    </div>
+    <p role="status" data-card-status></p>
   </div>
 </dialog>
 
@@ -203,7 +272,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     font-weight: 400;
     letter-spacing: 0.05em;
   }
-  .leave {
+  .switch {
     flex: none;
     align-self: start;
     min-height: 44px;
@@ -211,8 +280,99 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     padding: 0 8px;
     border-radius: 8px;
   }
-  .leave:hover {
+  .switch:hover {
     background: rgb(23 23 26 / 0.07);
+  }
+
+  /* ---- Progress over the paints ---- */
+  .strip {
+    grid-row: 1;
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 24px;
+    padding: 8px 16px;
+    background: #fff;
+    line-height: 1.3;
+  }
+  .strip[hidden],
+  .award[hidden],
+  .award [hidden],
+  .invite-actions [hidden] {
+    display: none;
+  }
+  .strip strong {
+    display: block;
+    font-size: 1.1875rem;
+    font-weight: 650;
+  }
+  .strip span {
+    font-size: 0.9375rem;
+  }
+  .along .bar {
+    margin: 4px 0;
+  }
+  .strip button {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .strip button:hover {
+    background: #3a3a40;
+  }
+
+  /* ---- What a match earned ---- */
+  .award {
+    position: absolute;
+    z-index: 3;
+    bottom: 20px;
+    left: calc(18rem + 20px);
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    width: max-content;
+    max-width: calc(100% - 20rem);
+    padding: 14px 24px 16px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgb(23 23 26 / 0.22);
+    line-height: 1.35;
+    text-align: center;
+    animation: award 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes award {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.97);
+    }
+  }
+  .award strong {
+    font-size: 1.75rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .award button {
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 0 18px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .award button:hover {
+    background: #3a3a40;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .award {
+      animation: none;
+    }
+    .bar i {
+      transition: none;
+    }
   }
 
   /* ---- The invitation on the bare board ---- */
@@ -295,6 +455,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     min-height: 44px;
     padding: 0 14px;
     border-radius: 8px;
+    background: #f0f0ed;
   }
   .invite-actions .main {
     padding: 0 18px;
@@ -304,8 +465,8 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   .invite-actions .main:hover {
     background: #3a3a40;
   }
-  .today:hover {
-    background: rgb(23 23 26 / 0.07);
+  .invite-actions button:not(.main):hover {
+    background: #e4e3de;
   }
   .today i {
     width: 24px;
@@ -350,7 +511,9 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     line-height: 1.2;
   }
   .top button,
-  .won-actions button {
+  .won-actions :is(button, a) {
+    display: inline-flex;
+    align-items: center;
     min-height: 44px;
     padding: 0 14px;
     border-radius: 8px;
@@ -359,7 +522,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     margin-right: -14px;
   }
   .top button:hover,
-  .won-actions button:hover {
+  .won-actions :is(button, a):hover {
     background: rgb(23 23 26 / 0.07);
   }
   .picker > p {
@@ -378,6 +541,12 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     text-align: left;
     line-height: 1.35;
   }
+  .daily + .daily {
+    margin-top: 8px;
+  }
+  .daily .any {
+    background: conic-gradient(#e45f62, #ef702c, #ffe558, #4cb66a, #4c4fa7, #721c37, #e45f62);
+  }
   .daily:hover {
     background: #e4e3de;
   }
@@ -392,6 +561,75 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     display: block;
     font-size: 1.125rem;
   }
+  /* ---- Title and totals ---- */
+  .standing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    margin: 4px 0 20px;
+  }
+  .saved {
+    grid-column: 1 / -1;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+  .picker .standing h3 {
+    margin: 0;
+    font-size: 2.25rem;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .share,
+  .standing .main {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .share:hover,
+  .standing .main:hover {
+    background: #3a3a40;
+  }
+  .standing .bar {
+    grid-column: 1 / -1;
+  }
+  .bar {
+    display: block;
+    height: 10px;
+    border-radius: 5px;
+    background: #dddcd7;
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    width: calc(var(--full, 0) * 100%);
+    height: 100%;
+    border-radius: 5px;
+    background: var(--color-orange);
+    transition: width 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .bar[hidden] {
+    display: none;
+  }
+  .standing dl {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+    gap: 8px 16px;
+    line-height: 1.3;
+  }
+  .standing dt {
+    color: var(--color-muted);
+    font-size: 0.9375rem;
+  }
+  .standing dd {
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
   .picker h3 {
     margin: 22px 0 4px;
     font-size: 1.25rem;
@@ -431,8 +669,84 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   .works strong {
     font-weight: 600;
   }
-  .works span {
+  .works :is(b, span) {
     font-size: 0.9375rem;
+  }
+  .works b {
+    font-weight: 400;
+  }
+  .works :is(b, span):empty {
+    display: none;
+  }
+
+  /* ---- The picture to share ---- */
+  .card {
+    width: min(54rem, calc(100% - 48px));
+    padding: 24px;
+  }
+  .card[open] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    align-items: center;
+    gap: 28px;
+  }
+  .card img {
+    width: auto;
+    height: min(36rem, 100dvh - 96px);
+    aspect-ratio: 4 / 5;
+    background: var(--color-paper);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  .card img:not([src]) {
+    visibility: hidden;
+  }
+  .card [data-card-menu] {
+    margin-top: 16px;
+    min-height: 44px;
+    border-radius: 8px;
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .card [data-card-menu]:global(.main) {
+    width: 100%;
+    min-height: 48px;
+    background: var(--color-ink);
+    color: #fff;
+    text-decoration: none;
+  }
+  .places {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .places p {
+    width: 100%;
+  }
+  .places button {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .places button:hover {
+    background: #3a3a40;
+  }
+  .places[hidden],
+  .card [hidden] {
+    display: none;
+  }
+  .card [role='status'] {
+    min-height: 3em;
+    margin-top: 12px;
+    line-height: 1.4;
+  }
+  .card [role='status'] :global(a) {
+    text-decoration: underline;
   }
 
   .won {
@@ -442,6 +756,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   .won[open] {
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-content: start; /* or Safari stretches it to the full height */
     align-items: center;
     gap: 28px;
   }
@@ -450,9 +765,24 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     max-height: calc(100dvh - 96px);
     object-fit: contain;
   }
-  .total {
-    margin-top: 6px;
+  .grade {
+    margin-top: 10px;
+    font-size: 2.25rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .grade + p {
+    margin-top: 4px;
     font-size: 1.125rem;
+  }
+  .share {
+    margin-top: 14px;
+  }
+  .rise {
+    margin-top: 4px;
+    font-size: 1.125rem;
+    font-weight: 600;
   }
   .won ul {
     display: grid;
@@ -480,15 +810,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    margin-top: 16px;
-  }
-  .won-actions .main {
-    padding: 0 18px;
-    background: var(--color-ink);
-    color: #fff;
-  }
-  .won-actions .main:hover {
-    background: #3a3a40;
+    margin: 16px 0 0 -14px; /* the first word lines up with the text above */
   }
 
   @media (max-width: 960px) {
@@ -533,6 +855,9 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       margin: 0;
     }
     @media (max-width: 374px) {
+      .standing {
+        grid-template-columns: minmax(0, 1fr);
+      }
       .invite p {
         display: none; /* leaves room for the paints */
       }
@@ -540,6 +865,45 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     /* The knife would lie across the card, and only moves once a paint is tapped. */
     .invite:not([hidden]) ~ :global(.knife) {
       opacity: 0;
+    }
+    .strip {
+      grid-area: auto;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-content: center;
+      gap: 0 12px;
+      height: 66px;
+      padding: 0 12px;
+      line-height: 1.2;
+    }
+    .strip strong {
+      font-size: 1rem;
+    }
+    .strip span {
+      font-size: 0.875rem;
+    }
+    .along {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    .along .bar {
+      height: 6px;
+      margin: 4px 0 0;
+    }
+    .along span:not(.bar) {
+      display: none; /* the note over the board says it's saved */
+    }
+    .strip button {
+      padding: 0 12px;
+    }
+    .award {
+      bottom: 12px;
+      left: 50%;
+      max-width: calc(100% - 24px);
+      translate: -50% 0;
+      padding: 10px 18px 12px;
+    }
+    .award strong {
+      font-size: 1.375rem;
     }
     /* A strip above the paints. The names give way, since the line under the board says which color is up. */
     .game {
@@ -570,13 +934,13 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       align-self: center;
       line-height: 1.2;
     }
-    .leave {
+    .switch {
       grid-area: 1 / 3;
       margin: 0 -4px 0 0;
       font-size: 0;
     }
-    .leave::before {
-      content: 'Leave';
+    .switch::before {
+      content: 'Switch';
       font-size: 0.9375rem;
     }
     .colors {
@@ -604,10 +968,10 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       letter-spacing: 0;
     }
     .game:global(.big) .picture {
-      top: 112px;
+      top: 178px; /* below the progress strip and the colors */
       left: 0;
       width: 100%;
-      height: calc(100% - 112px);
+      height: calc(100% - 178px);
       padding: 12px;
     }
     .game:global(.big) .title {
@@ -618,6 +982,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     }
     dialog,
     .picker,
+    .card,
     .won {
       width: 100%;
       height: 100dvh;
@@ -648,6 +1013,21 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     }
     .won img {
       max-height: 44dvh;
+    }
+    .standing dl {
+      grid-template-columns: 1fr 1fr;
+    }
+    .card {
+      padding: 16px;
+    }
+    .card[open] {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+      gap: 16px;
+    }
+    .card img {
+      height: min(60dvh, 125vw - 40px);
+      margin: 0 auto;
     }
   }
 </style>

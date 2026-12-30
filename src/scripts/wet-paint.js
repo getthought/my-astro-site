@@ -10,6 +10,7 @@ import { onMixes, readMixes, writeMixes } from './mixes.js';
 import { paintSurface } from './paint-surface.js';
 import { PAINTS } from './paints.js';
 import { sketchPhoto } from './photo-sketch.js';
+import { SITE, canCopy, copyPicture, postTo } from './places.js';
 import { mountTints } from './tint-strip.js';
 import { zoomView } from './zoom-view.js';
 
@@ -78,17 +79,7 @@ export const GROUNDS = [
   { name: 'Brown ground', hex: '#ab8f6c', weave: 0.35, warm: true, setups: ['rembrandt'] }, // the toned layer he let show in the shadows, kept light enough for the outline
   { name: 'Gesso panel', hex: '#f5f1e6', setups: ['leonardo'] }, // smooth white gesso on poplar, so no threads
 ];
-// Where a painting can be posted from a computer. Links can't carry a picture, so it goes along on the clipboard,
-// or as a saved file where pasting isn't an option.
-const SITE = 'https://getthought.com';
-const WORDS = encodeURIComponent('I painted this in my browser.');
-export const PLACES = [
-  { name: 'Instagram', url: 'https://www.instagram.com/', saved: true, then: 'Your picture is saved. In Instagram, press Create and choose it.' },
-  { name: 'Facebook', url: 'https://www.facebook.com/', then: 'Your picture is copied. Start a post on Facebook and paste it in.' },
-  { name: 'X', url: `https://x.com/intent/tweet?text=${WORDS}&url=${encodeURIComponent(SITE)}`, then: 'Your picture is copied. Paste it into the post on X.' },
-  { name: 'Threads', url: `https://www.threads.com/intent/post?text=${WORDS}&url=${encodeURIComponent(SITE)}`, then: 'Your picture is copied. Paste it into the post on Threads.' },
-  { name: 'Bluesky', url: `https://bsky.app/intent/compose?text=${WORDS}%20${encodeURIComponent(SITE)}`, then: 'Your picture is copied. Paste it into the post on Bluesky.' },
-];
+const WORDS = 'I painted this in my browser.'; // goes with a painting posted from a computer
 const NUDGE = 25; // strokes before a one-time reminder that a painting can be shared
 const DRY_SECONDS = 30; // the page stops animating this long after the last touch
 const STEPS = 4; // simulation steps per 60th of a second
@@ -1936,47 +1927,13 @@ export function mountPaint(root) {
       shareButton.classList.toggle('main', phone);
       shareButton.textContent = phone ? 'Share your painting' : 'Mail, Messages and more';
       post.hidden = canShare && phone;
-      copyButton.hidden = !canCopy || (canShare && phone);
+      copyButton.hidden = !canCopy() || (canShare && phone);
       for (const b of placeButtons) b.disabled = false;
       await picture.decode().catch(() => {});
       if (mine === take && finished.open) setPrint();
     }
-    const canCopy = !!navigator.clipboard?.write && !!window.ClipboardItem;
-    const copyPicture = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
-    placeButtons.forEach((button, i) =>
-      button.addEventListener('click', async () => {
-        if (!file) return;
-        const { name, url, saved, then } = PLACES[i];
-        // Safari only allows a new tab during the press itself. Other browsers only copy while this page is in front,
-        // so there the copy has to finish first.
-        const safari = navigator.vendor.startsWith('Apple');
-        const open = () => {
-          const place = window.open(url, '_blank');
-          if (place) place.opener = null;
-          return place;
-        };
-        let place = null,
-          done = then;
-        try {
-          const ready = saved ? saveLink.click() : copyPicture();
-          if (safari) place = open();
-          await ready;
-        } catch {
-          saveLink.click();
-          done = `Your picture is saved. Add it to your post on ${name}.`;
-        }
-        if (!safari) place = open();
-        status.textContent = done;
-        if (place) return;
-        // The browser blocked the new tab, so leave a link to it.
-        const link = document.createElement('a');
-        link.href = url;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.textContent = `Open ${name}`;
-        status.append(' ', link);
-      }),
-    );
+    for (const button of placeButtons)
+      button.addEventListener('click', () => file && postTo(button.dataset.place, { text: WORDS, link: SITE, file, saveLink, status }));
     // Printing swaps the whole page for the picture; the rules are in WetPaint.astro.
     let printed = null;
     function setPrint() {
@@ -2031,7 +1988,7 @@ export function mountPaint(root) {
     copyButton.addEventListener('click', async () => {
       if (!file) return;
       try {
-        await copyPicture();
+        await copyPicture(file);
         status.textContent = 'Copied. Paste it into a message or post.';
       } catch {
         status.textContent = "Copying didn't work here. Save the picture instead.";

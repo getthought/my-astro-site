@@ -5,7 +5,8 @@ import HeldTool from './HeldTool.astro';
 import KnifeArt from './KnifeArt.astro';
 import ZoomControls from './ZoomControls.astro';
 import { PAINTS } from '../../scripts/paints.js';
-import { BODIES, FIRST_BODY, FIRST_PAINT, FIRST_SIZE, GROUNDS, PLACES, SIZES, TIPS, WAYS } from '../../scripts/wet-paint.js';
+import { PLACE_NAMES } from '../../scripts/places.js';
+import { BODIES, FIRST_BODY, FIRST_PAINT, FIRST_SIZE, GROUNDS, SIZES, TIPS, WAYS } from '../../scripts/wet-paint.js';
 import bouquet from '../../assets/starters/bouquet.svg?url';
 import canal from '../../assets/starters/canal.svg?url';
 import cat from '../../assets/starters/cat.svg?url';
@@ -293,7 +294,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       <div class="post" role="group" aria-label="Post your painting" data-post hidden>
         <span>Post it on</span>
         {
-          PLACES.map(({ name }) => (
+          PLACE_NAMES.map((name) => (
             <button type="button" data-place={name}>
               {name}
             </button>
