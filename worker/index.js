@@ -1,16 +1,18 @@
-// The site's only server code: the daily color leaderboard, and a copy of a player's progress they can bring back with a code.
-// Everything else is static files. A player is a nickname and a hash of their code. No email and no addresses are kept.
+// The site's only server code: the daily color leaderboard, and a copy of each player's progress.
+// Everything else is static files. A cookie remembers the player, and a passkey brings them back in another browser.
+// A nickname is only needed for the leaderboard. No email and no addresses are kept.
 import { DAILY, MATCHES } from '../src/lib/matches.ts';
 import { dayNumber, pickDaily, starsFor } from '../src/scripts/daily.js';
 import { MOST, mergeProgress } from '../src/scripts/mixer-titles.js';
 import { TUBES, compare, fromCode } from '../src/scripts/pigment.js';
 import { HOUSE_UNTIL, housePlayers } from './house.js';
 import { checkName } from './names.js';
+import { save, saveOptions, signIn, signInOptions } from './passkeys.js';
 
 const SHOWN = 25; // rows on the board
 const LARGEST = 40000; // characters in a request
-const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // none that look alike
-const CODE = 16; // letters in a code, close to 80 bits
+const COOKIE = '__Secure-getthought-player';
+const REMEMBERED = 400 * 86400; // seconds, the longest a browser keeps a cookie. Every visit starts it again.
 
 class Problem extends Error {
   constructor(message, status = 400) {
@@ -25,23 +27,58 @@ const total = (list) => list.reduce((sum, v) => sum + v, 0);
 const latestDay = () => dayNumber(Math.floor((Date.now() + 14 * 36e5) / 864e5) * 864e5);
 const earliestToday = () => dayNumber(Math.floor((Date.now() - 12 * 36e5) / 864e5) * 864e5);
 
-function newCode() {
-  let code = '';
-  while (code.length < CODE) for (const byte of crypto.getRandomValues(new Uint8Array(32))) if (byte < 248 && code.length < CODE) code += LETTERS[byte % 31];
-  return code.match(/.{4}/g).join('-');
+const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+const newSecret = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+const hash = async (text) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
+
+/** On getthought.com the cookie is shared with www, and a preview keeps its own. */
+function setCookie({ url, headers }, secret) {
+  const shared = /(^|\.)getthought\.com$/.test(url.hostname) ? ' Domain=getthought.com;' : '';
+  headers.set('set-cookie', `${COOKIE}=${secret}; Path=/;${shared} Max-Age=${secret ? REMEMBERED : 0}; HttpOnly; Secure; SameSite=Lax`);
 }
-async function idFor(code) {
-  const plain = String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (plain.length !== CODE) return null;
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(plain));
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+/** The player this browser is remembered as, or null. */
+async function whoIs({ env, place, secret }) {
+  if (!secret) return null;
+  return env.DB.prepare(
+    `SELECT p.id, p.name, p.progress, EXISTS (SELECT 1 FROM passkeys k WHERE k.player = p.id) AS saved
+     FROM sessions s JOIN players p ON p.id = s.player WHERE s.id = ? AND p.place = ?`,
+  )
+    .bind(await hash(secret), place)
+    .first();
 }
-async function playerFor({ env, place }, code) {
-  const id = await idFor(code);
-  const player = id && (await env.DB.prepare('SELECT id, name, progress FROM players WHERE id = ? AND place = ?').bind(id, place).first());
-  if (!player) throw new Problem('That code doesn’t match a player. Check it and try again.', 404);
+async function needPlayer(site) {
+  const player = await whoIs(site);
+  if (!player) throw new Problem('This browser isn’t remembered any more. Reload the page and try again.', 401);
   return player;
 }
+/** Remember this browser as a player from now on. */
+async function startSession(site, id) {
+  const secret = newSecret();
+  await site.env.DB.prepare('INSERT INTO sessions (id, player) VALUES (?, ?)').bind(await hash(secret), id).run();
+  setCookie(site, secret);
+}
+async function newPlayer(site, progress) {
+  const { env, place } = site;
+  await limitNew(site);
+  const id = newSecret().slice(0, 32);
+  const player = { id, name: '', progress: JSON.stringify(cleanProgress(progress)), saved: 0 };
+  await env.DB.prepare('INSERT INTO players (id, place, name, name_key, progress, created) VALUES (?, ?, ?, ?, ?, ?)').bind(id, place, '', id, player.progress, Date.now()).run();
+  await startSession(site, id);
+  return player;
+}
+const busy = () => new Problem('That’s a lot of tries. Wait a minute and try again.', 429);
+async function limitNew({ env, ip }) {
+  if (!(await env.LIMIT_JOIN.limit({ key: ip })).success) throw busy();
+}
+/** Put a browser's progress together with what is kept, and answer with the two combined. */
+async function mergeInto({ env }, player, progress) {
+  const merged = mergeProgress(cleanProgress(JSON.parse(player.progress)), cleanProgress(progress));
+  const text = JSON.stringify(merged);
+  if (text !== player.progress) await env.DB.prepare('UPDATE players SET progress = ? WHERE id = ?').bind(text, player.id).run();
+  return { player: { name: player.name, saved: !!player.saved }, progress: merged };
+}
+const forget = ({ env }, id) =>
+  env.DB.batch(['scores', 'sessions', 'passkeys'].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE player = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)));
 
 /** Keep only what progress is made of, so nothing else can be stored. */
 function cleanProgress(given) {
@@ -90,41 +127,55 @@ async function board({ env, place }, day, id) {
 }
 
 const actions = {
-  board: async (site, { day, code }) => board(site, day, code ? await idFor(code) : null),
+  board: async (site, { day }) => board(site, day, (await whoIs(site))?.id),
 
-  /** A new player, or a new name for one with a code. */
-  async join(site, { name, code, token, progress }) {
-    const { env, place, ip } = site;
+  /**
+   * Every visit and every match. Brings this browser and the server level, and remembers someone new once they have matched a color.
+   * quiet: they asked to be forgotten, so don't start over.
+   */
+  async sync(site, { progress, quiet }) {
+    let player = await whoIs(site);
+    if (player) setCookie(site, site.secret);
+    else {
+      const { best, days } = cleanProgress(progress);
+      if (quiet || !(Object.keys(days).length || Object.values(best).flat().some(Boolean))) return { player: null };
+      player = await newPlayer(site, progress);
+    }
+    return mergeInto(site, player, progress);
+  },
+
+  /** A nickname for the leaderboard, or a new one. */
+  async join(site, { name, token, progress }) {
+    const { env, ip } = site;
     const checked = checkName(name);
     if (checked.error) throw new Problem(checked.error);
-    const taken = (error) => {
-      if (/UNIQUE/.test(String(error))) throw new Problem('That nickname is taken. Try another.', 409);
-      throw error;
-    };
-    if (code) {
-      const player = await playerFor(site, code);
-      await env.DB.prepare('UPDATE players SET name = ?, name_key = ? WHERE id = ?').bind(checked.name, checked.key, player.id).run().catch(taken);
-      return { name: checked.name };
+    let player = await whoIs(site);
+    if (!player?.name) {
+      await limitNew(site);
+      const secret = await env.DB.prepare("SELECT value FROM settings WHERE name = 'turnstile_secret'").first('value');
+      const answer = await fetch(env.VERIFY_URL ?? 'https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ secret, response: String(token ?? ''), remoteip: ip }),
+      }).then((r) => r.json());
+      if (!answer.success) throw new Problem('The check that you’re a person didn’t go through. Try again.', 403);
     }
-    const secret = await env.DB.prepare("SELECT value FROM settings WHERE name = 'turnstile_secret'").first('value');
-    const answer = await fetch(env.VERIFY_URL ?? 'https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ secret, response: String(token ?? ''), remoteip: ip }),
-    }).then((r) => r.json());
-    if (!answer.success) throw new Problem('The check that you’re a person didn’t go through. Try again.', 403);
-    const fresh = newCode();
-    await env.DB.prepare('INSERT INTO players (id, place, name, name_key, progress, created) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(await idFor(fresh), place, checked.name, checked.key, JSON.stringify(cleanProgress(progress)), Date.now())
+    player ??= await newPlayer(site, progress);
+    await env.DB.prepare('UPDATE players SET name = ?, name_key = ? WHERE id = ?')
+      .bind(checked.name, checked.key, player.id)
       .run()
-      .catch(taken);
-    return { name: checked.name, code: fresh };
+      .catch((error) => {
+        if (/UNIQUE/.test(String(error))) throw new Problem('That nickname is taken. Try another.', 409);
+        throw error;
+      });
+    return { player: { name: checked.name, saved: !!player.saved } };
   },
 
   /** The day's match. The mix is worked out again here, so only one that really matches gets on the board. */
-  async score(site, { code, day, mix, tries, ms, hinted }) {
+  async score(site, { day, mix, tries, ms, hinted }) {
     const { env, place } = site;
-    const player = await playerFor(site, code);
+    const player = await needPlayer(site);
+    if (!player.name) throw new Problem('Pick a nickname first.');
     if (!whole(day, Math.max(1, earliestToday()), latestDay())) throw new Problem('That day’s board has closed.');
     const target = pickDaily(DAILY, day);
     const amounts = TUBES.map(({ id }) => mix?.[id] ?? 0);
@@ -141,20 +192,33 @@ const actions = {
     return board(site, day, player.id);
   },
 
-  /** Put this browser's progress together with what is kept, and send back the two combined. */
-  async progress(site, { code, progress }) {
-    const player = await playerFor(site, code);
-    const merged = mergeProgress(cleanProgress(JSON.parse(player.progress)), cleanProgress(progress));
-    const text = JSON.stringify(merged);
-    if (text !== player.progress) await site.env.DB.prepare('UPDATE players SET progress = ? WHERE id = ?').bind(text, player.id).run();
-    return { name: player.name, progress: merged };
+  /** Saving with a passkey takes two requests, before and after the browser asks for a face or a finger. So does signing in. */
+  savestart: async (site) => saveOptions(site, await needPlayer(site)),
+  async save(site, { response }) {
+    const player = await needPlayer(site);
+    if (!(await save(site, player, response))) throw new Problem('That didn’t go through. Try again.');
+    return { player: { name: player.name, saved: true } };
+  },
+  signinstart: (site) => signInOptions(site),
+  async signin(site, { response, progress }) {
+    const id = await signIn(site, response);
+    if (!id) throw new Problem('That passkey doesn’t belong to a player here.', 404);
+    const before = await whoIs(site);
+    if (before?.id !== id) {
+      await startSession(site, id);
+      // This browser's own unnamed player has nothing the other won't have in a moment.
+      if (before && !before.name && !before.saved) await forget(site, before.id);
+    }
+    const player = await site.env.DB.prepare('SELECT id, name, progress, 1 AS saved FROM players WHERE id = ?').bind(id).first();
+    return mergeInto(site, player, progress);
   },
 
-  /** Take a player off every board and forget them. */
-  async leave(site, { code }) {
-    const { id } = await playerFor(site, code);
-    await site.env.DB.batch([site.env.DB.prepare('DELETE FROM scores WHERE player = ?').bind(id), site.env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)]);
-    return {};
+  /** Take a player off every board and forget them, in every browser. */
+  async leave(site) {
+    const player = await whoIs(site);
+    if (player) await forget(site, player.id);
+    setCookie(site, '');
+    return { player: null };
   },
 };
 
@@ -163,15 +227,14 @@ export default {
     const url = new URL(request.url);
     const name = /^\/api\/([a-z]+)$/.exec(url.pathname)?.[1];
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
-    const reply = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+    const headers = new Headers({ 'cache-control': 'no-store' });
+    const reply = (body, status = 200) => Response.json(body, { status, headers });
     if (!name || !Object.hasOwn(actions, name)) return reply({ error: 'Not found.' }, 404);
     if (request.method !== 'POST') return reply({ error: 'Not allowed.' }, 405);
     if (request.headers.get('origin') !== url.origin) return reply({ error: 'Not allowed.' }, 403);
     try {
       const ip = request.headers.get('cf-connecting-ip') ?? 'local'; // only for the limits, and never stored
-      const limits = [env.LIMIT.limit({ key: ip })];
-      if (name === 'join') limits.push(env.LIMIT_JOIN.limit({ key: ip }));
-      if ((await Promise.all(limits)).some(({ success }) => !success)) throw new Problem('That’s a lot of tries. Wait a minute and try again.', 429);
+      if (!(await env.LIMIT.limit({ key: ip })).success) throw busy();
       const text = await request.text();
       if (text.length > LARGEST) throw new Problem('That’s too much to save.', 413);
       let body;
@@ -181,7 +244,8 @@ export default {
         throw new Problem('That couldn’t be read.');
       }
       const place = /(^|\.)getthought\.com$/.test(url.hostname) ? 'live' : 'preview';
-      return reply(await actions[name]({ env, place, ip }, body ?? {}));
+      const secret = new RegExp(`(?:^|; )${COOKIE}=([0-9a-f]{64})`).exec(request.headers.get('cookie') ?? '')?.[1];
+      return reply(await actions[name]({ env, place, ip, url, headers, secret }, body ?? {}));
     } catch (error) {
       if (error instanceof Problem) return reply({ error: error.message }, error.status);
       console.error(error);

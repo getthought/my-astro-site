@@ -1,8 +1,9 @@
 // The mixer's color games: match five colors from a painting with its painter's paints, or one color a day.
-// Results stay in this browser. The mixer passes in what a game needs from it, and asks it what to say.
+// Results are kept in this browser, and player.js keeps a copy on the server. The mixer passes in what a game needs from it, and asks it what to say.
 import { mountReveal } from './color-reveal.js';
 import { dayNumber, pickDaily, starsFor } from './daily.js';
 import { mountLeaderboard, ordinal } from './leaderboard.js';
+import { mountPlayer } from './player.js';
 import { MOST, better, mergeProgress, paintingTitle, standing, starsIn } from './mixer-titles.js';
 import { TUBES, compare, fromCode, inWords, nextPart } from './pigment.js';
 import { SITE } from './places.js';
@@ -60,6 +61,7 @@ export function mountGame(root, mixer) {
     panel = $('[data-game]'),
     strip = $('[data-game-strip]'),
     award = $('[data-game-award]'),
+    awardSave = award.querySelector('[data-save-progress]'),
     invite = $('[data-game-invite]'),
     canvas = $('[data-game-picture]'),
     pictureButton = $('[data-game-zoom]'),
@@ -83,20 +85,30 @@ export function mountGame(root, mixer) {
   let saves = true; // whether the browser lets results be kept
   let live = false; // working on a color, so tries and time count
   let since = null; // when the clock last started, or null while it is stopped
-  const board = mountLeaderboard($('[data-board-dialog]'), {
-    today,
+  const me = mountPlayer({
     progress: () => ({ best: kept.best, days: kept.days, streak: kept.streak }),
-    /** fresh: a code was just entered, so paintings not started here pick up where they were. */
-    take(progress, fresh) {
-      const merged = mergeProgress({ best: kept.best, days: kept.days, streak: kept.streak }, progress);
-      Object.assign(kept, merged);
+    take(progress, signedIn) {
+      const fresh = signedIn || !Object.keys(kept.best).length;
+      Object.assign(kept, mergeProgress({ best: kept.best, days: kept.days, streak: kept.streak }, progress));
+      // In a browser that is new to this player, the paintings pick up where they were.
       if (fresh) for (const [key, results] of Object.entries(kept.best)) if (key !== round?.key) kept.paintings[key] ??= structuredClone(results);
       keep();
       fillPicker();
     },
-    result() {
+    changed() {
+      fillPicker();
+      board.refresh();
+      if (invite.dataset.fresh) fillInvite();
+      if (!round) return;
+      if (!me.name()) round.place = null;
+      if (round.day && !award.hidden) showPlace();
+    },
+  });
+  const board = mountLeaderboard($('[data-board-dialog]'), me, {
+    today,
+    result(again) {
       const { n, stars, mix, hinted, sent } = kept.day ?? {};
-      if (!stars || !mix || sent || n !== today()) return null;
+      if (!stars || !mix || (sent && !again) || n !== today()) return null;
       const { tries, ms } = kept.days[n] ?? {};
       return { day: n, mix, tries, ms, hinted };
     },
@@ -104,11 +116,6 @@ export function mountGame(root, mixer) {
     sent(day) {
       if (kept.day?.n === day) kept.day.sent = true;
       keep();
-    },
-    changed() {
-      fillPicker();
-      if (round && !board.player()) round.place = null;
-      if (round?.day && !award.hidden) showPlace();
     },
   });
   const openCard = mountShareCard($('[data-card-dialog]'), mixer.dab);
@@ -172,16 +179,21 @@ export function mountGame(root, mixer) {
     const { stars, all, title, full, colors, paintings: matched, streak } = status;
     $('[data-play-title]').textContent = title ? `${title.name}, ${inStars(stars)}` : 'Earn a title';
     fillStrip(status);
-    $('[data-standing-code]').textContent = board.player() ? 'Your code' : 'Pick a nickname';
     $('[data-standing-share]').hidden = !title;
     $('[data-standing-title]').textContent = title?.name ?? 'No title yet';
     $('[data-standing-next]').textContent = nextLine(status);
     $('[data-standing-bar]').style.setProperty('--full', full);
-    $('[data-standing-saved]').textContent = saves
-      ? board.player()
-        ? `Saved after every match, here and under your nickname, ${board.player().name}. Your code brings it back in any browser.`
-        : 'Saved after every match, in this browser only. Pick a nickname to get a code that brings it back if you clear the browser or change devices.'
-      : 'This browser won’t save your progress, so it lasts until you close the page.';
+    const some = !!stars || !!Object.keys(kept.days).length;
+    $('[data-standing-saved]').textContent = me.saved()
+      ? 'Saved after every match. Sign in on another device to carry on there.'
+      : me.known()
+        ? 'Saved after every match, and this browser remembers you. Save your progress to carry on in another one, too.'
+        : saves
+          ? 'Your stars save themselves in this browser after every match.'
+          : 'This browser won’t save your progress, so it lasts until you close the page.';
+    for (const button of root.querySelectorAll('[data-save-progress]')) button.hidden = me.saved() || !some || !me.canSave() || (button === awardSave && !offerSave());
+    $('[data-standing-how]').hidden = me.saved() || !me.canSave();
+    for (const button of root.querySelectorAll('[data-sign-in]')) button.hidden = me.saved() || !me.canSave() || (!!me.name() && button.closest('[data-board-dialog]'));
     $('[data-total-stars]').textContent = `${stars} of ${all}`;
     $('[data-total-colors]').textContent = colors;
     $('[data-total-paintings]').textContent = `${matched} of ${paintings.length}`;
@@ -242,6 +254,7 @@ export function mountGame(root, mixer) {
   }
   /** The card on the board: an invitation, a welcome back, or what was kept from the painting just left. */
   function fillInvite(left) {
+    invite.dataset.fresh = left ? '' : 'yes';
     const status = now();
     const { title, stars } = status;
     const done = left && left.results.filter(Boolean).length;
@@ -456,7 +469,7 @@ export function mountGame(root, mixer) {
     keep();
     fillStanding();
     showAward();
-    board.sync();
+    me.sync().catch(() => {});
     showList();
   }
 
@@ -467,6 +480,9 @@ export function mountGame(root, mixer) {
   const awardMain = $('[data-award-main]'),
     awardShare = $('[data-award-share]'),
     awardNote = $('[data-award-note]');
+
+  /** Saving comes up in a match only when it earned something worth keeping: a title, a finished painting or a place on the board. */
+  const offerSave = () => !!round && (round.day ? !!me.name() : !!just && ((just.promoted && now().rank > 0) || over()));
 
   /** Flood the board with the matched color, and say what comes next. */
   function announce({ rgb, stars, result, note, next, onNext, shareLabel, onShare, again }) {
@@ -485,6 +501,8 @@ export function mountGame(root, mixer) {
     main = onNext;
     share = onShare;
     $('[data-award-again]').hidden = !again;
+    award.querySelector('[data-answer]').textContent = '';
+    fillStanding();
     award.hidden = false;
     shownAt = performance.now();
     if (narrow.matches) award.scrollIntoView({ block: 'nearest', behavior: mixer.calm.matches ? 'auto' : 'smooth' });
@@ -518,7 +536,7 @@ export function mountGame(root, mixer) {
     const { stars, parts, score } = just;
     const match = { rgb: color().rgb, stars, result: `${score}% match in ${inParts(parts)}` };
     if (round.day) {
-      announce({ ...match, note: '', next: '', shareLabel: 'Share it', onShare: shareDay, onNext: () => board.open(!board.player()) });
+      announce({ ...match, note: '', next: '', shareLabel: 'Share it', onShare: shareDay, onNext: () => board.open(!me.name()) });
       return showPlace();
     }
     const status = now();
@@ -537,8 +555,8 @@ export function mountGame(root, mixer) {
   /** The day's match on the leaderboard, or a way onto it. */
   async function showPlace() {
     const { day } = round;
-    awardMain.textContent = board.player() ? 'See the leaderboard' : 'Add it to the leaderboard';
-    if (!board.player()) {
+    awardMain.textContent = me.name() ? 'See the leaderboard' : 'Add it to the leaderboard';
+    if (!me.name()) {
       awardNote.textContent = 'Pick a nickname to put it on today’s leaderboard, or share it with a friend.';
       return;
     }
@@ -755,7 +773,33 @@ export function mountGame(root, mixer) {
   }
   shareButton.addEventListener('click', shareDay);
   for (const button of root.querySelectorAll('[data-board-open]')) button.addEventListener('click', () => board.open());
-  $('[data-standing-code]').addEventListener('click', () => board.open(true));
+  // ---- Saving and signing in ------------------------------------------------
+  /** Each of these buttons sits in a part of the page with its own line to answer on. */
+  function passkeyButtons(selector, act, done) {
+    for (const button of root.querySelectorAll(selector)) {
+      const answer = button.closest('[data-answers]').querySelector('[data-answer]');
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        answer.textContent = '';
+        try {
+          await act();
+          answer.textContent = done();
+        } catch (error) {
+          answer.textContent = error.message;
+        }
+        button.disabled = false;
+      });
+    }
+  }
+  passkeyButtons('[data-save-progress]', () => me.save(), () => 'Saved. On another device, choose “Sign in” in Color games.');
+  passkeyButtons(
+    '[data-sign-in]',
+    async () => {
+      await me.signIn();
+      board.send().catch(() => {});
+    },
+    () => `Welcome back${me.name() ? `, ${me.name()}` : ''}.${now().stars ? ` You have ${inStars(now().stars)}.` : ''}`,
+  );
   won.querySelector('[data-won-share]').addEventListener('click', sharePainting);
   $('[data-standing-share]').addEventListener('click', shareTitle);
 
@@ -767,9 +811,10 @@ export function mountGame(root, mixer) {
   fillPicker();
   fillInvite();
   invite.hidden = false;
-  // Anything the server missed last time.
-  board.send().catch(() => {});
-  board.sync();
+  // Find out who this is, and send anything the server missed last time.
+  me.sync()
+    .then(() => board.send())
+    .catch(() => {});
 
   return {
     start,

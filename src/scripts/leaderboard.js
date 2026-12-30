@@ -1,6 +1,6 @@
-// The daily color's leaderboard, and the player who can be on it: a nickname, and a code that brings them back elsewhere.
-// The server side is in worker/index.js. Until someone picks a nickname, nothing about them leaves the browser.
-const STORE = 'getthought-player';
+// The daily color's leaderboard, where a player goes by a nickname. The server side is in worker/index.js.
+import { ask } from './player.js';
+
 const SITE_KEY = /(^|\.)(getthought\.com|g-251\.workers\.dev)$/.test(location.hostname) ? '0x4AAAAAAHJ9IxCfJ_NUSfCU' : '1x00000000000000000000AA'; // the second is Cloudflare's own for testing
 const CHECK = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
@@ -11,18 +11,6 @@ const clockTime = (ms) => {
   const two = (n) => String(n).padStart(2, '0');
   return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 };
-
-async function ask(action, body) {
-  let response, answer;
-  try {
-    response = await fetch(`/api/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    answer = await response.json();
-  } catch {
-    throw new Error('The leaderboard isn’t answering. Try again later.');
-  }
-  if (!response.ok) throw Object.assign(new Error(answer.error), { status: response.status });
-  return answer;
-}
 
 let loading = null;
 /** Cloudflare's check that a visitor is a person. Only loaded for someone who is picking a nickname. */
@@ -40,12 +28,12 @@ const loadCheck = () =>
   }));
 
 /**
- * game has { today(), progress(), take(progress), result(), early(), sent(), changed() }:
- *   result: today's match as the server wants it, or null. sent: called once it is on the board.
+ * me is the player, from player.js. game has { today(), result(), early(), sent(day) }:
+ *   result(again): today's match as the server wants it, or null if there is none or it has been sent. again: even if it has.
  *   early(): whether today's match was made before there was a board to send it to.
- *   take: adds progress from elsewhere to this browser's. changed: the player's name came or went.
+ *   sent: called once the match is on the board.
  */
-export function mountLeaderboard(dialog, game) {
+export function mountLeaderboard(dialog, me, game) {
   const $ = (s) => dialog.querySelector(s);
   const list = $('[data-board-rows]'),
     note = $('[data-board-note]'),
@@ -53,32 +41,13 @@ export function mountLeaderboard(dialog, game) {
     nameField = $('[data-join-name]'),
     joinButton = $('[data-join-send]'),
     formNote = $('[data-join-status]'),
-    restoreForm = $('[data-restore]'),
     playerNote = $('[data-player-status]'),
     tabs = [...dialog.querySelectorAll('[data-board-day]')];
-  let player = null; // { code, name }
   let token = '',
     widget = null,
     renaming = false,
     back = 0, // days before today
     turn = 0;
-
-  try {
-    player = JSON.parse(localStorage.getItem(STORE));
-  } catch {
-    // none, or none that can be read
-  }
-  function setPlayer(next) {
-    player = next;
-    try {
-      if (next) localStorage.setItem(STORE, JSON.stringify(next));
-      else localStorage.removeItem(STORE);
-    } catch {
-      // The code still shows on the page, to be written down.
-    }
-    showPlayer();
-    game.changed();
-  }
 
   // ---- The board -----------------------------------------------------------
   function drawRows({ rows, you, players, day }) {
@@ -111,7 +80,7 @@ export function mountLeaderboard(dialog, game) {
     list.replaceChildren();
     note.textContent = 'Getting the scores…';
     try {
-      const board = await ask('board', { day, code: player?.code });
+      const board = await ask('board', { day });
       if (mine === turn) drawRows(board);
     } catch (error) {
       if (mine === turn) note.textContent = error.message;
@@ -126,19 +95,18 @@ export function mountLeaderboard(dialog, game) {
 
   // ---- The player ----------------------------------------------------------
   function showPlayer() {
-    $('[data-player]').hidden = !player || renaming;
-    form.hidden = !!player && !renaming;
-    $('[data-restore-box]').hidden = !!player;
+    const name = me.name();
+    $('[data-player]').hidden = !name || renaming;
+    form.hidden = !!name && !renaming;
     $('[data-join-title]').textContent = renaming ? 'Change your nickname' : 'Put your name on the board';
     $('[data-join-about]').hidden = renaming;
     $('[data-join-cancel]').hidden = !renaming;
     joinButton.textContent = renaming ? 'Save' : 'Join';
-    if (!player) return;
-    $('[data-player-name]').textContent = player.name;
-    $('[data-player-code]').textContent = player.code;
+    $('[data-player-name]').textContent = name;
+    $('[data-player-about]').textContent = me.saved() ? 'Your progress is saved. Sign in on another device to carry on there.' : 'This browser remembers you. Save your progress to carry on in another one.';
   }
   async function startCheck() {
-    if (player || widget !== null || !dialog.open) return;
+    if (me.name() || widget !== null || !dialog.open) return;
     widget = 'loading';
     try {
       const turnstile = await loadCheck();
@@ -170,16 +138,15 @@ export function mountLeaderboard(dialog, game) {
     formNote.textContent = renaming ? '' : 'Joining…';
     try {
       if (renaming) {
-        const { name } = await ask('join', { name: nameField.value, code: player.code });
+        await me.join(nameField.value);
         renaming = false;
-        setPlayer({ ...player, name });
+        showPlayer();
       } else {
         await startCheck();
         await checked();
         if (!token) throw new Error('Still checking that you’re a person. Try again in a moment.');
-        const joined = await ask('join', { name: nameField.value, token, progress: game.progress() });
-        setPlayer(joined);
-        await send().catch(() => {});
+        await me.join(nameField.value, token);
+        await send(true).catch(() => {});
       }
       formNote.textContent = '';
       load().then(() => (list.querySelector('.mine') ?? dialog.firstElementChild).scrollIntoView({ block: 'center' }));
@@ -189,7 +156,7 @@ export function mountLeaderboard(dialog, game) {
     // Each check is good for one try.
     if (widget && widget !== 'loading') {
       token = '';
-      if (player) {
+      if (me.name()) {
         window.turnstile.remove(widget);
         widget = null;
       } else window.turnstile.reset(widget);
@@ -198,7 +165,7 @@ export function mountLeaderboard(dialog, game) {
   });
   $('[data-rename]').addEventListener('click', () => {
     renaming = true;
-    nameField.value = player.name;
+    nameField.value = me.name();
     showPlayer();
     nameField.focus();
   });
@@ -206,14 +173,6 @@ export function mountLeaderboard(dialog, game) {
     renaming = false;
     formNote.textContent = '';
     showPlayer();
-  });
-  $('[data-code-copy]').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(player.code);
-      playerNote.textContent = 'Copied. Keep it somewhere safe.';
-    } catch {
-      playerNote.textContent = 'Copying didn’t work here. Write the code down instead.';
-    }
   });
   const leaveButton = $('[data-leave-board]');
   const calmLeave = () => {
@@ -229,60 +188,32 @@ export function mountLeaderboard(dialog, game) {
     }
     calmLeave();
     try {
-      await ask('leave', { code: player.code });
-      setPlayer(null);
-      formNote.textContent = 'Your player and scores are off the boards. Your stars are still in this browser.';
+      await me.leave();
+      formNote.textContent = 'Your player and scores are gone. Your stars are still in this browser.';
       load();
     } catch (error) {
-      if (error.status === 404) setPlayer(null);
-      else playerNote.textContent = error.message;
-    }
-  });
-  restoreForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const field = restoreForm.elements.code,
-      status = $('[data-restore-status]');
-    status.textContent = 'Looking…';
-    try {
-      const code = field.value.toUpperCase().replace(/[^A-Z0-9]/g, '').match(/.{1,4}/g)?.join('-') ?? '';
-      const { name, progress } = await ask('progress', { code, progress: game.progress() });
-      game.take(progress, true);
-      setPlayer({ code, name });
-      await send().catch(() => {});
-      field.value = status.textContent = '';
-      playerNote.textContent = `Welcome back, ${name}. Your stars and titles are here too.`;
-      load();
-    } catch (error) {
-      status.textContent = error.message;
+      playerNote.textContent = error.message;
     }
   });
 
   // ---- Keeping up ----------------------------------------------------------
   /** Send today's match, if there is one the board hasn't had. Resolves to the board, or null. */
-  async function send() {
-    const result = player && game.result();
+  async function send(again) {
+    const result = me.name() && game.result(again);
     if (!result) return null;
-    const board = await ask('score', { code: player.code, ...result });
+    const board = await ask('score', result);
     game.sent(result.day);
     return board;
-  }
-  /** Save the player's progress, and pick up any made in another browser. */
-  async function sync() {
-    if (!player) return;
-    try {
-      const { name, progress } = await ask('progress', { code: player.code, progress: game.progress() });
-      game.take(progress);
-      if (name !== player.name) setPlayer({ ...player, name });
-    } catch (error) {
-      if (error.status === 404) setPlayer(null); // deleted from another browser
-    }
   }
 
   showPlayer();
   return {
-    player: () => player,
     send,
-    sync,
+    /** The player changed. */
+    refresh() {
+      showPlayer();
+      if (dialog.open) load();
+    },
     /** Open on today's board, or at the player's part of it. */
     open(atPlayer) {
       back = 0;
@@ -292,7 +223,7 @@ export function mountLeaderboard(dialog, game) {
       const ready = load();
       // Once the rows are in, or they would push it back down.
       if (!atPlayer) return;
-      if (!player) nameField.focus({ preventScroll: true });
+      if (!me.name()) nameField.focus({ preventScroll: true });
       ready.then(() => $('[data-player-part]').scrollIntoView({ block: 'start' }));
     },
   };

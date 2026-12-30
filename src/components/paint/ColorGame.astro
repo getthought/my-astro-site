@@ -45,7 +45,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
 </section>
 
 <!-- Floods the board with the color that was just matched. -->
-<section class="award" aria-label="Your match" data-ui data-game-award hidden>
+<section class="award" aria-label="Your match" data-answers data-ui data-game-award hidden>
   <div class="award-card">
     <div role="status">
       <strong>It’s a match!</strong>
@@ -57,7 +57,9 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       <button type="button" class="main" data-award-main></button>
       <button type="button" data-award-share></button>
       <button type="button" data-award-again hidden>Try for three stars</button>
+      <button type="button" data-save-progress hidden>Save my progress</button>
     </div>
+    <p role="status" data-answer></p>
     <button type="button" class="dismiss" aria-label="Back to the board" title="Back to the board" data-award-close>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
     </button>
@@ -65,7 +67,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
 </section>
 
 <!-- On the bare board, until the visitor picks up some paint. -->
-<section class="invite" aria-labelledby="game-invite" data-ui data-game-invite hidden>
+<section class="invite" aria-labelledby="game-invite" data-answers data-ui data-game-invite hidden>
   <button type="button" class="sample" tabindex="-1" aria-hidden="true" data-play>
     <img src={sample.thumb} alt="" />
     <img src={sample.thumb} alt="" />
@@ -78,7 +80,9 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       <button type="button" class="main" data-play data-invite-pick>Pick a painting</button>
       <button type="button" data-match-one data-invite-one hidden>Match a single color</button>
       <button type="button" class="today" data-daily data-invite-daily><i data-daily-swatch></i>Today’s color</button>
+      <button type="button" class="quiet" data-sign-in hidden>Played before? Sign in</button>
     </div>
+    <p role="status" data-answer></p>
   </div>
   <button type="button" class="dismiss" aria-label="Close" title="Close" data-invite-close>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
@@ -90,7 +94,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     <h2 id="game-picker">Color games</h2>
     <button type="button" data-close>Close</button>
   </div>
-  <section class="standing" aria-labelledby="game-standing" data-standing>
+  <section class="standing" aria-labelledby="game-standing" data-answers data-standing>
     <div>
       <h3 id="game-standing" data-standing-title></h3>
       <p data-standing-next></p>
@@ -104,7 +108,12 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       <div><dt>Daily streak</dt><dd data-total-streak></dd></div>
     </dl>
     <p class="saved" data-standing-saved></p>
-    <button type="button" class="quiet" data-standing-code></button>
+    <div class="keep">
+      <button type="button" class="main" data-save-progress hidden>Save my progress</button>
+      <button type="button" class="quiet" data-sign-in hidden>Played before? Sign in</button>
+    </div>
+    <p role="status" data-answer></p>
+    <p class="how" data-standing-how hidden>Saving and signing in use Face ID, your fingerprint or your screen lock. No password or email.</p>
   </section>
   <button type="button" class="daily" data-daily>
     <i data-daily-swatch></i>
@@ -192,10 +201,10 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   </template>
   <p role="status" data-board-note></p>
   <p class="rules">Most stars first, then fewest tries, then fastest. If it’s still a tie, whoever got there first.</p>
-  <section class="you" data-player-part>
+  <section class="you" data-answers data-player-part>
     <form data-join>
       <h3 data-join-title></h3>
-      <p data-join-about>No account or email. You get a code that brings your name, stars and titles back in any browser.</p>
+      <p data-join-about>No account, password or email. This browser will remember you.</p>
       <div class="field">
         <label for="board-name">Nickname</label>
         <input id="board-name" name="nickname" type="text" minlength="2" maxlength="16" autocomplete="nickname" spellcheck="false" required data-join-name />
@@ -205,28 +214,19 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       <div data-check></div>
       <p role="status" data-join-status></p>
     </form>
-    <details data-restore-box>
-      <summary>I have a code</summary>
-      <form data-restore>
-        <div class="field">
-          <label for="board-code">Your code</label>
-          <input id="board-code" name="code" type="text" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKMN-PQRS" required />
-          <button type="submit" class="main">Bring it back</button>
-        </div>
-        <p role="status" data-restore-status></p>
-      </form>
-    </details>
     <div data-player hidden>
       <h3>You play as <span data-player-name></span></h3>
-      <p>Your code brings your name, stars and titles back in any browser. Write it down, and keep it to yourself: anyone with it can play as you.</p>
-      <p class="code"><strong data-player-code></strong><button type="button" class="main" data-code-copy>Copy code</button></p>
+      <p data-player-about></p>
+      <button type="button" class="main" data-save-progress hidden>Save my progress</button>
       <div class="player-actions">
         <button type="button" data-rename>Change nickname</button>
         <button type="button" data-leave-board>Delete my player</button>
       </div>
       <p role="status" data-player-status></p>
     </div>
-    <p class="kept">We keep your nickname, scores and stars, and nothing else about you. Cloudflare checks that new players are people.</p>
+    <button type="button" class="quiet" data-sign-in hidden>Played before? Sign in</button>
+    <p role="status" data-answer></p>
+    <p class="kept">We keep your nickname, scores and stars, and a cookie that remembers you here. Saving uses Face ID, your fingerprint or your screen lock, and none of those leave your device. Cloudflare checks that new players are people.</p>
   </section>
 </dialog>
 
@@ -816,9 +816,32 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     text-decoration-thickness: 2px;
     text-underline-offset: 3px;
   }
-  .standing .quiet {
-    justify-self: start;
-    margin-top: -12px;
+  .keep,
+  .how,
+  .standing [data-answer] {
+    grid-column: 1 / -1;
+  }
+  .invite .quiet {
+    padding: 0 4px;
+    background: none;
+  }
+  .you [data-save-progress] {
+    margin-top: 12px;
+  }
+  .keep {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+  }
+  .quiet[hidden],
+  .how[hidden],
+  .keep [hidden],
+  [data-answer]:empty {
+    display: none;
+  }
+  .how {
+    color: var(--color-muted);
+    font-size: 0.9375rem;
   }
 
   /* ---- The leaderboard ---- */
@@ -934,22 +957,6 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   }
   .you .main:disabled {
     opacity: 0.6;
-  }
-  .you summary {
-    padding: 10px 0;
-    cursor: pointer;
-  }
-  .code {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    margin-top: 10px;
-  }
-  .code strong {
-    font-size: 1.25rem;
-    letter-spacing: 0.04em;
-    user-select: all;
   }
   .player-actions {
     display: flex;

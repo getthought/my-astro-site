@@ -16,6 +16,6 @@
   // Requests a minute from one address.
   "ratelimits": [
     { "name": "LIMIT", "namespace_id": "4401", "simple": { "limit": 60, "period": 60 } },
-    { "name": "LIMIT_JOIN", "namespace_id": "4402", "simple": { "limit": 6, "period": 60 } }
+    { "name": "LIMIT_JOIN", "namespace_id": "4402", "simple": { "limit": 12, "period": 60 } }
   ]
 }
