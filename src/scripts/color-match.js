@@ -1,5 +1,7 @@
 // Picking a color to match: from a picture on the page, the visitor's own picture, or at random.
 // Pictures are opened in the browser and never uploaded.
+import { paintSurface } from './paint-surface.js';
+
 const LONGEST = 1000; // pictures are shrunk to this many pixels on their longer side
 
 /** onPick(rgb, done) runs as the visitor points at colors; done is true once they let go. */
@@ -10,6 +12,7 @@ export function mountPicker(root, picture, onPick) {
     file = $('[data-file]'),
     note = $('[data-picture-note]');
   const context = canvas.getContext('2d', { willReadFrequently: true });
+  paintSurface(canvas);
   let spot = null,
     started = false,
     choice = 0;

@@ -35,7 +35,9 @@ const artists = await setupsForToy();
 const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
 ---
 
-<div class="paint" data-wet-paint>
+{/* A pencil or a long press on an iPad would otherwise select the whole toy and turn it blue.
+    Safari needs its own name for user-select, and the build drops it from stylesheets, so it is set here. */}
+<div class="paint" style="-webkit-user-select: none; user-select: none" data-wet-paint>
   <script is:inline type="application/json" data-setups set:html={setups} />
   <canvas role="img" aria-label="Paper to paint on. Drag to paint."></canvas>
   <HeldTool />
@@ -43,8 +45,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     <img alt="" />
     <figcaption></figcaption>
   </figure>
-  {/* Safari needs its own name for user-select, and the build drops it from stylesheets, so it is set here. */}
-  <div class="dock" style="-webkit-user-select: none">
+  <div class="dock">
     <p class="hint" data-hint>Drag to paint, or pick a drawing to color in.</p>
     <div class="panel drawings" id="paint-drawings" role="group" aria-label="Drawings to color in" data-drawings hidden>
       <div class="own">
@@ -283,7 +284,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       </div>
     </div>
   </div>
-  <div class="tints" style="-webkit-user-select: none" role="group" data-tints hidden></div>
+  <div class="tints" role="group" data-tints hidden></div>
   <dialog aria-label="Your finished painting" data-finished>
     <img alt="" data-picture />
     <div class="show-off">
@@ -359,7 +360,6 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     align-items: center;
     gap: 16px;
     pointer-events: none;
-    user-select: none; /* dragging along the tints would select the button labels */
   }
   .hint {
     padding: 6px 14px;
@@ -1165,7 +1165,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
   .about-tip a[hidden] {
     display: none;
   }
-  .bodies[hidden] {
+  .chips[hidden] {
     display: none;
   }
   .bodies .note {
