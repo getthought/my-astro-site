@@ -17,7 +17,7 @@ const { pieces } = Astro.props;
 <ul class="folders">
   {
     pieces.map(({ id, collection, data }) => (
-      <li>
+      <li class:list={{ 'coming-soon': data.status === 'coming-soon' }}>
         <a href={`/${collection}/${id}/`} class="folder">
           <div class="tab">
             {data.catalog && <span class="number"><span class="sr-only">Catalog number </span>{data.catalog}</span>}
@@ -75,6 +75,11 @@ const { pieces } = Astro.props;
   li {
     padding-top: var(--tab-height);
     margin-bottom: 3rem;
+  }
+  /* Gray until the project opens, then manila like the rest. */
+  .coming-soon {
+    --stock: #c6c8c7;
+    --stock-edge: #8d9190;
   }
   .folder {
     position: relative;
