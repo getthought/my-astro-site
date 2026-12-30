@@ -15,7 +15,7 @@ const piece = ({ image }: SchemaContext) =>
     // Position in the home page stream, lowest first.
     order: z.number().default(50),
     // Name of a playable demo to run at the top of the page.
-    demo: z.enum(['wet-paint', 'paint-mixer']).optional(),
+    demo: z.enum(['wet-paint', 'paint-mixer', 'brush-explorer']).optional(),
     // Has its own full-screen page in src/pages, with these notes at /notes underneath it.
     fullscreen: z.boolean().default(false),
     // What a playable experiment is, for search engines.

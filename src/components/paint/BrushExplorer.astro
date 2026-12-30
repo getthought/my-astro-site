@@ -1,0 +1,590 @@
+---
+// The brush explorer: a rack of brushes, a sheet to try them on, and notes on what each one is for.
+import Artwork from './Artwork.astro';
+import BrushArt from './BrushArt.astro';
+import HeldTool from './HeldTool.astro';
+import { BRUSHES, linked } from '../../lib/brushes';
+import { BRUSHES as BUILT, SIZES } from '../../scripts/brushes.js';
+import { PAINTS } from '../../scripts/paints.js';
+
+const hexes = Object.fromEntries(PAINTS);
+const COLORS = ['Ivory black', 'Cobalt blue', 'Cerulean blue', 'Sap green', 'Cadmium yellow', 'Orange', 'Cadmium red', 'Pink', 'Titanium white'];
+const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: boolean }>;
+---
+
+<div class="explorer" data-brush-explorer>
+  <div class="sheet" data-sheet>
+    <canvas role="img" aria-label="Practice sheet. Drag to paint, or use the stroke buttons." data-canvas></canvas>
+    <HeldTool />
+    <div class="labels" aria-hidden="true" data-labels hidden>
+      {BRUSHES.map(({ name }) => <span>{name}</span>)}
+    </div>
+    <div class="foot">
+      <label class="dial" title="Turn the brush" data-dial hidden>
+        <input type="range" min="0" max="175" step="5" value="45" autocomplete="off" aria-label="Angle of the brush" data-angle />
+        <i></i>
+        <b data-degrees>45°</b>
+      </label>
+      <p class="say" role="status" data-say>Drag to paint.</p>
+      <button class="fresh" type="button" data-clear hidden>Clear the page</button>
+    </div>
+  </div>
+
+  <div class="controls" role="group" aria-label="Brush settings" style="-webkit-user-select: none">
+    <fieldset class="colors">
+      <legend>Paint color</legend>
+      {
+        COLORS.map((name) => (
+          <label title={name}>
+            <input type="radio" autocomplete="off" name="brush-color" value={hexes[name]} aria-label={name} />
+            <i style={`background:${hexes[name]}`} />
+          </label>
+        ))
+      }
+      <label class="clean" title="No paint: a clean brush blends what is on the paper">
+        <input type="radio" autocomplete="off" name="brush-color" value="" aria-label="No paint. A clean brush blends what is on the paper" />
+        <span>Clean brush</span>
+      </label>
+    </fieldset>
+    <label class="press">
+      <span>Press</span>
+      <input type="range" min="10" max="100" value="75" autocomplete="off" aria-label="How hard you press" data-press />
+    </label>
+    <fieldset class="seg">
+      <legend>Brush size</legend>
+      {Object.keys(SIZES).map((name) => (
+        <label>
+          <input type="radio" autocomplete="off" name="brush-size" value={name} aria-label={name} checked={name === 'medium'} />
+          <span>{name[0].toUpperCase()}</span>
+        </label>
+      ))}
+    </fieldset>
+    <fieldset class="seg" data-ways>
+      <legend>How the brush turns</legend>
+      {[['hold', 'Hold angle'], ['turn', 'Turn it'], ['pen', 'I have a pen']].map(([value, words]) => (
+        <label>
+          <input type="radio" autocomplete="off" name="brush-way" value={value} checked={value === 'hold'} />
+          <span>{words}</span>
+        </label>
+      ))}
+    </fieldset>
+    <fieldset class="seg">
+      <legend>Paint thickness</legend>
+      {[['thick', 'Thick paint'], ['thin', 'Thin']].map(([value, words]) => (
+        <label>
+          <input type="radio" autocomplete="off" name="brush-paint" value={value} checked={value === 'thick'} />
+          <span>{words}</span>
+        </label>
+      ))}
+    </fieldset>
+    <div class="actions">
+      <button type="button" data-undo disabled>Undo</button>
+      <button type="button" class="main" data-compare>Compare all</button>
+    </div>
+  </div>
+
+  <fieldset class="rack" data-rack>
+    <legend>Pick up a brush</legend>
+    {
+      BRUSHES.map(({ id, name }, i) => (
+        <label style={`--paint:${hexes[built[id].color]}`} data-flat={built[id].flat} data-watery={built[id].watery}>
+          <input type="radio" autocomplete="off" name="brush" value={id} checked={i === 0} data-color={hexes[built[id].color]} />
+          <BrushArt id={id} />
+          <span>{name}</span>
+        </label>
+      ))
+    }
+  </fieldset>
+
+  <div class="notes-side" data-notes>
+    {
+      BRUSHES.map(({ id, name, shape, uses, moves, artists, picture }, i) => (
+        <section aria-labelledby={`brush-${id}`} data-note={id} hidden={i > 0}>
+          <h2 id={`brush-${id}`}>{name.endsWith('brush') ? name : `${name} brush`}</h2>
+          <p>{shape}</p>
+          <h3>Watch a stroke, then try it</h3>
+          <ul class="moves">
+            {moves.map((move) => (
+              <li>
+                <button type="button" data-move={move.id} data-tip={move.tip}>
+                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1l8 5-8 5z" fill="currentColor" /></svg>
+                  <span><strong>{move.name}</strong> {move.tip}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <h3>Good for</h3>
+          <ul class="uses">{uses.map((use) => <li>{use}</li>)}</ul>
+          <h3>Who used it</h3>
+          {artists.map(({ who, text }) => (
+            <p>
+              <strong>{who}.</strong> <Fragment set:html={linked(text)} />
+            </p>
+          ))}
+          {picture && <Artwork {...picture} sizes="(min-width: 64rem) 21rem, 90vw" />}
+        </section>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  import { mountBrushes } from '../../scripts/brush-explorer.js';
+  document.querySelectorAll('[data-brush-explorer]').forEach(mountBrushes);
+</script>
+
+<style>
+  .explorer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-block: 1px solid var(--color-line);
+  }
+  .sheet {
+    position: relative;
+    height: 54svh;
+    min-height: 19rem;
+    overflow: hidden;
+    background: #f7f5ef;
+  }
+  .sheet > canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  canvas:has(+ :global(.held.by-mouse)) {
+    cursor: none;
+  }
+  /* Words in the middle, the button always in the same corner. */
+  .foot {
+    position: absolute;
+    inset: auto 12px 12px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 10px;
+    align-items: end;
+    pointer-events: none;
+  }
+  /* The bar on the dial is the edge of the brush. Drag it round to turn the brush. */
+  .dial {
+    position: relative;
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: start;
+    display: grid;
+    width: 76px;
+    height: 76px;
+    place-items: center;
+    border: 1px solid var(--color-line);
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.94);
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+  .dial[hidden] {
+    display: none;
+  }
+  .dial:active {
+    cursor: grabbing;
+  }
+  .dial input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .dial i {
+    position: absolute;
+    inset: 0;
+    rotate: var(--turn, -45deg);
+  }
+  .dial i::before {
+    position: absolute;
+    inset: calc(50% - 4px) 7px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--color-ink) 22%, transparent 22% 78%, var(--color-ink) 78%);
+    content: '';
+  }
+  .dial b {
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .dial:has(:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .fresh {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+    height: 42px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+  .fresh[hidden] {
+    display: none;
+  }
+  @media (hover: hover) {
+    .fresh:hover {
+      background: var(--color-orange);
+      color: var(--color-ink);
+    }
+  }
+  @media (max-width: 47.99rem) {
+    .foot {
+      inset: 12px;
+      grid-template: auto 1fr / auto 1fr;
+    }
+    .foot .dial,
+    .foot .fresh {
+      grid-row: 2;
+    }
+    .foot .fresh {
+      grid-column: 2;
+    }
+    .foot .say {
+      grid-column: 1 / -1;
+    }
+    [data-ways] {
+      order: -1;
+    }
+  }
+  .say {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: center;
+    padding: 5px 12px;
+    border-radius: 8px;
+    background: rgb(255 255 255 / 0.92);
+    text-align: center;
+    transition: opacity 0.3s;
+  }
+  .say:global(.gone) {
+    opacity: 0;
+  }
+  .labels {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .labels[hidden] {
+    display: none;
+  }
+  .labels span {
+    position: absolute;
+    font-size: 0.8125rem;
+    line-height: 1.1;
+    text-align: center;
+    translate: -50% 0;
+  }
+
+  fieldset {
+    min-width: 0;
+  }
+  legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--color-line);
+    background: #fff;
+    font-size: 0.9375rem;
+    user-select: none;
+  }
+  .controls fieldset {
+    position: relative;
+    display: flex;
+  }
+  .controls fieldset[hidden] {
+    display: none;
+  }
+  .controls label {
+    position: relative;
+    cursor: pointer;
+  }
+  .controls input[type='radio'],
+  .rack input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .colors {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .colors i {
+    display: block;
+    width: 26px;
+    height: 26px;
+    margin: 6px 4px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.2);
+  }
+  .colors :checked + i {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  .colors span,
+  .seg span {
+    display: grid;
+    min-width: 38px;
+    height: 38px;
+    padding: 0 11px;
+    place-items: center;
+    white-space: nowrap;
+  }
+  .colors span {
+    margin-left: 4px;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+  }
+  .seg {
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+  }
+  .seg label:hover span,
+  .clean:hover span {
+    background: #f0f0ed;
+  }
+  .seg label:first-of-type span {
+    border-radius: 7px 0 0 7px;
+  }
+  .seg label:last-of-type span {
+    border-radius: 0 7px 7px 0;
+  }
+  .seg :checked + span,
+  .clean :checked + span {
+    background: var(--color-ink) !important;
+    color: var(--color-paper);
+  }
+  .controls :focus-visible + i,
+  .controls :focus-visible + span,
+  .rack :focus-visible ~ span {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .press {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 38px;
+  }
+  .press input {
+    width: 120px;
+    accent-color: var(--color-ink);
+  }
+  .actions {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .actions button {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+  .actions button:hover {
+    background: #f0f0ed;
+  }
+  .actions button:disabled {
+    color: #9b9b9f;
+    background: none;
+  }
+  .actions .main {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .actions .main:hover {
+    background: var(--color-orange);
+    color: var(--color-ink);
+  }
+
+  .rack {
+    position: relative;
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 0 8px;
+    background: #2b2c31;
+    color: var(--color-paper);
+    scrollbar-width: none;
+  }
+  .rack label {
+    position: relative;
+    display: grid;
+    flex: 1 0 104px;
+    height: 164px;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .rack :global(svg) {
+    display: block;
+    width: 100%;
+    max-width: 108px;
+    height: 190px;
+    margin: 0 auto;
+    translate: 0 22px;
+    transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .rack label:hover :global(svg) {
+    translate: 0 14px;
+  }
+  .rack :checked ~ :global(svg) {
+    translate: 0 0;
+  }
+  .rack span {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 6px 2px 9px;
+    background: #2b2c31;
+    font-size: 0.875rem;
+    line-height: 1.1;
+    text-align: center;
+  }
+  .rack :checked ~ span {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rack :global(svg) {
+      transition: none;
+    }
+  }
+
+  .notes-side {
+    padding: 1.5rem 1.5rem 2.5rem;
+    background: var(--color-paper);
+    line-height: 1.5;
+  }
+  .notes-side h2 {
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+  .notes-side h3 {
+    margin: 1.4rem 0 0.4rem;
+    font-weight: 650;
+  }
+  .notes-side p {
+    margin-top: 0.5rem;
+  }
+  .notes-side strong {
+    font-weight: 650;
+  }
+  .notes-side :global(a) {
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  .moves button {
+    display: grid;
+    grid-template-columns: 12px 1fr;
+    gap: 12px;
+    align-items: start;
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    background: #fff;
+    text-align: left;
+  }
+  .moves button:hover,
+  .moves button[aria-pressed='true'] {
+    border-color: var(--color-ink);
+  }
+  .moves svg {
+    width: 12px;
+    height: 12px;
+    margin-top: 6px;
+  }
+  .moves strong {
+    display: block;
+  }
+  .moves li + li {
+    margin-top: 6px;
+  }
+  .uses {
+    padding-left: 1.1em;
+    list-style: disc;
+  }
+  .notes-side :global(.artwork) {
+    margin-top: 1.25rem;
+  }
+  .notes-side :global(.artwork img) {
+    width: 100%;
+    height: auto;
+  }
+  .notes-side :global(figcaption) {
+    margin-top: 0.5rem;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 63.99rem) {
+    .rack {
+      order: 1;
+    }
+    .controls {
+      order: 2;
+    }
+    .notes-side {
+      order: 3;
+    }
+    .actions {
+      margin-left: 0;
+    }
+  }
+  /* On a computer it all fits one screen, and only the notes scroll. */
+  @media (min-width: 64rem) {
+    .explorer {
+      grid-template: 'sheet notes' minmax(0, 1fr) 'controls notes' auto 'rack rack' auto / minmax(0, 1fr) 23rem;
+      height: calc(100svh - 5.75rem);
+      min-height: 41rem;
+      max-height: 66rem;
+    }
+    .sheet {
+      grid-area: sheet;
+      height: auto;
+    }
+    .controls {
+      grid-area: controls;
+    }
+    .rack {
+      grid-area: rack;
+      justify-content: safe center;
+    }
+    .rack label {
+      max-width: 124px;
+    }
+    .notes-side {
+      grid-area: notes;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-left: 1px solid var(--color-line);
+    }
+  }
+</style>
