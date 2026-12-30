@@ -306,8 +306,8 @@ export function mountBrushes(root) {
     if (e.button || hand) return;
     const pen = e.pointerType === 'pen';
     if (pen) meetPen();
-    // With a pen in use, a resting palm shouldn't paint.
-    else if (e.pointerType === 'touch' && penSeen && wayToTurn() === 'pen') return;
+    // With a pen in use, a resting palm shouldn't paint, unless the visitor chose to turn the brush by finger.
+    else if (e.pointerType === 'touch' && penSeen && wayToTurn() !== 'turn') return;
     canvas.setPointerCapture(e.pointerId);
     stopShow();
     labels.hidden = true;
