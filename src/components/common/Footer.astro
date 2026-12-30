@@ -4,5 +4,8 @@ import EmailMe from './EmailMe.astro';
 
 <footer class="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-6 py-8 text-sm text-muted">
   <p>© {new Date().getFullYear()} getthought</p>
-  <EmailMe look="link" />
+  <div class="flex flex-wrap items-center gap-x-8 gap-y-2">
+    <a href="/privacy/" class="py-2.5 underline decoration-orange decoration-2 underline-offset-[0.2em]">Privacy</a>
+    <EmailMe look="link" />
+  </div>
 </footer>

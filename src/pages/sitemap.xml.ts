@@ -9,6 +9,7 @@ export const GET: APIRoute = async ({ site }) => {
   const paths = [
     '/',
     '/about/',
+    '/privacy/',
     '/experiments/',
     ...experiments.filter(({ data }) => data.status !== 'coming-soon').flatMap(({ id, data }) =>
       data.fullscreen ? [`/experiments/${id}/`, `/experiments/${id}/notes/`] : [`/experiments/${id}/`],
