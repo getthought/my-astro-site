@@ -1,4 +1,4 @@
-// The site's only server code: the daily color leaderboard, and a copy of each player's progress.
+// The site's only server code: the daily color leaderboard, a copy of each player's progress, and the paintings they save.
 // Everything else is static files. A cookie remembers the player, and a passkey brings them back in another browser.
 // A nickname is only needed for the leaderboard. No email and no addresses are kept.
 import { DAILY, MATCHES } from '../src/lib/matches.ts';
@@ -7,10 +7,11 @@ import { MOST, mergeProgress } from '../src/scripts/mixer-titles.js';
 import { TUBES, compare, fromCode } from '../src/scripts/pigment.js';
 import { HOUSE_UNTIL, housePlayers } from './house.js';
 import { checkName } from './names.js';
+import * as paintings from './paintings.js';
 import { save, saveOptions, signIn, signInOptions } from './passkeys.js';
 
 const SHOWN = 25; // rows on the board
-const LARGEST = 40000; // characters in a request
+const LARGEST = 60000; // characters in a request, leaving out a painting
 const COOKIE = '__Secure-getthought-player';
 const REMEMBERED = 400 * 86400; // seconds, the longest a browser keeps a cookie. Every visit starts it again.
 
@@ -67,6 +68,16 @@ async function newPlayer(site, progress) {
   return player;
 }
 const busy = () => new Problem('That’s a lot of tries. Wait a minute and try again.', 429);
+/** The check that a visitor is a person, from the token their browser was given. */
+async function needPerson({ env, ip }, token) {
+  const secret = await env.DB.prepare("SELECT value FROM settings WHERE name = 'turnstile_secret'").first('value');
+  const answer = await fetch(env.VERIFY_URL ?? 'https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ secret, response: String(token ?? ''), remoteip: ip }),
+  }).then((r) => r.json());
+  if (!answer.success) throw new Problem('The check that you’re a person didn’t go through. Try again.', 403);
+}
 async function limitNew({ env, ip }) {
   if (!(await env.LIMIT_JOIN.limit({ key: ip })).success) throw busy();
 }
@@ -78,7 +89,7 @@ async function mergeInto({ env }, player, progress) {
   return { player: { name: player.name, saved: !!player.saved }, progress: merged };
 }
 const forget = ({ env }, id) =>
-  env.DB.batch(['scores', 'sessions', 'passkeys'].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE player = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)));
+  env.DB.batch(['scores', 'paintings', 'sessions', 'passkeys'].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE player = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)));
 
 /** Keep only what progress is made of, so nothing else can be stored. */
 function cleanProgress(given) {
@@ -146,19 +157,13 @@ const actions = {
 
   /** A nickname for the leaderboard, or a new one. */
   async join(site, { name, token, progress }) {
-    const { env, ip } = site;
+    const { env } = site;
     const checked = checkName(name);
     if (checked.error) throw new Problem(checked.error);
     let player = await whoIs(site);
     if (!player?.name) {
       await limitNew(site);
-      const secret = await env.DB.prepare("SELECT value FROM settings WHERE name = 'turnstile_secret'").first('value');
-      const answer = await fetch(env.VERIFY_URL ?? 'https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ secret, response: String(token ?? ''), remoteip: ip }),
-      }).then((r) => r.json());
-      if (!answer.success) throw new Problem('The check that you’re a person didn’t go through. Try again.', 403);
+      await needPerson(site, token);
     }
     player ??= await newPlayer(site, progress);
     await env.DB.prepare('UPDATE players SET name = ?, name_key = ? WHERE id = ?')
@@ -206,11 +211,44 @@ const actions = {
     const before = await whoIs(site);
     if (before?.id !== id) {
       await startSession(site, id);
-      // This browser's own unnamed player has nothing the other won't have in a moment.
+      if (before && !before.saved) await paintings.handOver(site, before.id, id);
+      // With that, this browser's own unnamed player has nothing the other won't have in a moment.
       if (before && !before.name && !before.saved) await forget(site, before.id);
     }
     const player = await site.env.DB.prepare('SELECT id, name, progress, 1 AS saved FROM players WHERE id = ?').bind(id).first();
     return mergeInto(site, player, progress);
+  },
+
+  /** What someone has saved from Wet paint. check: the first one takes a check that they're a person. */
+  async paintings(site) {
+    const player = await whoIs(site);
+    if (!player) return { player: null, paintings: [], most: paintings.MOST, check: true };
+    setCookie(site, site.secret);
+    const saved = await paintings.list(site, player.id);
+    return { player: { name: player.name, saved: !!player.saved }, paintings: saved, most: paintings.MOST, check: !saved.length };
+  },
+  /** Comes as a line about the painting, then the painting. */
+  async paint(site, { token, ...given }, data) {
+    const label = paintings.cleanLabel(given);
+    if (!label || !data) throw new Problem('That painting couldn’t be read.');
+    if (!(await site.env.LIMIT_JOIN.limit({ key: site.ip })).success) throw busy();
+    let player = await whoIs(site);
+    if (!player || !(await paintings.list(site, player.id)).length) await needPerson(site, token);
+    player ??= await newPlayer(site);
+    const { id, problem } = await paintings.store(site, player.id, label, data);
+    if (problem === 'full') throw new Problem(`You have ${paintings.MOST} saved paintings, which is as many as fit. Delete one to make room.`, 409);
+    if (problem) throw new Problem('There’s no room for more paintings at the moment. Yours is still here, so you can finish it and save the picture.', 507);
+    return { id, player: { name: player.name, saved: !!player.saved }, paintings: await paintings.list(site, player.id) };
+  },
+  async openpainting(site, { id }) {
+    const data = await paintings.open(site, (await needPlayer(site)).id, id);
+    if (!data) throw new Problem('That painting isn’t there any more.', 404);
+    return new Response(data, { headers: { ...Object.fromEntries(site.headers), 'content-type': 'application/json' } });
+  },
+  async droppainting(site, { id }) {
+    const player = await needPlayer(site);
+    await paintings.remove(site, player.id, id);
+    return { paintings: await paintings.list(site, player.id) };
   },
 
   /** Take a player off every board and forget them, in every browser. */
@@ -236,20 +274,23 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'local'; // only for the limits, and never stored
       if (!(await env.LIMIT.limit({ key: ip })).success) throw busy();
       const text = await request.text();
-      if (text.length > LARGEST) throw new Problem('That’s too much to save.', 413);
+      // Only a painting has a second part, after the first line.
+      const [first, rest] = name === 'paint' && text.includes('\n') ? [text.slice(0, text.indexOf('\n')), text.slice(text.indexOf('\n') + 1)] : [text];
+      if (first.length > LARGEST || rest?.length > paintings.LARGEST) throw new Problem('That’s too much to save.', 413);
       let body;
       try {
-        body = JSON.parse(text);
+        body = JSON.parse(first);
       } catch {
         throw new Problem('That couldn’t be read.');
       }
       const place = /(^|\.)getthought\.com$/.test(url.hostname) ? 'live' : 'preview';
       const secret = new RegExp(`(?:^|; )${COOKIE}=([0-9a-f]{64})`).exec(request.headers.get('cookie') ?? '')?.[1];
-      return reply(await actions[name]({ env, place, ip, url, headers, secret }, body ?? {}));
+      const answer = await actions[name]({ env, place, ip, url, headers, secret }, body ?? {}, rest);
+      return answer instanceof Response ? answer : reply(answer);
     } catch (error) {
       if (error instanceof Problem) return reply({ error: error.message }, error.status);
       console.error(error);
-      return reply({ error: 'The leaderboard isn’t answering. Try again later.' }, 500);
+      return reply({ error: 'The site isn’t answering. Try again later.' }, 500);
     }
   },
 };

@@ -38,3 +38,15 @@ CREATE INDEX passkeys_player ON passkeys (player);
 CREATE TABLE challenges (id TEXT PRIMARY KEY, player TEXT NOT NULL, expires INTEGER NOT NULL) WITHOUT ROWID;
 -- Holds turnstile_secret, the bot check's private key.
 CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+-- Paintings saved from Wet paint. data is text only the browser reads (src/scripts/saved-format.js), size is its length.
+CREATE TABLE paintings (
+  id TEXT PRIMARY KEY,
+  player TEXT NOT NULL REFERENCES players (id),
+  title TEXT NOT NULL,
+  thumb TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  saved INTEGER NOT NULL,
+  data TEXT NOT NULL
+);
+CREATE INDEX paintings_player ON paintings (player, saved);
+CREATE INDEX paintings_size ON paintings (size);

@@ -23,7 +23,7 @@ export function zoomView({ root, canvas, room, busy, spot, changed, settled, dra
     calm = matchMedia('(prefers-reduced-motion: reduce)');
   // x and y are the point of the painting at the top left of the sheet.
   const view = { zoom: 1, x: 0, y: 0 };
-  const size = () => [root.clientWidth, root.clientHeight];
+  const size = () => [canvas.clientWidth, canvas.clientHeight];
   const limit = (zoom) => (zoom < 1.03 ? 1 : Math.min(MOST, zoom));
 
   /** Keep to the painting. Its top and bottom can be pulled clear of what covers them. */
