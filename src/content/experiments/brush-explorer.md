@@ -17,7 +17,7 @@ An art shop has a whole wall of brushes and very little to say what they're for.
 ## Things to try
 
 - **Press harder.** Pick up the round, set Press low, and paint a line. Then set it high and paint another. A pen that senses pressure works too.
-- **Turn it on its edge.** A flat brush is wide one way and thin the other. Hold it at 45° and paint a wave, and the line goes from broad to thin by itself. Choose Turn it to change the angle as you paint, or lean a pen.
+- **Turn it on its edge.** A flat brush is wide one way and thin the other. Thin edge and Slanted show the difference.
 - **Blend with nothing.** Put down two colors side by side, choose Clean brush, and drag it across the join.
 - **Run out of paint.** Paint one long line without lifting. The stiff brushes give out first and the rigger last.
 - **Compare all.** The same kind of stroke from all 12, side by side.

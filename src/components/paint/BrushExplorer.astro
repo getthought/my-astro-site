@@ -20,11 +20,6 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
       {BRUSHES.map(({ name }) => <span>{name}</span>)}
     </div>
     <div class="foot">
-      <label class="dial" title="Turn the brush" data-dial hidden>
-        <input type="range" min="0" max="175" step="5" value="45" autocomplete="off" aria-label="Angle of the brush" data-angle />
-        <i></i>
-        <b data-degrees>45°</b>
-      </label>
       <p class="say" role="status" data-say>Drag to paint.</p>
       <button class="fresh" type="button" data-clear hidden>Clear the page</button>
     </div>
@@ -59,11 +54,11 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
         </label>
       ))}
     </fieldset>
-    <fieldset class="seg" data-ways>
-      <legend>How the brush turns</legend>
-      {[['hold', 'Hold angle'], ['turn', 'Turn it'], ['pen', 'I have a pen']].map(([value, words]) => (
+    <fieldset class="seg" data-holds>
+      <legend>How you hold it</legend>
+      {[['broad', 'Broad side'], ['edge', 'Thin edge'], ['slant', 'Slanted']].map(([value, words]) => (
         <label>
-          <input type="radio" autocomplete="off" name="brush-way" value={value} checked={value === 'hold'} />
+          <input type="radio" autocomplete="off" name="brush-hold" value={value} checked={value === 'broad'} />
           <span>{words}</span>
         </label>
       ))}
@@ -165,59 +160,8 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     gap: 10px;
-    align-items: end;
+    align-items: center;
     pointer-events: none;
-  }
-  /* The bar on the dial is the edge of the brush. Drag it round to turn the brush. */
-  .dial {
-    position: relative;
-    grid-row: 1;
-    grid-column: 1;
-    justify-self: start;
-    display: grid;
-    width: 76px;
-    height: 76px;
-    place-items: center;
-    border: 1px solid var(--color-line);
-    border-radius: 50%;
-    background: rgb(255 255 255 / 0.94);
-    cursor: grab;
-    pointer-events: auto;
-    touch-action: none;
-    user-select: none;
-  }
-  .dial[hidden] {
-    display: none;
-  }
-  .dial:active {
-    cursor: grabbing;
-  }
-  .dial input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .dial i {
-    position: absolute;
-    inset: 0;
-    rotate: var(--turn, -45deg);
-  }
-  .dial i::before {
-    position: absolute;
-    inset: calc(50% - 4px) 7px;
-    border-radius: 4px;
-    background: linear-gradient(90deg, var(--color-ink) 22%, transparent 22% 78%, var(--color-ink) 78%);
-    content: '';
-  }
-  .dial b {
-    font-size: 0.8125rem;
-    font-weight: 500;
-  }
-  .dial:has(:focus-visible) {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 2px;
   }
   .fresh {
     grid-row: 1;
@@ -242,32 +186,26 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
   }
   @media (max-width: 47.99rem) {
     .foot {
-      inset: 12px;
-      grid-template: auto 1fr / auto 1fr;
+      grid-template-columns: 1fr auto;
     }
-    .foot .dial,
-    .foot .fresh {
-      grid-row: 2;
-    }
-    .foot .fresh {
+    .fresh {
       grid-column: 2;
-    }
-    .foot .say {
-      grid-column: 1 / -1;
-    }
-    [data-ways] {
-      order: -1;
     }
   }
   .say {
     grid-row: 1;
-    grid-column: 2;
+    grid-column: 1;
     justify-self: center;
     padding: 5px 12px;
     border-radius: 8px;
     background: rgb(255 255 255 / 0.92);
     text-align: center;
     transition: opacity 0.3s;
+  }
+  @media (min-width: 48rem) {
+    .say {
+      grid-column: 2;
+    }
   }
   .say:global(.gone) {
     opacity: 0;

@@ -36,17 +36,12 @@ export function mountBrushes(root) {
     ownColor = false, // whether the visitor chose the color, so it stays when the brush changes
     painted = false, // whether the visitor has painted on this sheet
     hand = null, // the stroke in progress
-    second = null, // a second finger, turning the brush
     show = null, // the strokes a brush is showing
     hover = null;
 
   const brush = () => BRUSHES[id];
   const radius = () => brush().half * SIZES[value('brush-size')];
-  /** Flat brushes stay at the angle they are held at. The dagger is shaped by pressure, so it follows the stroke. */
-  const turns = (which = id) => !!BRUSHES[which].flat && !BRUSHES[which].pointed;
-  let degrees = 45; // of the brush's edge: 0 is level, 90 is upright
-  const radians = () => (-degrees * Math.PI) / 180;
-  const hold = () => (turns() ? radians : 'broad');
+  const hold = () => (brush().flat ? value('brush-hold') : 'broad');
   const tell = (words) => {
     say.textContent = words;
     say.classList.toggle('gone', !words);
@@ -56,7 +51,7 @@ export function mountBrushes(root) {
   function drawTool({ x, y, which = id, hex, r = radius(), press = 1, axis, how = hold(), touch = false }) {
     const { tip, pointed, flat } = BRUSHES[which],
       p = pointed ? 0.25 + 0.75 * press : 1;
-    const resting = !flat ? [1, 0] : typeof how === 'function' ? [Math.cos(how()), Math.sin(how())] : how === 'slant' ? [Math.SQRT1_2, -Math.SQRT1_2] : how === 'edge' ? [0, 1] : [1, 0];
+    const resting = !flat ? [1, 0] : how === 'slant' ? [Math.SQRT1_2, -Math.SQRT1_2] : how === 'edge' ? [0, 1] : [1, 0];
     tool.show({ x, y, tip: { ...tip, wide: tip.wide * p, deep: tip.deep * p }, radius: r, color: hex || '#cbb48c', axis: axis ?? resting, touch });
   }
   function drawHover() {
@@ -64,110 +59,6 @@ export function mountBrushes(root) {
     if (hover) drawTool({ ...hover, hex: value('brush-color') });
     else tool.hide();
   }
-
-  function drawHand() {
-    const { x, y, axis } = hand.stroke.at;
-    drawTool({ x, y, hex: hand.hex, press: hand.p, axis: turns() ? null : axis, touch: hand.touch });
-  }
-
-  // ---- The angle of the brush ----
-  const dial = $('[data-dial]'),
-    angleInput = $('[data-angle]');
-  function turnTo(d) {
-    degrees = ((d % 180) + 180) % 180;
-    const shown = Math.round(degrees) % 180;
-    dial.style.setProperty('--turn', `${-degrees}deg`);
-    angleInput.value = shown;
-    $('[data-degrees]').textContent = `${shown}°`;
-    if (hand) drawHand();
-    else drawHover();
-  }
-  angleInput.addEventListener('input', () => {
-    stopShow();
-    turnTo(+angleInput.value);
-  });
-  let last = null; // where the dial is being dragged, in degrees
-  const onDial = (e) => {
-    const box = dial.getBoundingClientRect();
-    return (-Math.atan2(e.clientY - box.top - box.height / 2, e.clientX - box.left - box.width / 2) * 180) / Math.PI;
-  };
-  dial.addEventListener('pointerdown', (e) => {
-    dial.setPointerCapture(e.pointerId);
-    stopShow();
-    last = onDial(e);
-  });
-  dial.addEventListener('pointermove', (e) => {
-    if (last === null) return;
-    const now = onDial(e);
-    turnTo(degrees + ((((now - last) % 360) + 540) % 360) - 180);
-    last = now;
-  });
-  for (const type of ['pointerup', 'pointercancel']) dial.addEventListener(type, () => (last = null));
-  // Three ways to turn a flat brush: hold it at the dial's angle, turn it while painting, or lean a pen.
-  const coarse = matchMedia('(pointer: coarse)');
-  let penSeen = false;
-  const wayToTurn = () => (turns() ? value('brush-way') : 'hold');
-  const hint = () =>
-    ({
-      hold: 'Set the dial, then paint. The brush keeps that angle.',
-      turn: coarse.matches ? 'While you paint, slide a second finger around the first to turn the brush.' : 'While you paint, scroll or hold Q or E to turn the brush.',
-      pen: 'Lean your pen to turn the brush.',
-    })[wayToTurn()];
-  /** The brush's edge sits square to the way the pen leans. Returns false if the pen is upright or doesn't say. */
-  function lean(e) {
-    let high = e.altitudeAngle,
-      around = e.azimuthAngle;
-    if (high === undefined || (high === Math.PI / 2 && (e.tiltX || e.tiltY))) {
-      const tx = Math.tan((e.tiltX * Math.PI) / 180),
-        ty = Math.tan((e.tiltY * Math.PI) / 180);
-      high = Math.atan2(1, Math.hypot(tx, ty));
-      around = Math.atan2(ty, tx);
-    }
-    if (!(high < 1.4)) return false; // nearly upright, where the direction jumps about
-    const want = 90 - (around * 180) / Math.PI,
-      off = ((((want - degrees) % 180) + 270) % 180) - 90;
-    turnTo(degrees + off * 0.35);
-    return true;
-  }
-  /** A pen on the sheet turns its own setting on, the first time. */
-  function meetPen() {
-    if (penSeen) return;
-    penSeen = true;
-    if (turns()) check('brush-way', 'pen');
-  }
-  // Over the sheet, the scroll wheel turns the brush.
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      if (wayToTurn() !== 'turn' || e.ctrlKey || !sheet) return;
-      e.preventDefault();
-      if (show) return;
-      const by = e.deltaMode ? e.deltaY * 16 : e.deltaY;
-      turnTo(degrees + Math.max(-15, Math.min(15, by * 0.2)));
-    },
-    { passive: false },
-  );
-  // So do Q and E, for as long as they are held down.
-  let turning = 0;
-  const way = { KeyQ: 1, KeyE: -1 };
-  addEventListener('keydown', (e) => {
-    if (!way[e.code] || e.repeat || e.metaKey || e.ctrlKey || e.altKey || wayToTurn() !== 'turn' || show || !(hand || hover)) return;
-    const idle = !turning;
-    turning = way[e.code];
-    if (!idle) return;
-    let before = performance.now();
-    const step = (now) => {
-      if (!turning) return;
-      turnTo(degrees + turning * Math.max(0, now - before) * 0.13);
-      before = now;
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
-  addEventListener('keyup', (e) => {
-    if (way[e.code] === turning) turning = 0;
-  });
-  addEventListener('blur', () => (turning = 0));
 
   // ---- Drawing the sheet only when something changed ----
   let dirty = false;
@@ -200,12 +91,6 @@ export function mountBrushes(root) {
       clock = start + s.time;
       return { ...s, which, hex, start, r: BRUSHES[which].half * (s.size ?? 1) * scale, watery: s.watery ?? (which === id ? value('brush-paint') === 'thin' : !!BRUSHES[which].watery), t: 0, made: null };
     });
-    // The visitor's turn starts with the brush the example ended on, so the same stroke works for them.
-    const theirs = together ? null : list.findLast((s) => s.which === id && s.hex !== null);
-    if (theirs) {
-      const size = theirs.r / brush().half;
-      check('brush-size', Object.keys(SIZES).reduce((a, b) => (Math.abs(SIZES[b] - size) < Math.abs(SIZES[a] - size) ? b : a)));
-    }
     const mine = (show = { frame: 0 });
     fresh.hidden = false;
     const run = (s, now) => {
@@ -236,9 +121,6 @@ export function mountBrushes(root) {
       for (const s of list) run(s, now);
       sheet.show();
       const busy = list.findLast((s) => s.made && s.t < 1);
-      const shown = busy ?? (now >= last ? theirs : null),
-        axis = shown?.which === id && turns() && !together && shown.made.at.axis;
-      if (axis) turnTo((-Math.atan2(axis[1], axis[0]) * 180) / Math.PI);
       if (busy && !together) {
         const { x, y, axis } = busy.made.at;
         drawTool({ x, y, which: busy.which, hex: busy.hex, r: busy.r, press: busy.p, axis, how: busy.hold ?? 'broad' });
@@ -265,7 +147,7 @@ export function mountBrushes(root) {
     freshSheet();
     const [w, h] = sheet.size,
       m = Math.min(w / 2.05, h / 1.22);
-    play(MOVES[name](id), { at: (x, y) => [w / 2 + x * m, h / 2 + y * m], scale: Math.min(1.3, Math.max(0.42, m / 330)), done: () => !painted && tell(turns() ? `Your turn. ${hint()}` : 'Your turn. Drag to paint.') });
+    play(MOVES[name](id), { at: (x, y) => [w / 2 + x * m, h / 2 + y * m], scale: Math.min(1.3, Math.max(0.42, m / 330)), done: () => !painted && tell('Your turn. Drag to paint.') });
     $(`[data-note="${id}"] [data-move="${name}"]`)?.setAttribute('aria-pressed', 'true');
     tell(tip);
   }
@@ -306,7 +188,8 @@ export function mountBrushes(root) {
     // A brush whose own color isn't on the strip gets the nearest one there.
     if (!value('brush-color') && !ownColor) check('brush-color', hexOf['Ivory black']);
     check('brush-paint', brush().watery ? 'thin' : 'thick');
-    dial.hidden = $('[data-ways]').hidden = !turns();
+    check('brush-hold', 'broad');
+    $('[data-holds]').hidden = !brush().flat;
     for (const note of $$('[data-note]')) note.hidden = note.dataset.note !== id;
     notes.scrollTop = 0;
     paintRack();
@@ -329,7 +212,6 @@ export function mountBrushes(root) {
     window.history.replaceState(window.history.state, '', `#brush=${id}`);
   });
   $('.controls').addEventListener('change', (e) => {
-    if (e.target.name === 'brush-way') tell(hint());
     if (e.target.name === 'brush-color') {
       ownColor = true;
       paintRack();
@@ -368,16 +250,7 @@ export function mountBrushes(root) {
     return brush().pointed ? slider * (1 - 0.55 * Math.min(1, speed / FAST)) : slider;
   }
   canvas.addEventListener('pointerdown', (e) => {
-    if (hand && !second && e.pointerType === 'touch' && hand.touch && wayToTurn() === 'turn') {
-      canvas.setPointerCapture(e.pointerId);
-      second = { pointer: e.pointerId, ...spot(e) };
-      return;
-    }
     if (e.button || hand) return;
-    const pen = e.pointerType === 'pen';
-    if (pen) meetPen();
-    // With a pen in use, a resting palm shouldn't paint.
-    else if (e.pointerType === 'touch' && penSeen && wayToTurn() === 'pen') return;
     canvas.setPointerCapture(e.pointerId);
     stopShow();
     labels.hidden = true;
@@ -388,11 +261,8 @@ export function mountBrushes(root) {
     fresh.hidden = false;
     const at = spot(e),
       pointed = brush().pointed;
-    const leans = pen && wayToTurn() === 'pen' && [1, 2, 3, 4, 5, 6].map(() => lean(e))[0]; // settled before it touches
     hand = {
       pointer: e.pointerId,
-      pen,
-      leans,
       ...at,
       time: e.timeStamp,
       speed: 0,
@@ -406,19 +276,9 @@ export function mountBrushes(root) {
     toolBox.classList.toggle('by-mouse', !at.touch);
     drawTool({ ...at, hex: hand.hex, press: hand.p });
   });
-  /** Only the second finger's own movement turns the brush, so painting with the first doesn't. */
-  function twist(e) {
-    const { x, y } = spot(e),
-      from = Math.atan2(second.y - hand.y, second.x - hand.x),
-      to = Math.atan2(y - hand.y, x - hand.x);
-    Object.assign(second, { x, y });
-    turnTo(degrees - (Math.atan2(Math.sin(to - from), Math.cos(to - from)) * 180) / Math.PI);
-  }
   canvas.addEventListener('pointermove', (e) => {
-    if (hand && e.pointerId === second?.pointer) return twist(e);
     if (!hand) {
-      if (e.pointerType === 'touch') return;
-      if (e.pointerType === 'pen' && !show && wayToTurn() === 'pen') lean(e);
+      if (e.pointerType !== 'mouse') return;
       hover = spot(e);
       if (!show) toolBox.classList.add('by-mouse');
       drawHover();
@@ -430,7 +290,6 @@ export function mountBrushes(root) {
       const { x, y } = spot(one),
         ms = Math.max(1, one.timeStamp - hand.time),
         far = Math.hypot(x - hand.x, y - hand.y);
-      if (hand.pen && wayToTurn() === 'pen' && lean(one)) hand.leans = true;
       if (!far) continue;
       hand.speed += (far / ms - hand.speed) * 0.25;
       hand.vx += ((x - hand.x) / ms - hand.vx) * 0.4;
@@ -441,11 +300,11 @@ export function mountBrushes(root) {
       Object.assign(hand, { x, y, time: one.timeStamp });
     }
     if (e.pointerType === 'mouse') hover = spot(e);
-    drawHand();
+    const at = hand.stroke.at;
+    drawTool({ x: at.x, y: at.y, hex: hand.hex, press: hand.p, axis: at.axis, touch: hand.touch });
     changed();
   });
   const lift = (e) => {
-    if (e.pointerId === second?.pointer) second = null;
     if (!hand || e.pointerId !== hand.pointer) return;
     const { stroke, p, x, y, vx, vy, speed } = hand;
     if (stroke.at.gone === 0) stroke.dab(pressure(e, 0) || p);
@@ -456,9 +315,7 @@ export function mountBrushes(root) {
       for (let i = 1; i <= 10; i++) stroke.to(x + ((vx / fast) * long * i) / 10, y + ((vy / fast) * long * i) / 10, p * (1 - i / 10) ** 1.2);
       stroke.end(0.02);
     } else stroke.end(p);
-    if (hand.pen && !hand.leans && wayToTurn() === 'pen') tell('This pen isn’t leaning, or doesn’t say so. The dial works too.');
     hand = null;
-    second = null;
     changed();
     drawHover();
   };
