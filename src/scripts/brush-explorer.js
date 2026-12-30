@@ -4,6 +4,7 @@ import { brushAngle, wayHint } from './brush-angle.js';
 import { MOVES, sample } from './brush-moves.js';
 import { paintSheet } from './brush-sheet.js';
 import { heldTool } from './held-tool.js';
+import { paintSurface } from './paint-surface.js';
 import { PAINTS } from './paints.js';
 
 const hexOf = Object.fromEntries(PAINTS);
@@ -66,6 +67,7 @@ export function mountBrushes(root) {
   }
 
   function drawHand() {
+    if (hand.pen) return; // a pen is a brush already
     const { x, y, axis } = hand.stroke.at;
     drawTool({ x, y, hex: hand.hex, press: hand.p, axis: turns() ? null : axis, touch: hand.touch });
   }
@@ -284,6 +286,7 @@ export function mountBrushes(root) {
   if (!sheet) return pick(fromLink() ?? 'round');
 
   // ---- Painting by hand ----
+  paintSurface(canvas);
   const spot = (e) => {
     const box = canvas.getBoundingClientRect();
     return { x: e.clientX - box.left, y: e.clientY - box.top, touch: e.pointerType !== 'mouse' };
@@ -331,7 +334,8 @@ export function mountBrushes(root) {
     };
     hand.stroke.to(at.x, at.y, hand.p);
     toolBox.classList.toggle('by-mouse', !at.touch);
-    drawTool({ ...at, hex: hand.hex, press: hand.p });
+    if (pen) tool.hide();
+    else drawTool({ ...at, hex: hand.hex, press: hand.p });
   });
   canvas.addEventListener('pointermove', (e) => {
     if (hand && e.pointerId === second?.pointer) {
@@ -343,6 +347,7 @@ export function mountBrushes(root) {
     if (!hand) {
       if (e.pointerType === 'touch') return;
       if (e.pointerType === 'pen' && !show && wayToTurn() === 'pen') angle.lean(e);
+      if (e.pointerType === 'pen') return;
       hover = spot(e);
       if (!show) toolBox.classList.add('by-mouse');
       drawHover();

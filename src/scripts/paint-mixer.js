@@ -8,6 +8,7 @@ import { keptPainting } from './kept-painting.js';
 import { onMixes, readMixes, writeMixes } from './mixes.js';
 import { mountOwnPalette, readOwn, writeOwn } from './own-palette.js';
 import { PALETTES } from './paints.js';
+import { paintSurface } from './paint-surface.js';
 import { MATCH, TUBES, closest, compare, describe, filmRgb, fromCode, inWords, mixHex, nextPart, toCode, toParts, traces, tubeNamed } from './pigment.js';
 
 // ---- Things worth tuning -------------------------------------------------
@@ -378,6 +379,7 @@ export function mountMixer(root) {
     fromTube = pressed = false;
   });
 
+  paintSurface(canvas);
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button || drag || stirring) return;
     canvas.setPointerCapture(event.pointerId);

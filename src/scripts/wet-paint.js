@@ -7,9 +7,11 @@ import { gripAt, handFor, holdFromBefore, keepHold, NEAR, tipFrom } from './hand
 import { heldTool } from './held-tool.js';
 import { fetchPainting, forgetPainting, keepPainting, keptPainting, tidyPaintings } from './kept-painting.js';
 import { onMixes, readMixes, writeMixes } from './mixes.js';
+import { paintSurface } from './paint-surface.js';
 import { PAINTS } from './paints.js';
 import { sketchPhoto } from './photo-sketch.js';
 import { mountTints } from './tint-strip.js';
+import { zoomView } from './zoom-view.js';
 
 // ---- Things worth tuning -------------------------------------------------
 export const FIRST_PAINT = 'Orange';
@@ -310,13 +312,22 @@ export function mountPaint(root) {
       show:
         HEAD +
         `
-    uniform sampler2D outline; uniform float lines, weave; uniform vec2 view; uniform vec3 paper, ink; out vec4 o;
+    // eye: the part of the painting on show, from its bottom left. crisp: the part that detail holds a sharper outline of.
+    uniform sampler2D outline, detail; uniform float lines, weave, top; uniform vec2 view; uniform vec4 eye, crisp; uniform vec3 paper, ink; out vec4 o;
     vec3 toKS(vec3 c){ c=pow(c,vec3(2.2)); return pow((1.-c)*(1.-c)/(2.*c),vec3(MIXP)); }
     vec3 toRGB(vec3 k){ k=pow(max(k,0.),vec3(1./MIXP)); return pow(1.+k-sqrt(k*k+2.*k),vec3(1./2.2)); }
-    float H(vec2 u){ return min(texture(wet,u).a,5.)+texture(dry,u).a; }
+    // Up close the paint's cells are bigger than the screen's pixels, so round them off with a cubic curve.
+    vec4 see(sampler2D t,vec2 u){
+      if(eye.z>.99) return texture(t,u);
+      vec2 p=u*res-.5, f=fract(p), i=p-f;
+      vec2 a=(1.-f)*(1.-f)*(1.-f)/6., b=2./3.-f*f*(1.-f*.5), c=2./3.-(1.-f)*(1.-f)*(.5+f*.5), d=f*f*f/6.;
+      vec2 l=a+b, r=c+d, x=(i-.5+b/l)/res, y=(i+1.5+d/r)/res;
+      return (texture(t,x)*l.x+texture(t,vec2(y.x,x.y))*r.x)*l.y+(texture(t,vec2(x.x,y.y))*l.x+texture(t,y)*r.x)*r.y; }
+    float H(vec2 u){ return min(see(wet,u).a,5.)+see(dry,u).a; }
     void main(){
-      vec2 u=gl_FragCoord.xy/view, e=1./res;
-      vec4 w=texture(wet,u), d=texture(dry,u);
+      vec2 u=eye.xy+gl_FragCoord.xy/view*eye.zw, e=1./res;
+      if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){ o=vec4(paper*.84,1.); return; } // past the edge of the painting
+      vec4 w=see(wet,u), d=see(dry,u);
       // Threads over and under each other. Paint fills the gaps, so they fade under a thick coat.
       vec2 th=u*res/unit/mix(2.6,4.2,weave);
       float over=mod(floor(th.x)+floor(th.y),2.);
@@ -328,7 +339,12 @@ export function mountPaint(root) {
       // The outline is printed on the paper. One coat tints it, a thick one hides it.
       // Dry height is .55 of the wet paint it came from, so the line holds steady as paint dries.
       float coat=w.a+d.a/.55;
-      float line=lines*(1.-texture(outline,u).r)*mix(1.,${f1(GHOST)},smoothstep(.02,.3,coat))*(1.-smoothstep(${f1(BURY[0])},${f1(BURY[1])},coat));
+      vec2 q=(u-crisp.xy)/max(crisp.zw,1e-4);
+      bool sharp=crisp.z>0.&&q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.;
+      float print=sharp?texture(detail,q).r:texture(outline,u).r;
+      // The lines fade out behind the site header so its links stay readable.
+      float clear=top>0.?clamp((view.y-gl_FragCoord.y-top*.7)/(top*.4),0.,1.):1.;
+      float line=lines*clear*(1.-print)*mix(1.,${f1(GHOST)},smoothstep(.02,.3,coat))*(1.-smoothstep(${f1(BURY[0])},${f1(BURY[1])},coat));
       K=mix(K,toKS(ink),line);
       vec3 col=toRGB(K);
       // On bare paper the line is a plain mix of the two colors, which keeps soft pencil soft and edges smooth.
@@ -376,10 +392,16 @@ export function mountPaint(root) {
       dry,
       grip,
       history = [];
-    const outline = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, outline);
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
-    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    // The drawing's lines: all of them, and the part on show drawn again at full sharpness when zoomed in.
+    const [outline, detail] = [0, 1].map(() => {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([255]));
+      return tex;
+    });
+    let crisp = null; // the view the sharper lines were drawn for
     /** kind 'wet' adds the second sheet that holds the paint's stiffness. */
     const layer = (w, h, kind) => {
       const fbo = gl.createFramebuffer();
@@ -439,6 +461,7 @@ export function mountPaint(root) {
       if (grip) bind('grip', grip.tex, 3);
       if (set.skin) bind('skin', set.skin.tex, 4);
       bind('outline', outline, 5);
+      bind('detail', detail, 8);
       bind('body', wet.now.body, 6);
       if (at.res) gl.uniform2f(at.res, W, H);
       if (at.unit) gl.uniform1f(at.unit, scale);
@@ -481,6 +504,7 @@ export function mountPaint(root) {
       const w = Math.max(1, Math.round(cw * scale)),
         h = Math.max(1, Math.round(ch * scale));
       if (resting) resting.x > cw || resting.y > ch ? layDown() : showResting();
+      zoom.refit();
       if (w === W && h === H) {
         show();
         return;
@@ -515,14 +539,36 @@ export function mountPaint(root) {
       wake();
     }
 
-    const show = (sheet = rgb(ground.hex)) =>
-      run('show', null, {
-        view: [canvas.width, canvas.height],
+    /** What part of the painting a view takes in, measured from its bottom left as the shader does. */
+    const eyeOf = ({ zoom, x, y }) => [x / root.clientWidth, 1 - y / root.clientHeight - 1 / zoom, 1 / zoom, 1 / zoom];
+    /** Without a size this fills the canvas. whole: all of the painting, however far in the visitor is. */
+    const render = ({ sheet = rgb(ground.hex), whole = false, size = [canvas.width, canvas.height] } = {}) =>
+      run('show', { fbo: null, w: size[0], h: size[1] }, {
+        view: size,
+        eye: whole ? [0, 0, 1, 1] : eyeOf(view),
+        crisp: crisp && !whole ? eyeOf(crisp) : [0, 0, 0, 0],
+        top: whole ? 0 : (headroom * canvas.width) / root.clientWidth,
         paper: sheet,
         ink: ground.chalk ? [0.93, 0.93, 0.91] : [0.1, 0.1, 0.1],
         lines: lines ? 1 : 0,
         weave: ground.weave ?? 0,
       });
+    function show() {
+      render();
+      zoom.stale();
+    }
+    /** A small copy of the whole painting for the map, by way of a corner of the screen's own canvas. */
+    function drawMap(sheet) {
+      // Bigger than it needs to be, then shrunk, or thin lines would break up.
+      const { width, height } = sheet,
+        k = Math.min(3, canvas.width / width, canvas.height / height),
+        [w, h] = [Math.round(width * k), Math.round(height * k)],
+        c = sheet.getContext('2d');
+      render({ whole: true, size: [w, h] });
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, width, height);
+      render();
+    }
 
     function step() {
       // Speeds are per cell, so scale drying to match and keep drip length the same on every screen.
@@ -618,13 +664,13 @@ export function mountPaint(root) {
         return;
       }
       const gap = Math.max(1, b.radius * scale * swell(b) * b.tip.gap),
-        trail = (b.tip.trail ?? 0) * scale; // long hair is pulled along behind the hand, which rounds off its shakes
+        trail = ((b.tip.trail ?? 0) / b.zoom) * scale; // long hair is pulled along behind the hand, which rounds off its shakes
       let dx = to[0] - b.at[0],
         dy = to[1] - b.at[1],
         dist = Math.hypot(dx, dy);
       // A flat or angled tip lands once it knows which way the stroke is heading.
       if (!b.set) {
-        if (dist < 5 * scale) return;
+        if (dist < (5 / b.zoom) * scale) return;
         b.dir = [dx / dist, dy / dist];
         b.set = true;
       }
@@ -663,10 +709,33 @@ export function mountPaint(root) {
       x: 0,
       y: 0,
       moved: false,
+      zoom: 1, // how far in the painting was. x, y and radius are measured on the painting, not the screen.
     });
 
     // ---- Input ----
     const brushes = new Map();
+    // Looking closer. The brush stays the same size on screen, so it paints finer the further in you are.
+    let headroom = 0, // how far the site header hangs over the sheet
+      lastSpot = null; // where the brush last painted
+    const zoom = zoomView({
+      root,
+      canvas,
+      room: () => ({ top: headroom, bottom: tray.inert ? 28 : root.getBoundingClientRect().bottom - tray.getBoundingClientRect().top + 28 }), // 28: its tab
+      busy: () => brushes.size > 0,
+      spot: () => lastSpot,
+      changed: () => {
+        if (side) showResting(); // the finest brushes grow a little on screen as you go in
+        if (!going) show();
+      },
+      settled: () => {
+        printDetail();
+        show();
+        if (touched || page) changed(); // so it comes back to the same place
+      },
+      drawMap,
+      say: (text) => say(text),
+    });
+    const view = zoom.view;
     // Short messages use the same spot as the opening hint.
     let quiet = 0;
     function say(text, stay) {
@@ -675,7 +744,8 @@ export function mountPaint(root) {
       hint.classList.remove('gone');
       if (!stay) quiet = setTimeout(() => hint.classList.add('gone'), 2600);
     }
-    // The brush or knife shows where it paints: always under a mouse, and only while painting for a finger or pen.
+    // The brush or knife shows where it paints: always under a mouse, and only while painting for a finger.
+    // A pen is a brush already, so it gets neither the picture nor a handle to hold.
     // Held by its handle, it stays on the paper between strokes, so you can see where to take hold of it.
     const toolArt = $('[data-tool]');
     const tool = heldTool(toolArt);
@@ -683,6 +753,7 @@ export function mountPaint(root) {
     const dial = $('[data-dial]'),
       ways = $('[data-ways]');
     let penSeen = false,
+      penInUse = false, // from the first touch of a pen until a mouse paints
       second = null; // a second finger, turning the brush
     const angle = brushAngle(dial, { changed: redraw, keys: () => way() === 'turn' && visible && (brushes.size > 0 || toolArt.classList.contains('by-mouse')) });
     const inHand = () => TIPS[picked('tip')][1];
@@ -701,7 +772,8 @@ export function mountPaint(root) {
       if (now) $('[data-way-note]').textContent = wayHint(now);
     }
     ways.addEventListener('change', showWay);
-    const radiusOf = (tip) => Math.max(1.2, SIZES[picked('size')] * (tip.size ?? 1));
+    /** How big the brush is on screen. The paint can't hold a line finer than 1.2 px of the painting. */
+    const radiusOf = (tip) => Math.max(1.2 * view.zoom, SIZES[picked('size')] * (tip.size ?? 1));
     /** A pen knows how hard it is pressed. A mouse or finger doesn't, so a quick stroke counts as a light one. */
     const pressure = (e, speed) => (e.pointerType === 'pen' && e.pressure > 0 ? Math.min(1, e.pressure * 1.5) : 0.95 * (1 - 0.65 * Math.min(1, speed / 1.6)));
     let facing = [1, 0]; // which way the tip's wide edge last pointed
@@ -715,23 +787,24 @@ export function mountPaint(root) {
       const bottom = tray.inert ? Math.min(box.height, innerHeight - box.top) : Infinity;
       return { side, grip: gripAt(tip, radius), width: box.width, bottom, slip: [0, 0] };
     }
-    /** Where a pointer puts the paint, from the top left of the paper. */
+    /** Where a pointer puts the paint, from the top left of the sheet on screen. */
     function landing(e, box, held) {
       const x = e.clientX - box.left,
         y = e.clientY - box.top;
       return held ? tipFrom(x - held.slip[0], y - held.slip[1], held) : { x, y };
     }
     function hold(e, b) {
+      if (zoom.moving) return;
       const mouse = e.pointerType === 'mouse';
       const leaning = e.pointerType === 'pen' && way() === 'pen';
       if (!b && leaning) angle.lean(e);
-      if (!b && !mouse && !(side && e.pointerType === 'pen') && !leaning) return;
+      if (e.pointerType === 'pen' || (!b && !mouse)) return;
       if (b && b !== [...brushes.values()].pop()) return; // with several fingers down, follow the newest
       const tip = b?.tip ?? inHand(),
-        radius = b?.radius ?? radiusOf(tip),
+        radius = b ? b.radius * b.zoom : radiusOf(tip),
         held = b ? b.held : holding(tip, radius);
       draw(landing(e, canvas.getBoundingClientRect(), held), { b, tip, radius, held, touch: !mouse });
-      toolArt.classList.toggle('by-mouse', e.pointerType !== 'touch');
+      toolArt.classList.toggle('by-mouse', mouse);
     }
     let drawn = null; // what was drawn last, to draw again when the brush turns
     function redraw() {
@@ -775,6 +848,21 @@ export function mountPaint(root) {
       holdNote.hidden = !side;
       layDown();
     });
+    function usePen(on) {
+      if (penInUse === on) return;
+      penInUse = holds.hidden = on;
+      if (!on) return;
+      side = 0;
+      holds.querySelector('input[value="0"]').checked = true;
+      holdNote.hidden = true;
+      tool.hide();
+      // A pen turns its own setting on, the first time.
+      if (!penSeen) setWay('pen');
+      penSeen = true;
+    }
+    // Pressing the brush button with a pen counts too, so its panel opens without the handles.
+    for (const el of [canvas, brushButton]) el.addEventListener('pointerdown', (e) => e.pointerType !== 'touch' && usePen(e.pointerType === 'pen'));
+    paintSurface(canvas);
     /** Put the brush on open paper, leaning toward the hand that will take it. */
     function layDown() {
       resting = { x: root.clientWidth / 2 - side * 30, y: headerDepth() + 40 };
@@ -784,12 +872,64 @@ export function mountPaint(root) {
     let touched = false;
     // With a panel open, a tap on the paper only closes it. Dragging still paints, from where the drag began.
     let waiting = null;
+    // Two fingers that land together move and zoom the painting. A second finger that joins a stroke already
+    // under way paints or turns the brush, as before.
+    const TOGETHER = 350, // ms
+      fingers = new Map(); // every finger on the paper, and when it landed
+    let pinch = null, // the two that have hold of the painting
+      lastPen = -Infinity;
+    const endPinch = () => {
+      pinch = null;
+      zoom.drop();
+    };
+    /** Whether the finger that just landed makes a pinch with the one before it. If that one had started to paint, take it back. */
+    function pinches(e) {
+      if (fingers.size !== 2) return false;
+      if (waiting && waiting.pointerType !== 'touch') return false;
+      const [[id, first]] = fingers;
+      if (penSeen) {
+        // A hand resting beside a pen can touch in two places. It does so near a stroke, or bit by bit.
+        if (e.timeStamp - lastPen < 500 || e.timeStamp - first.when > TOGETHER) return false;
+      }
+      if (!brushes.size) return true;
+      const b = brushes.get(id);
+      if (!b || brushes.size > 1 || e.timeStamp - first.when > TOGETHER || b.gone > 20) return false;
+      endStroke(id);
+      undo();
+      if (b.held) resting = b.before;
+      showResting();
+      if (!side) tool.hide();
+      return true;
+    }
     canvas.addEventListener('pointerdown', (e) => {
+      if (zoom.grabs(e) && !brushes.size) {
+        canvas.setPointerCapture(e.pointerId);
+        pinch = [e.pointerId];
+        zoom.take([{ x: e.clientX, y: e.clientY }], { mouse: true });
+        tool.hide();
+        return;
+      }
       if (e.button) return;
-      if (e.pointerType === 'pen' && !penSeen) {
-        // A pen on the paper turns its own setting on, the first time.
-        penSeen = true;
-        setWay('pen');
+      if (e.pointerType === 'pen') {
+        // The pen comes first. Whatever else is touching is the hand that holds it.
+        lastPen = e.timeStamp;
+        fingers.clear();
+        if (pinch) endPinch();
+      }
+      if (e.pointerType === 'touch') {
+        if (e.isPrimary) {
+          fingers.clear();
+          if (pinch) endPinch();
+        }
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, when: e.timeStamp });
+        if (pinch) return;
+        if (pinches(e)) {
+          canvas.setPointerCapture(e.pointerId);
+          waiting = null;
+          pinch = [...fingers.keys()];
+          zoom.take([...fingers.values()], { slop: penSeen ? 12 : 4 });
+          return;
+        }
       }
       if (e.pointerType === 'touch') {
         if (penSeen && way() === 'pen') return; // most likely a palm, resting while the pen paints
@@ -817,13 +957,14 @@ export function mountPaint(root) {
         touched = true;
         setTimeout(() => hint.classList.add('gone'), 1800);
       }
-      const b = newBrush(picked('paint'), radiusOf(inHand()), picked('tip'), BODIES[picked('body')]);
+      const b = newBrush(picked('paint'), radiusOf(inHand()) / view.zoom, picked('tip'), BODIES[picked('body')]);
+      Object.assign(b, { zoom: view.zoom, gone: 0, before: resting });
       if (way() === 'pen' && e.pointerType === 'pen') angle.lean(e, 1);
       if (way()) b.degrees = angle.degrees;
       b.finger = e.pointerType === 'touch' && { x: e.clientX, y: e.clientY };
       b.press = b.pressed = pressure(e, 0) * 0.25;
       Object.assign(b, { time: e.timeStamp, speed: 0, vx: 0, vy: 0 });
-      b.held = holding(b.tip, b.radius);
+      b.held = holding(b.tip, b.radius * b.zoom);
       const box = canvas.getBoundingClientRect();
       if (b.held && e.pointerType === 'touch') {
         // A fingertip never lands dead on the band. Close is good enough to pick the brush up without a jump.
@@ -831,16 +972,24 @@ export function mountPaint(root) {
           slip = [e.clientX - box.left - hand.x, e.clientY - box.top - hand.y];
         if (Math.hypot(...slip) <= NEAR) b.held.slip = slip;
       }
-      const at = landing(e, box, b.held);
+      const at = zoom.toPaper(landing(e, box, b.held));
       b.x = at.x;
       b.y = at.y;
       brushes.set(e.pointerId, b);
       dab(b, b.x, b.y);
+      lastSpot = at;
       hold(e, b);
       wake();
     }
     let strokes = 0;
     canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'pen' && e.buttons) lastPen = e.timeStamp;
+      const finger = fingers.get(e.pointerId);
+      if (finger) Object.assign(finger, { x: e.clientX, y: e.clientY });
+      if (pinch) {
+        if (pinch.includes(e.pointerId)) zoom.drag(pinch.length > 1 ? pinch.map((id) => fingers.get(id)) : [{ x: e.clientX, y: e.clientY }]);
+        return;
+      }
       if (second?.pointer === e.pointerId) {
         const to = { x: e.clientX, y: e.clientY },
           first = [...brushes.values()][0];
@@ -861,10 +1010,11 @@ export function mountPaint(root) {
       const all = e.getCoalescedEvents?.() ?? [];
       const box = canvas.getBoundingClientRect();
       for (const m of all.length ? all : [e]) {
-        const { x, y } = landing(m, box, b.held);
+        const { x, y } = zoom.toPaper(landing(m, box, b.held));
         if (e.pointerType === 'pen' && b.degrees !== null && way() === 'pen') angle.lean(m);
-        const far = Math.hypot(x - b.x, y - b.y);
+        const far = Math.hypot(x - b.x, y - b.y) * b.zoom; // on screen, so a stroke feels the same however far in you are
         if (far < 2) continue;
+        b.gone += far;
         const ms = Math.max(1, m.timeStamp - b.time);
         b.time = m.timeStamp;
         b.speed = b.speed ? b.speed + (far / ms - b.speed) * 0.25 : far / ms;
@@ -877,11 +1027,18 @@ export function mountPaint(root) {
         b.moved = true;
         dab(b, b.x, b.y);
       }
+      lastSpot = { x: b.x, y: b.y };
       hold(e, b);
       wake();
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
       canvas.addEventListener(t, (e) => {
+        fingers.delete(e.pointerId);
+        if (e.pointerType === 'pen') lastPen = e.timeStamp;
+        if (pinch?.includes(e.pointerId)) {
+          endPinch();
+          for (const left of fingers.values()) left.when = Infinity; // it can be joined again at any time
+        }
         if (waiting?.pointerId === e.pointerId) waiting = null;
         if (second?.pointer === e.pointerId) second = null;
         if (t === 'pointerup') liftOff(brushes.get(e.pointerId), e);
@@ -891,11 +1048,12 @@ export function mountPaint(root) {
         changed();
         if (e.pointerType !== 'mouse' && !b.held) tool.hide();
       });
-    // Over the paper, the scroll wheel turns the brush while it paints. Otherwise it scrolls the page as usual.
+    // Over the paper, the scroll wheel turns the brush while it paints. Zoomed in, it moves around the painting.
+    // Otherwise it scrolls the page as usual.
     canvas.addEventListener(
       'wheel',
       (e) => {
-        if (way() !== 'turn' || !brushes.size || e.ctrlKey) return;
+        if (way() !== 'turn' || !brushes.size || e.ctrlKey) return zoom.wheel(e);
         e.preventDefault();
         angle.wheel(e);
       },
@@ -911,7 +1069,7 @@ export function mountPaint(root) {
         b.pressed = pressure(e, 0) || 0.7;
         press(b, ...b.at, b.dir, 0);
       } else if (e.timeStamp - b.time < 80 && speed > 0.08) {
-        const long = Math.min(34, 8 + speed * 22),
+        const long = Math.min(34, 8 + speed * 22) / b.zoom,
           fast = Math.hypot(vx, vy) || 1;
         for (let i = 1; i <= 10; i++) {
           b.press = b.pressed = b.pressed * (1 - i / 10) ** 0.35;
@@ -1014,7 +1172,8 @@ export function mountPaint(root) {
       p.x = cw / 2 - (x + w / 2) * p.zoom;
       p.y = (top + bottom) / 2 - (y + h / 2) * p.zoom;
     }
-    function printPage(faded = true) {
+    /** Draw the outline into a texture, as it looks in a view of the painting. */
+    function drawLines(into, { zoom, x: left, y: top }) {
       const sheet = document.createElement('canvas');
       sheet.width = page ? canvas.width : 1;
       sheet.height = page ? canvas.height : 1;
@@ -1022,9 +1181,9 @@ export function mountPaint(root) {
       c.fillStyle = '#fff';
       c.fillRect(0, 0, sheet.width, sheet.height);
       if (page) {
-        const k = canvas.width / root.clientWidth,
+        const k = (canvas.width / root.clientWidth) * zoom,
           [x, y, w, h] = page.drawn;
-        c.setTransform(k * page.zoom, 0, 0, k * page.zoom, k * page.x, k * page.y);
+        c.setTransform(k * page.zoom, 0, 0, k * page.zoom, k * (page.x - left), k * (page.y - top));
         c.drawImage(page.img, x, y, w, h);
         // On very wide sheets, carry the scenery on by mirroring it at each side.
         for (const side of page.photo || page.framed ? [] : [x, x + w]) {
@@ -1034,23 +1193,23 @@ export function mountPaint(root) {
           c.drawImage(page.img, x, y, w, h);
           c.restore();
         }
-        // Fade the lines out behind the site header so its links stay readable.
-        const top = faded ? headerDepth() * k : 0;
-        if (top) {
-          c.resetTransform();
-          const fade = c.createLinearGradient(0, top * 0.7, 0, top * 1.1);
-          fade.addColorStop(0, '#fff');
-          fade.addColorStop(1, '#fff0');
-          c.fillStyle = fade;
-          c.fillRect(0, 0, sheet.width, top * 1.1);
-        }
       }
       gl.activeTexture(gl.TEXTURE5);
-      gl.bindTexture(gl.TEXTURE_2D, outline);
+      gl.bindTexture(gl.TEXTURE_2D, into);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, sheet);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    }
+    /** Zoomed in, draw the lines on show again at full sharpness. */
+    function printDetail() {
+      crisp = page && view.zoom > 1 ? { ...view } : null;
+      if (crisp) drawLines(detail, crisp);
+    }
+    function printPage() {
+      headroom = headerDepth();
+      drawLines(outline, { zoom: 1, x: 0, y: 0 });
+      printDetail();
       canvas.setAttribute('aria-label', page ? `${page.alt}, in outline. Drag to paint.` : 'Paper to paint on. Drag to paint.');
       for (const b of [...starters, ...works.children]) b.setAttribute('aria-pressed', String((b.dataset.src ?? '') === (page?.src ?? '')));
       photoButton.setAttribute('aria-pressed', String(page?.src === 'photo'));
@@ -1185,7 +1344,7 @@ export function mountPaint(root) {
     function colorAt(input) {
       const i = +input.value,
         mix = shown[i - tubes.length];
-      return { hex: colors[i], tube: i < tubes.length ? tubes[i][0] : null, code: mix?.code, white: tubes.find(([name]) => name.endsWith(' white'))?.[0] };
+      return { hex: colors[i], tube: i < tubes.length ? tubes[i][0] : null, code: mix?.code, short: mix?.short, white: tubes.find(([name]) => name.endsWith(' white'))?.[0] };
     }
 
     // ---- The small mixer ----
@@ -1452,7 +1611,7 @@ export function mountPaint(root) {
       $(`input[name="body"][value="${BODIES.findIndex(({ name }) => name === body)}"]`).checked = true;
     };
     function takeBrush({ tip, width, body }) {
-      const radius = (width / 2) * (page?.zoom ?? 0.5), // these brushes are all of regular size
+      const radius = (width / 2) * (page?.zoom ?? 0.5) * view.zoom, // these brushes are all of regular size
         size = SIZES.reduce((best, r, i) => (Math.abs(r - radius) < Math.abs(SIZES[best] - radius) ? i : best), 0);
       $(`input[name="tip"][value="${TIPS.findIndex(([name]) => name === tip)}"]`).checked = true;
       $(`input[name="size"][value="${size}"]`).checked = true;
@@ -1574,6 +1733,8 @@ export function mountPaint(root) {
         if (ground.setups) pickGround(GROUNDS[0].name);
       }
       page = next;
+      zoom.set({ zoom: 1, x: 0, y: 0 });
+      lastSpot = null;
       lines = true;
       if (page) hint.classList.add('gone');
       wipe();
@@ -1730,8 +1891,8 @@ export function mountPaint(root) {
         k = Math.max(1, Math.min(2, 4096 / Math.max(root.clientWidth, root.clientHeight)) / (width / root.clientWidth));
       canvas.width = Math.round(width * k);
       canvas.height = Math.round(height * k);
-      printPage(false);
-      show(ground === GROUNDS[0] ? [1, 1, 1] : undefined); // paper prints as pure white
+      drawLines(outline, { zoom: 1, x: 0, y: 0 });
+      render({ whole: true, sheet: ground === GROUNDS[0] ? [1, 1, 1] : undefined }); // paper prints as pure white
       const copy = document.createElement('canvas');
       // One of a painter's pictures is a canvas with edges, so what is outside them is left off.
       const kx = canvas.width / root.clientWidth,
@@ -2050,6 +2211,7 @@ export function mountPaint(root) {
         degrees: angle.degrees,
         body: BODIES[picked('body')].name,
         stiffness: readBody(wet.now),
+        view: { ...view },
       };
       const small = document.createElement('canvas');
       small.width = 144;
@@ -2057,7 +2219,9 @@ export function mountPaint(root) {
       const k = Math.max(small.width / canvas.width, small.height / canvas.height),
         c = small.getContext('2d');
       c.imageSmoothingQuality = 'high';
+      if (view.zoom > 1) render({ whole: true });
       c.drawImage(canvas, (small.width - canvas.width * k) / 2, (small.height - canvas.height * k) / 2, canvas.width * k, canvas.height * k);
+      if (view.zoom > 1) render();
       if (gl.isContextLost()) throw new Error('nothing to read');
       if (page) {
         const { img, ...rest } = page;
@@ -2131,6 +2295,7 @@ export function mountPaint(root) {
       // A mix sent over from the mixer goes on the brush. Otherwise it is the color from before.
       const sent = location.hash.startsWith('#paint=');
       showMixes(sent ? undefined : kept.color);
+      if (kept.view) zoom.set(kept.view);
       refresh();
       show();
       say(sent ? 'Your painting is back, and your mix is on the brush.' : 'Your painting is back.');

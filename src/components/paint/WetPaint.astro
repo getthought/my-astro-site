@@ -3,6 +3,7 @@
 import AngleDial from './AngleDial.astro';
 import HeldTool from './HeldTool.astro';
 import KnifeArt from './KnifeArt.astro';
+import ZoomControls from './ZoomControls.astro';
 import { PAINTS } from '../../scripts/paints.js';
 import { BODIES, FIRST_BODY, FIRST_PAINT, FIRST_SIZE, GROUNDS, PLACES, SIZES, TIPS, WAYS } from '../../scripts/wet-paint.js';
 import bouquet from '../../assets/starters/bouquet.svg?url';
@@ -34,7 +35,9 @@ const artists = await setupsForToy();
 const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
 ---
 
-<div class="paint" data-wet-paint>
+{/* A pencil or a long press on an iPad would otherwise select the whole toy and turn it blue.
+    Safari needs its own name for user-select, and the build drops it from stylesheets, so it is set here. */}
+<div class="paint" style="-webkit-user-select: none; user-select: none" data-wet-paint>
   <script is:inline type="application/json" data-setups set:html={setups} />
   <canvas role="img" aria-label="Paper to paint on. Drag to paint."></canvas>
   <HeldTool />
@@ -42,8 +45,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     <img alt="" />
     <figcaption></figcaption>
   </figure>
-  {/* Safari needs its own name for user-select, and the build drops it from stylesheets, so it is set here. */}
-  <div class="dock" style="-webkit-user-select: none">
+  <div class="dock">
     <p class="hint" data-hint>Drag to paint, or pick a drawing to color in.</p>
     <div class="panel drawings" id="paint-drawings" role="group" aria-label="Drawings to color in" data-drawings hidden>
       <div class="own">
@@ -235,6 +237,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     </div>
     <div class="box" data-box>
       <div class="dial-spot"><AngleDial /></div>
+      <div class="zoom-spot"><ZoomControls /></div>
       <button type="button" class="tab" aria-expanded="true" aria-controls="paint-tray" aria-label="Paint controls" data-tab>
         <span class="loaded" data-loaded></span>
         <svg viewBox="0 0 16 8" aria-hidden="true"><path d="M2 2l6 4 6-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -281,7 +284,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       </div>
     </div>
   </div>
-  <div class="tints" style="-webkit-user-select: none" role="group" data-tints hidden></div>
+  <div class="tints" role="group" data-tints hidden></div>
   <dialog aria-label="Your finished painting" data-finished>
     <img alt="" data-picture />
     <div class="show-off">
@@ -357,7 +360,6 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     align-items: center;
     gap: 16px;
     pointer-events: none;
-    user-select: none; /* dragging along the tints would select the button labels */
   }
   .hint {
     padding: 6px 14px;
@@ -370,8 +372,14 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     opacity: 0;
   }
   @media (max-width: 640px) {
+    .hint {
+      margin-right: 52px; /* clear of the zoom button */
+    }
     .dock:has([data-dial]:not([hidden])) .hint {
       margin-left: 72px; /* clear of the dial */
+    }
+    .dock:has([data-zoom-map]:not([hidden])) .hint {
+      margin: 0 0 160px; /* above the map */
     }
   }
   /* The tab rides on top of the paint box. Sliding the box down leaves only the tab, on the bottom edge. */
@@ -1157,7 +1165,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
   .about-tip a[hidden] {
     display: none;
   }
-  .bodies[hidden] {
+  .chips[hidden] {
     display: none;
   }
   .bodies .note {
@@ -1170,7 +1178,13 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     bottom: calc(100% - var(--tab) + 10px);
     left: 0;
   }
-  .dock:has(.panel:not([hidden])) .dial-spot {
+  .zoom-spot {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% - var(--tab) + 10px);
+    pointer-events: none;
+  }
+  .dock:has(.panel:not([hidden])) :is(.dial-spot, .zoom-spot) {
     display: none;
   }
   .sizes i {
