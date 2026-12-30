@@ -16,11 +16,11 @@ interface Props {
   loading?: 'eager' | 'lazy';
 }
 const { src, alt, title, details, source, credit, sizes = '(min-width: 64rem) 28rem, 90vw', loading = 'lazy' } = Astro.props;
-const widths = [360, 640, 1000, 1600].filter((width) => width < src.width);
+const widths = [360, 480, 640, 1000, 1600].filter((width) => width < src.width);
 ---
 
 <figure class="artwork">
-  <Image src={src} alt={alt} widths={[...widths, Math.min(src.width, 1600)]} sizes={sizes} loading={loading} />
+  <Image src={src} alt={alt} widths={[...widths, Math.min(src.width, 1600)]} sizes={sizes} quality={70} loading={loading} />
   <figcaption>
     <cite>{title}</cite>, {details}. <slot /> <a href={source}>{credit}</a>
   </figcaption>

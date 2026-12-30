@@ -328,7 +328,8 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
 
 <script>
   import { mountPaint } from '../../scripts/wet-paint.js';
-  document.querySelectorAll('[data-wet-paint]').forEach(mountPaint);
+  // Setting up the paint takes a moment, so let the page show first.
+  requestAnimationFrame(() => setTimeout(() => document.querySelectorAll('[data-wet-paint]').forEach(mountPaint)));
 </script>
 
 <style>
