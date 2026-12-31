@@ -18,7 +18,6 @@ const SPECK = 1.25; // finest speck of paint, CSS px
 const MAX_SPECKS = 260000; // keeps phones smooth
 const UNDO = 8;
 const TINTS = [0, 1, 2, 4, 8, 16]; // parts of white to one part of the mix
-const LOW = 60; // the score where the closeness bar starts to fill
 const REACH = 0.07; // a target further than this from anything the palette can mix gets a warning
 // ---------------------------------------------------------------------------
 
@@ -27,14 +26,29 @@ const sum = (list) => list.reduce((total, v) => total + v, 0);
 const PRESS = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** A single dab of paint drawn on its own small canvas. */
-function dab(canvas, amounts, width, height, seed, scale = 1) {
-  const cell = 0.75;
-  const board = new Board(Math.round(width / cell), Math.round(height / cell), cell, scale);
+const CELL = 0.75; // speck size for paint drawn off the board
+const small = (width, height, scale) => new Board(Math.round(width / CELL), Math.round(height / CELL), CELL, scale);
+function show(board, canvas) {
   canvas.width = board.width;
   canvas.height = board.height;
-  board.drop(board.width / 2, board.height / 2, amounts, seed);
   board.render(canvas.getContext('2d'));
+}
+
+/** A single dab of paint drawn on its own small canvas. */
+function dab(canvas, amounts, width, height, seed, scale = 1) {
+  const board = small(width, height, scale);
+  board.drop(board.width / 2, board.height / 2, amounts, seed);
+  show(board, canvas);
+}
+
+/** Put paints down side by side, ready to mix: the first of [paint, loads] in the middle and the rest around it. */
+function dropAll(board, x, y, list, extra) {
+  list.forEach(([k, n], i) => {
+    const around = ((i - 1) / Math.max(1, list.length - 1)) * 2 * Math.PI;
+    const away = i ? (28 * board.scale * list[0][1] ** 0.42) / board.cell : 0;
+    const amounts = only(k, n);
+    board.drop(x + away * Math.cos(around), y + away * Math.sin(around), i || !extra ? amounts : amounts.map((v, j) => v + extra[j]), k);
+  });
 }
 
 export function mountMixer(root) {
@@ -78,8 +92,10 @@ export function mountMixer(root) {
   const plain = light ? null : canvas.getContext('2d');
 
   let board = null;
-  let color = -1, // index of the paint on the knife
-    loads = 0;
+  let held = []; // the paints on the knife, as [index, loads], in the order they were picked up
+  const loads = () => sum(held.map(([, n]) => n));
+  const heldParts = () => TUBES.map((_, i) => held.find(([k]) => k === i)?.[1] ?? 0);
+  let knifeAt = [0, 0];
   let palette, // the paints on offer, as { id, note, paints: indexes into TUBES }
     tubes = [];
   let game = null; // the color games, once they are set up
@@ -144,11 +160,12 @@ export function mountMixer(root) {
   // ---- The knife -----------------------------------------------------------
   function moveKnife(x, y, glide) {
     const box = table.getBoundingClientRect();
+    knifeAt = [x, y];
     knife.classList.toggle('glide', glide);
     knife.style.translate = `${x - box.left}px ${y - box.top}px`;
     // Keep the label on the table: beside the handle near the top, and nudged in from the sides.
     knife.classList.toggle('high', y - box.top < 90);
-    const room = 100;
+    const room = Math.max(100, label.offsetWidth / 2 + 8);
     label.style.left = `${Math.max(room - (x - box.left), Math.min(box.right - x - room, 18))}px`;
   }
   const middle = (el, ax = 0.5, ay = 0.5) => {
@@ -160,14 +177,21 @@ export function mountMixer(root) {
   const dirty = () => sum(board.dirt) > 0.005;
 
   function showLoad() {
-    if (loads) game?.begin();
-    label.hidden = !loads;
-    blob.hidden = !loads;
-    if (loads) {
-      dab(blob, only(color, loads * 0.35), 96, 96, 2);
-      label.textContent = describe(only(color, loads)) + (loads === MOST_LOADS ? ', full' : '');
+    const n = loads();
+    if (n) game?.begin();
+    label.hidden = !n;
+    blob.hidden = !n;
+    if (n) {
+      if (held.length === 1) dab(blob, only(held[0][0], n * 0.35), 96, 96, 2);
+      else {
+        const load = small(96, 96, 0.8);
+        dropAll(load, load.width * 0.4, load.height * 0.5, held.map(([k, v]) => [k, v * 0.35]));
+        show(load, blob);
+      }
+      label.textContent = describe(heldParts()) + (n === MOST_LOADS ? ', full' : '');
+      moveKnife(...knifeAt, knife.classList.contains('glide')); // the label may have grown
     }
-    tubes.forEach((tube, i) => tube.classList.toggle('on', loads > 0 && palette.paints[i] === color));
+    tubes.forEach((tube, i) => tube.classList.toggle('on', held.some(([k]) => k === palette.paints[i])));
     refresh();
   }
 
@@ -177,7 +201,7 @@ export function mountMixer(root) {
     listPalettes();
     paletteNote.textContent = chosen.note;
     editButton.hidden = chosen.id !== 'own';
-    if (loads && !palette.paints.includes(color)) emptyKnife();
+    if (held.some(([k]) => !palette.paints.includes(k))) emptyKnife();
     tubes = palette.paints.map((k) => {
       const tube = tubeCard.content.cloneNode(true).firstElementChild;
       tube.querySelector('span').textContent = TUBES[k].name;
@@ -227,15 +251,17 @@ export function mountMixer(root) {
   });
 
   function emptyKnife() {
-    loads = 0;
-    color = -1;
+    held = [];
   }
 
   function take(k) {
-    // A different paint takes the place of the one on the knife.
+    // A different paint goes on beside the ones already there.
     justSaved = null;
-    loads = k === color ? Math.min(MOST_LOADS, loads + 1) : 1;
-    color = k;
+    if (loads() < MOST_LOADS) {
+      const same = held.find(([one]) => one === k);
+      if (same) same[1]++;
+      else held.push([k, 1]);
+    }
     showLoad();
   }
 
@@ -249,7 +275,7 @@ export function mountMixer(root) {
   function putDown(x, y) {
     // Whatever was still on the knife goes down with the fresh paint.
     const { dirt } = board;
-    board.drop(x, y, only(color, loads).map((v, k) => v + dirt[k]));
+    dropAll(board, x, y, held, dirt);
     board.dirt = dirt.map(() => 0);
     emptyKnife();
     last = [x, y];
@@ -298,8 +324,8 @@ export function mountMixer(root) {
 
   function refresh() {
     let text;
-    if (loads && dirty()) text = 'The knife still has paint on it from the last mix. Wipe it on the rag if you want this color clean.';
-    else if (loads) text = pile ? 'Put it down on the paint to mix the two, or anywhere else to start a new pile.' : `${PRESS} the same paint for more, or ${PRESS.toLowerCase()} the board to put it down.`;
+    if (held.length && dirty()) text = 'The knife still has paint on it from the last mix. Wipe it on the rag if you want this color clean.';
+    else if (held.length) text = pile ? 'Put it down on the paint to mix the two, or anywhere else to start a new pile.' : `${PRESS} any paint to add a part, or ${PRESS.toLowerCase()} the board to put it down.`;
     else if (!pile) text = `${PRESS} a paint to load the knife. Each ${PRESS.toLowerCase()} is one part.`;
     else {
       text = describe(pile.parts) + (pile.trace.length ? `, and a trace of ${listed(pile.trace)}` : '');
@@ -307,12 +333,13 @@ export function mountMixer(root) {
       else if (!pile.mixed && !game?.hit()) text += '. Drag through the paint to mix it.';
     }
     if (say.textContent !== text) say.textContent = text;
+    say.parentElement.classList.toggle('mixing', !!pile && !held.length);
     const code = pile ? toCode(pile.parts) : '';
     if (dots.dataset.key !== code) {
       dots.dataset.key = code;
       dots.replaceChildren(...(pile ? drawDots(pile.parts) : []));
     }
-    const shown = pile && (pile.mixed || game?.hit() || (target && pile.settled));
+    const shown = shownMix();
     swatch.classList.toggle('ready', !!shown);
     swatch.style.setProperty('--mix', shown ? pile.hex : 'transparent');
     showScore();
@@ -322,12 +349,15 @@ export function mountMixer(root) {
     const kept = saved.some((mix) => mix.code === code);
     saveButton.disabled = !pile?.mixed || kept;
     saveButton.textContent = pile?.mixed && kept ? 'Saved' : 'Save recipe';
-    undoButton.disabled = !history.length && !loads;
+    undoButton.disabled = !history.length && !held.length;
     wipeButton.disabled = !pile && !history.length;
     const dirt = board.dirt;
     smear.style.fill = dirty() ? mixHex(dirt) : 'none';
-    rag.disabled = !loads && !dirty();
+    rag.disabled = !held.length && !dirty();
   }
+
+  /** Whether the pile is one color, so the swatch can show it. */
+  const shownMix = () => !!pile && (pile.mixed || !!game?.hit() || (!!target && pile.settled));
 
   /** One dot of paint for each part, unless there are too many to count. */
   function drawDots(parts) {
@@ -378,7 +408,7 @@ export function mountMixer(root) {
     if (!fromTube) return;
     fromTube = false;
     const [x, y] = onBoard(event);
-    if (!loads || x < 0 || y < 0 || x >= board.width || y >= board.height) return;
+    if (!held.length || x < 0 || y < 0 || x >= board.width || y >= board.height) return;
     pressed = false;
     remember();
     putDown(x, y);
@@ -393,8 +423,8 @@ export function mountMixer(root) {
     canvas.setPointerCapture(event.pointerId);
     moveKnife(event.clientX, event.clientY, false);
     const [x, y] = onBoard(event);
-    drag = { id: event.pointerId, before: loads ? null : snapshot(), measured: 0 };
-    if (loads) {
+    drag = { id: event.pointerId, before: held.length ? null : snapshot(), measured: 0 };
+    if (held.length) {
       remember();
       putDown(x, y);
     }
@@ -435,7 +465,7 @@ export function mountMixer(root) {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
     if (event.repeat || drag || stirring) return;
-    if (loads) {
+    if (held.length) {
       const spot = last ?? [board.width / 2, board.height / 2];
       moveKnife(...middle(canvas, spot[0] / board.width, spot[1] / board.height), true);
       remember();
@@ -444,7 +474,7 @@ export function mountMixer(root) {
   });
   root.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    if (loads) {
+    if (held.length) {
       emptyKnife();
       showLoad();
     } else if (!matchPanel.hidden) closePicker();
@@ -453,7 +483,8 @@ export function mountMixer(root) {
 
   // ---- The rag -------------------------------------------------------------
   rag.addEventListener('click', () => {
-    const wiped = board.dirt.map((v, k) => v + (k === color ? loads : 0));
+    const load = heldParts();
+    const wiped = board.dirt.map((v, k) => v + load[k]);
     if (sum(wiped) > 0) {
       // Each wipe leaves its color on the cloth.
       const stain = document.createElement('i');
@@ -524,15 +555,17 @@ export function mountMixer(root) {
     const matched = !!result?.matched && (pile.settled || !!game?.hit());
     let text;
     if (!pile) text = 'Mix this color.';
-    else if (!pile.settled) text = result.matched ? 'That’s the right paint. Mix it until it is one color.' : `${result.score}% so far. Keep mixing.`;
+    else if (!pile.settled) text = result.matched ? 'That’s the right paint. Drag through it until it is one color.' : `Heading for a ${result.score}% match. Make it ${result.ways.join(' and ')}.`;
     else if (matched) text = `${result.score}% match. You got it!`;
     else text = `${result.score}% match. Make it ${result.ways.join(' and ')}.`;
     if (game) text = game.line(text, !!pile);
     if (hint) text = hint;
     if (score.textContent !== text) score.textContent = text;
-    // Most first mixes already score over 60, so the bar covers the part that changes. Full is a match.
-    const full = matched ? 1 : result ? Math.max(0, (Math.min(MATCH - 1, result.score) - LOW) / (MATCH - LOW)) : 0;
-    meter.style.setProperty('--full', full);
+    meter.style.setProperty('--full', (result?.score ?? 0) / 100);
+    // The two dabs close in on each other as the colors do, and run together at a match.
+    swatch.style.setProperty('--gap', `${matched || !shownMix() ? 0 : Math.min(18, (MATCH - result.score) / 2 + 2)}px`);
+    swatch.classList.toggle('near', !!shownMix() && !matched && result.score >= 90);
+    swatch.classList.toggle('merged', matched);
     meter.classList.toggle('matched', matched);
     hintButton.hidden = matched || !!hint || !!game?.resting();
     hintButton.textContent = game?.hintCosts() ? 'Hint (costs a star)' : 'Give me a hint';
@@ -643,8 +676,8 @@ export function mountMixer(root) {
   // ---- Undo and wipe -------------------------------------------------------
   undoButton.addEventListener('click', () => {
     if (stirring) return;
-    if (loads) {
-      if (!--loads) color = -1;
+    if (held.length) {
+      if (!--held.at(-1)[1]) held.pop();
       showLoad();
       return;
     }
@@ -678,7 +711,7 @@ export function mountMixer(root) {
 
   /** Say where a saved color went, right by the button. Coming back to a saved pile says it again. */
   function showSaved() {
-    const mix = justSaved ?? (pile?.mixed && !loads ? saved.find(({ code }) => code === toCode(pile.parts)) : null);
+    const mix = justSaved ?? (pile?.mixed && !held.length ? saved.find(({ code }) => code === toCode(pile.parts)) : null);
     savedLine.hidden = !mix;
     if (!mix || savedLine.dataset.code === mix.code) return;
     savedLine.dataset.code = mix.code;
@@ -721,11 +754,7 @@ export function mountMixer(root) {
     const order = parts.map((n, k) => [n, k]).filter(([n]) => n).sort((a, b) => b[0] - a[0]);
     const cx = board.width / 2,
       cy = board.height / 2;
-    order.forEach(([n, k], i) => {
-      const around = ((i - 1) / Math.max(1, order.length - 1)) * 2 * Math.PI;
-      const away = i ? (28 * board.scale * order[0][0] ** 0.42) / board.cell : 0;
-      board.drop(cx + away * Math.cos(around), cy + away * Math.sin(around), only(k, n), k);
-    });
+    dropAll(board, cx, cy, order.map(([n, k]) => [k, n]));
     last = [cx, cy];
     showLoad();
     measure();

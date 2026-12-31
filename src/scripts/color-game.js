@@ -1,6 +1,7 @@
 // The mixer's color games: match five colors from a painting with its painter's paints, or one color a day.
 // Results are kept in this browser, and player.js keeps a copy on the server. The mixer passes in what a game needs from it, and asks it what to say.
 import { mountReveal } from './color-reveal.js';
+import { mountFinish } from './painting-finish.js';
 import { dayNumber, pickDaily, starsFor } from './daily.js';
 import { mountLeaderboard, ordinal } from './leaderboard.js';
 import { mountPlayer } from './player.js';
@@ -10,6 +11,8 @@ import { SITE } from './places.js';
 import { mountShareCard } from './share-card.js';
 
 const STORE = 'getthought-color-games';
+const FEW = 3; // more parts than this to put a pile right, and a hint says to start again
+const RIGHT = 'The parts are right. Mix the pile until it is one color.';
 const TRAIL = 12; // squares in a shared result
 
 const sum = (list) => list.reduce((total, v) => total + v, 0);
@@ -75,6 +78,7 @@ export function mountGame(root, mixer) {
     shareButton = $('[data-game-share]'),
     goal = $('[data-game-goal]');
   const reveal = mountReveal(canvas, mixer.calm);
+  const finish = mountFinish(won, mixer.calm);
   const narrow = matchMedia('(max-width: 720px)');
   let kept = read();
   let round = null; // the game being played: { key, day, painting, colors, results }
@@ -180,13 +184,15 @@ export function mountGame(root, mixer) {
   function fillStanding() {
     const status = now();
     const { stars, all, title, full, colors, paintings: matched, streak } = status;
+    const some = !!stars || !!Object.keys(kept.days).length;
     $('[data-play-title]').textContent = title ? `${title.name}, ${inStars(stars)}` : 'Earn a title';
     fillStrip(status);
     $('[data-standing-share]').hidden = !title;
+    $('[data-standing]').hidden = !title;
+    $('[data-totals]').hidden = !some;
     $('[data-standing-title]').textContent = title?.name ?? 'No title yet';
     $('[data-standing-next]').textContent = nextLine(status);
     $('[data-standing-bar]').style.setProperty('--full', full);
-    const some = !!stars || !!Object.keys(kept.days).length;
     $('[data-standing-saved]').textContent = me.saved()
       ? 'Saved after every match. Sign in on another device to carry on there.'
       : me.known()
@@ -231,10 +237,7 @@ export function mountGame(root, mixer) {
     const color = pickDaily(daily, n);
     const done = kept.day?.n === n && kept.day.stars;
     for (const swatch of root.querySelectorAll('[data-daily-swatch]')) swatch.style.background = `rgb(${color.rgb})`;
-    $('[data-daily-name]').textContent = `Daily color ${n}`;
-    $('[data-daily-note]').textContent = done
-      ? `Matched in ${inParts(kept.day.parts)}, ${inStars(done)}. A new one comes tomorrow.`
-      : 'One color, the same for everyone today.';
+    $('[data-daily-note]').textContent = done ? `Matched, ${inStars(done)}` : 'The same for everyone';
     for (const button of picker.querySelectorAll('[data-painting]')) {
       const painting = paintings.find(({ key }) => key === button.dataset.painting);
       const results = resultsOf(painting).filter(Boolean);
@@ -592,6 +595,7 @@ export function mountGame(root, mixer) {
       answer.textContent = error.message;
     }
     fillSave();
+    answer.scrollIntoView({ block: 'nearest' }); // the card can be taller than the board
   });
 
   /** The color just matched, or the day's color matched earlier. */
@@ -696,6 +700,7 @@ export function mountGame(root, mixer) {
     if (!round) return usual;
     const best = partsOf(color().recipe);
     goal.textContent = hinted[at] ? `Two stars for ${inParts(Math.ceil(best * 1.5))} or fewer` : `Three stars for ${inParts(best)} or fewer`;
+    goal.dataset.short = hinted[at] ? `★★☆ in ${Math.ceil(best * 1.5)} parts` : `★★★ in ${inParts(best)}`;
     nextButton.textContent = over() ? 'See the painting' : 'Next color';
     if (!showing) return usual;
     const { stars, parts } = just ?? result;
@@ -717,17 +722,31 @@ export function mountGame(root, mixer) {
     const recipe = fromCode(color().recipe);
     const name = (k) => inWords(TUBES[k].name);
     if (!amounts) return `Start with ${name(recipe.indexOf(Math.max(...recipe)))}.`;
+    const again = `Wipe the board and start with ${name(recipe.indexOf(Math.max(...recipe)))}.`;
     const stray = amounts.findIndex((v, k) => v > 0.4 && !recipe[k]);
     if (stray >= 0) {
-      const set = [...new Set(recipe.map((n, k) => (n ? k : -1)).filter((k) => k >= 0))];
-      const next = nextPart(amounts, color().rgb, set);
-      return next === null ? `This color doesn’t need ${name(stray)}. Wipe the board and start a new pile.` : `Try one more part of ${name(next)}.`;
+      if (compare(amounts, color().rgb).matched) return RIGHT;
+      // Worth saving only if a few more parts get it there. Otherwise one hint after another leads nowhere.
+      const set = recipe.flatMap((n, k) => (n ? [k] : []));
+      let pile = amounts;
+      let first = null;
+      for (let i = 0; i < FEW; i++) {
+        const next = nextPart(pile, color().rgb, set);
+        if (next === null) break;
+        first ??= next;
+        pile = pile.map((v, k) => (k === next ? v + 1 : v));
+        if (compare(pile, color().rgb).matched) return `Try one more part of ${name(first)}.`;
+      }
+      return `This color doesn’t need ${name(stray)}. ${again}`;
     }
     // The smallest batch of the recipe that this pile can still grow into.
-    const batch = Math.max(1, ...recipe.map((n, k) => (n ? Math.ceil((amounts[k] - 0.4) / n) : 0)));
-    const short = recipe.map((n, k) => (n * batch - amounts[k]) / (n * batch || 1));
+    const over = recipe.map((n, k) => (n ? Math.ceil((amounts[k] - 0.4) / n) : 0));
+    const batch = Math.max(1, ...over);
+    const short = recipe.map((n, k) => Math.round(n * batch - amounts[k]));
+    if (sum(short) <= 0) return RIGHT;
+    if (batch > 1 && sum(short) > FEW) return `There’s too much ${name(over.indexOf(batch))}. ${again}`;
     const next = short.indexOf(Math.max(...short));
-    return short[next] * recipe[next] * batch < 0.4 ? 'The parts are right. Mix the pile until it is one color.' : `Try one more part of ${name(next)}.`;
+    return `Add ${short[next] === 1 ? 'one more part' : `${short[next]} more parts`} of ${name(next)}.`;
   }
 
   nextButton.addEventListener('click', () => {
@@ -760,6 +779,15 @@ export function mountGame(root, mixer) {
     const stars = starsIn(results),
       all = MOST * colors.length;
     won.querySelector('[data-won-title]').textContent = paintingTitle(results, colors.length);
+    won.querySelector('[data-won-row]').replaceChildren(
+      ...Array.from({ length: all }, (_, i) => {
+        const star = document.createElement('span');
+        star.textContent = '★';
+        star.classList.toggle('lit', i < stars);
+        star.style.setProperty('--i', i);
+        return star;
+      }),
+    );
     won.querySelector('[data-won-stars]').textContent = `${stars} of ${all} stars.${stars < all ? ` ${all - stars} more ${all - stars === 1 ? 'makes' : 'make'} it a Masterpiece.` : ''}`;
     const rise = won.querySelector('[data-won-rise]');
     rise.hidden = !round.promoted;
@@ -778,6 +806,8 @@ export function mountGame(root, mixer) {
       }),
     );
     won.showModal();
+    won.scrollTop = 0;
+    finish.play(painting.picture, colors.map(({ rgb }) => rgb));
   }
   won.querySelector('[data-won-again]').addEventListener('click', () => {
     won.close();
