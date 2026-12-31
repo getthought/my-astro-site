@@ -82,6 +82,7 @@ export const GROUNDS = [
 const WORDS = 'I painted this in my browser.'; // goes with a painting posted from a computer
 const NUDGE = 25; // strokes before a one-time reminder that a painting can be shared
 const DRY_SECONDS = 30; // the page stops animating this long after the last touch
+const OPENING_SECONDS = 16; // or this long after the opening strokes, if nobody has painted. They stop moving by 14
 const STEPS = 4; // simulation steps per 60th of a second
 const MAX_CELLS = 620000; // simulation resolution cap, keeps phones smooth
 const UNDO = 6;
@@ -2069,8 +2070,9 @@ export function mountPaint(root) {
       awakeUntil = 0,
       going = false,
       debt = 0;
+    const rest = () => (touched ? DRY_SECONDS : OPENING_SECONDS) * 1000;
     function wake() {
-      awakeUntil = performance.now() + DRY_SECONDS * 1000;
+      awakeUntil = performance.now() + rest();
       if (!going) {
         going = true;
         last = performance.now();
@@ -2094,7 +2096,7 @@ export function mountPaint(root) {
         debt--;
       }
       show();
-      if (script.length || brushes.size) awakeUntil = now + DRY_SECONDS * 1000;
+      if (script.length || brushes.size) awakeUntil = now + rest();
       // The paint holds still while the finished picture is up.
       if (visible && !finished.open && now < awakeUntil) requestAnimationFrame(tick);
       else going = false;

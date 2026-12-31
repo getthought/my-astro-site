@@ -13,8 +13,9 @@ const pieces = await getStream();
   wholeTitle="getthought: a playground for painting, design and code"
   structuredData={(site) => [websiteData(site), personData(site)]}
 >
-  {/* Short enough that the next section shows, so there is always somewhere to scroll from on a phone. */}
-  <section class="h-[calc(100svh-8.5rem)] min-h-[30rem] border-b border-line" aria-label="Wet paint, a painting toy">
+  {/* Short enough that the next section shows, so there is always somewhere to scroll from on a phone.
+      --header is how far the menu hangs over it, so the paint box starts in place before its script runs. */}
+  <section class="h-[calc(100svh-8.5rem)] min-h-[30rem] border-b border-line [--header:5.75rem]" aria-label="Wet paint, a painting toy">
     <WetPaint />
   </section>
 

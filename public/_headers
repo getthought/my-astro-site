@@ -1,0 +1,11 @@
+# Files in /_astro/ get a new name whenever they change, so browsers can reuse them without asking.
+# Not "immutable" for a year: this rule also covers a 404 for a file that is still being deployed,
+# and an hour later the browser checks again in the background.
+/_astro/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=31536000
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=2592000
