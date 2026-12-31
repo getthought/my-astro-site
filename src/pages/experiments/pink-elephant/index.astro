@@ -37,11 +37,19 @@ const { title, searchTitle, summary, image, imageAlt } = piece.data;
 <div class="say off" id="found" role="status">
   <h2 id="prize">You found the elephant</h2>
   <p id="met"></p>
+  <button id="strip" type="button"><span class="row-of-beasts"></span><span class="tally"></span></button>
   <div class="row"><button id="on" type="button">Keep exploring</button><button id="again" class="quiet" type="button">Let it hide again</button><button id="save" class="quiet" type="button">Save a picture</button></div>
 </div>
 <a class="home" href="/" aria-label="getthought, home"><img src="/gt-bug-logo.svg" alt=""></a>
-<div class="tools"><a href="/experiments/pink-elephant/notes/">Notes</a><button id="tilt" class="quiet" type="button" hidden>Use tilt</button><button id="sound" class="quiet" type="button">Turn sound off</button></div>
+<div class="tools"><a href="/experiments/pink-elephant/notes/">Notes</a><button id="book" class="quiet" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h12a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2zM5 17.5a2 2 0 0 1 2-2h12M9 8.5h6"/></svg><span>Sketchbook</span> <b>0/14</b></button><button id="tilt" class="quiet" type="button" hidden>Use tilt</button><button id="sound" class="quiet" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span>Turn sound off</span></button></div>
 <div id="photo" role="dialog" aria-label="Your picture" hidden><img alt="Your elephant scene"><p>Right-click or press and hold the picture to save it.</p><button type="button">Close</button></div>
+<dialog id="pages" aria-labelledby="book-title">
+  <div class="paper">
+    <header><h2 id="book-title">Your sketchbook</h2><button class="shut" type="button" aria-label="Close the sketchbook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <p id="tally"></p>
+    <div id="sheet"></div>
+  </div>
+</dialog>
 <p id="note" role="status" hidden></p>
 <script>
   import '../../../scripts/pink-elephant.js';
@@ -75,5 +83,30 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .tools button{min-height:44px;padding:0 14px;font-size:15px;background:#05080ab8}.tools button:hover{background:#1a2226}
 #photo{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:20px;background:#05080af2;text-align:center}
 #photo[hidden],.tools [hidden]{display:none}#photo img{max-width:100%;max-height:72vh;border-radius:6px}
-@media(max-width:600px){#note{top:70px}}
+.tools button{display:inline-flex;align-items:center;gap:7px}.tools button b{font-weight:650;font-variant-numeric:tabular-nums;color:var(--pink)}
+.tools svg,.shut svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#sound svg{display:none}#sound .mute,#sound.muted .on{display:none}#sound.muted .mute{display:inline}
+#book.new{animation:met .9s ease-out}
+@keyframes met{0%{background:var(--pink);color:#2a0712;scale:1}25%{scale:1.1}100%{scale:1}}
+/* the sketchbook: pencil until you meet them, then paint */
+.beast{position:relative;display:block;aspect-ratio:1}.beast img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.beast .pencil{opacity:.62}.beast.met .pencil{opacity:0}
+.fresh .paint{mask:linear-gradient(105deg,#000 44%,#0000 56%) 100% 0/300% 100% no-repeat;animation:paint-in .4s ease-out var(--wait,0s) both}
+.fresh .pencil{animation:pencil-out .1s linear calc(var(--wait,0s) + .35s) both}
+@keyframes paint-in{to{mask-position:0 0}}
+@keyframes pencil-out{from{opacity:.62}to{opacity:0}}
+#strip{display:grid;gap:4px;justify-items:center;width:min(100%,460px);min-height:0;padding:8px 12px 7px;background:#f3ecdf;color:#3b3531;font-size:15px}
+#strip:hover{background:#fbf6ec}
+.row-of-beasts{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;width:100%}
+#pages{width:min(940px,100% - 24px);max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:10px;background:#f3ecdf;color:#3b3531;color-scheme:light;overflow:auto;overscroll-behavior:contain}
+#pages::backdrop{background:#05080ac7}
+.paper{padding:22px 26px 28px}.paper header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.paper h2{font-size:clamp(22px,3vw,30px)}.paper h3{margin:22px 0 8px;font-size:16px;font-weight:650;color:#6b625a}
+.shut{display:grid;place-items:center;width:44px;min-height:44px;margin:-6px -10px -6px 0;padding:0;background:none;color:inherit}.shut:hover{background:#e4dac8}
+.shut:focus-visible{outline-color:#3b3531}
+#sheet ul{display:grid;grid-template-columns:repeat(7,1fr);gap:14px 16px;margin:0;padding:0;list-style:none;text-align:center;font-size:15px;line-height:1.25}
+#sheet .name{display:block;margin-top:6px}#sheet .unmet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:700px){.paper{padding:16px 18px 22px}.paper h3{margin-top:16px}#sheet ul{grid-template-columns:repeat(4,1fr);gap:12px}#sheet ul{font-size:14px}}
+@media(max-width:600px){#note{top:70px}.tools{gap:6px}.tools a,.tools button{padding:0 11px}#book span,#sound span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#sound svg{display:block}.say{gap:11px}#met{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(prefers-reduced-motion:reduce){#book.new,.fresh .paint,.fresh .pencil{animation:none}.fresh .paint{mask:none}}
 </style>

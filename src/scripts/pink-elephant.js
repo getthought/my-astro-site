@@ -1,5 +1,6 @@
 // The pink elephant hunt: an endless painted jungle, and the ocean inside the elephant.
 // WebGL 2, no libraries. Tuning values come first, and the pictures are listed in public/pink-elephant/{art,sea}/manifest.json.
+import { sketchbook } from './elephant-book.js';
 // ---------- Things to tune ----------
 const TUNE = {
   lightRadius: 450,        // size of the flashlight, in scene units (the scene is 1000 tall)
@@ -8,6 +9,7 @@ const TUNE = {
   hideAside: [1300, 3400], // how far to the side the elephant hides
   hideDeep: [4.5, 7.5],     // and how deep. Holding down moves you about 1 deep per second
   paintTrail: 2900,        // pink paint starts showing up this far from the elephant
+  comeCloser: 2.2,         // how strongly holding draws you toward an elephant you have spotted
   walkSpeed: 950,
   pushSpeed: 0.9,          // how fast holding down takes you deeper
   holdDelay: 170,          // milliseconds before a press counts as a hold
@@ -76,7 +78,7 @@ void main(){
 const FRAG = `#version 300 es
 precision highp float; precision highp int;
 in vec2 uv; in vec2 pos; in float va; out vec4 col;
-uniform sampler2D tex, noise; uniform vec2 light, texel; uniform float radius, dark, relief, shade, haze, blur, flip, glow, fade, time, wet;
+uniform sampler2D tex, noise; uniform vec2 light, texel; uniform float trim, radius, dark, relief, shade, haze, blur, flip, glow, fade, time, wet;
 uniform vec3 flood, ambient, fog, hue, wetA, wetB, wetC; uniform vec4 tint; uniform mat3 zone; uniform int mode;
 float lum(vec2 p){ vec4 c=texture(tex,p,blur); return dot(c.rgb,vec3(.35,.5,.15)); }
 // the paint burst: 0 outside it, 1 inside, with fingers of paint along the edge
@@ -115,7 +117,9 @@ void main(){
     float b=texture(noise,vec2(uv.x*.12,uv.y*.55+.5)).r, a=smoothstep(1.,.2,abs(uv.y)+(b-.4)*1.1)*(.35+b)*va*fade;
     col=vec4(mix(hue,vec3(1.,.78,.3),b)*a,a*.2); return;
   }
-  vec4 t=mode==5?vec4(tint.rgb,1.):texture(tex,uv,blur); if(t.a*va<.004) discard;
+  vec4 t=mode==5?vec4(tint.rgb,1.):texture(tex,uv,blur); 
+  if(trim>.5&&mode==0){ float k=texture(noise,vec2(uv.y*2.3,uv.x*.2)).r*.13; t*=smoothstep(k,k+.09,min(uv.x,1.-uv.x)); }   // a tree cut straight from the canvas gets a rough bark edge
+  if(t.a*va<.004) discard;
   float l=mode==5?.4:lum(uv);
   t.rgb=mix(t.rgb,tint.rgb*(l*1.5+.12*t.a),mode==5?0.:tint.a);
   t.rgb=max(zone*t.rgb,0.);
@@ -218,11 +222,12 @@ addEventListener('drop', async e => {
 
 // ---------- State ----------
 const S = {
-  cam:0, vel:0, eye:0, deep:0, push:0, pushing:false, bob:0, home:{x:0, z:3}, misses:0, meet:null, gone:new Set(), met:new Set(), found:false, lit:0, dwell:0, finds:0,
+  cam:0, vel:0, eye:0, deep:0, push:0, pushing:false, bob:0, home:{x:0, z:3}, misses:0, meet:null, gone:new Set(), met:new Set(), found:false, lit:0, dwell:0, finds:0, held:0, waited:0,
   foundT:0, part:0, trail:[], flies:[], bubbles:[], school:null, schoolIn:4, enter:null, drops:[], snake:null, snakeIn:11, walk:null, sightIn:TUNE.firstSight, path:[], spotted:false, chase:0, cover:1, seen:0, scent:1, nest:{x:0, z:3}, den:{x:0, z:3}, rumbleIn:3, tilt:{x:0, y:0}, tiltAim:{x:0, y:0}, wet:0, fast:0,
   light:{x:0, y:0}, aim:{x:0, y:0}, pointer:null, drag:null, keys:new Set(), touched:false, travelled:0, seed:Math.random()*1e6|0,
 };
-window.jungle = {S, get art() { return art; }, get world() { return W.name; }, enter:async to => { if (to === 'jungle') travel(JUNGLE); else { await loadSea(); travel(SEA); } }, makeSound:(...a) => makeSound(...a), savePicture:() => savePicture(), TUNE, ANIMALS, goTo};     // handy in the browser console
+const book = sketchbook({button:$('book'), strip:$('strip'), dialog:$('pages'), sheet:$('sheet'), line:$('tally'), onClose:() => canvas.focus({preventScroll:true})});
+window.jungle = {S, book, get art() { return art; }, get world() { return W.name; }, enter:async to => { if (to === 'jungle') travel(JUNGLE); else { await loadSea(); travel(SEA); } }, makeSound:(...a) => makeSound(...a), savePicture:() => savePicture(), TUNE, ANIMALS, goTo};     // handy in the browser console
 let vw = 1778, vh = 1000, unit = 1, quality = Math.min(devicePixelRatio || 1, 1.5);
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -303,7 +308,7 @@ function draw(pic, x, y, w, h, o) {
   gl.uniform2f(U.texel, 1.6/pic.px, 1.6/pic.py);
   gl.uniform1f(U.flip, o.flip ?? 1); gl.uniform1f(U.sway, o.sway ?? 0); gl.uniform1f(U.rooted, o.hang ? 0 : 1);
   gl.uniform1f(U.shade, o.shade ?? 1); gl.uniform1f(U.haze, o.haze ?? 0); gl.uniform1f(U.blur, o.blur ?? 0);
-  gl.uniform1f(U.dark, TUNE.darkness*(o.dim ?? 1)); gl.uniform1f(U.elephant, o.elephant ? 1 : 0); gl.uniform1f(U.ears, o.ears ?? 0); gl.uniform1f(U.glow, o.glow ?? 0); gl.uniform1f(U.fade, o.fade ?? 1); gl.uniform4fv(U.tint, o.tint ?? NONE);
+  gl.uniform1f(U.dark, TUNE.darkness*(o.dim ?? 1)); gl.uniform1f(U.elephant, o.elephant ? 1 : 0); gl.uniform1f(U.trim, o.trim ? 1 : 0); gl.uniform1f(U.ears, o.ears ?? 0); gl.uniform1f(U.glow, o.glow ?? 0); gl.uniform1f(U.fade, o.fade ?? 1); gl.uniform4fv(U.tint, o.tint ?? NONE);
   gl.drawElements(gl.TRIANGLES, setup.count, gl.UNSIGNED_SHORT, 0);
 }
 // Perspective: something at distance d is drawn 1/d times its size, around a point on the horizon.
@@ -471,7 +476,10 @@ function drawRow(row, d, t, lit) {
   const windy = (at, q, w) => calm.matches ? 0 : Math.sin(t*(sea ? .55 : .7) + q(5)*6.3 + at*.002)*w*p*W.sway;
   each('trunk', 0, 1500, (pic, at, q) => {
     const tall = pic.h > 900, s = p*mix(1.42, 1.65, q(1))*(tall ? vh/1000 : .8), w = pic.w*s, h = pic.h*s, x = across(at, p), [mx] = clearing(x, d, v, lit);
-    draw(pic, x - w/2 + mx*1.3, tall ? ground(p) + 20*p - h : -30, w, h, {...base, flip:q(2) < .5 ? -1 : 1, hang:!tall, sway:windy(at, q, 3)});
+    // a tree that crosses in front of the elephant thins out, so it never hides the thing you are chasing
+    const gap = S.home.z - S.deep, over = d < gap && gap < 3.3 ? (x + mx*1.3 - across(S.home.x, 1/gap))/(w*.5 + 420/gap) : 9;
+    const fade = v.fade*(1 - .85*Math.max(S.part, S.chase)*Math.exp(-(over**4)));
+    draw(pic, x - w/2 + mx*1.3, tall ? ground(p) + 20*p - h : -30, w, h, {...base, fade, trim:true, flip:q(2) < .5 ? -1 : 1, hang:!tall, sway:windy(at, q, 3)});
   });
   if (sea && (row & 1)) each('canopy', 1, 2100, (pic, at, q) => {      // little jellyfish, pulsing along high up
     const beat = calm.matches ? 0 : Math.sin(t*1.5 + q(5)*6.3), s = p*mix(.4, .75, q(1)), w = pic.w*s*(1 + beat*.05), h = pic.h*s*(1 - beat*.05);
@@ -668,7 +676,7 @@ function render(t) {
 
 // ---------- Moving about ----------
 const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
-const how = () => (mouse ? 'Press and hold to go deeper. Move to either side to wander. ' : 'Press and hold to go deeper. Drag to wander, tap to point your light. ') + W.clue;
+const how = () => (mouse ? 'Press and hold, or hold the space bar, to go deeper. Move to either side, or use the arrow keys, to wander. ' : 'Press and hold to go deeper. Drag to wander, tap to point your light. ') + W.clue;
 $('how').textContent = how();
 const place = e => ({x:e.clientX*unit, y:e.clientY*unit});
 canvas.addEventListener('pointermove', e => {
@@ -693,14 +701,18 @@ const release = e => {
   if (S.drag?.id !== e.pointerId) return;
   clearTimeout(hold);
   if (S.pushing) { S.pushing = false; S.vel = 0; S.drag = null; return; }
-  if (S.drag.moved < 12) S.aim = place(e);
+  if (S.drag.moved < 12) {
+    S.aim = place(e);
+    const b = elephantBox();               // a tap anywhere on a spotted elephant points the light right at it
+    if (b && S.spotted && !S.found && S.aim.x > b.x && S.aim.x < b.x + b.w && S.aim.y > b.y && S.aim.y < b.y + b.h) S.aim = {x:b.fx, y:b.fy};
+  }
   if (performance.now() - S.drag.t > 90) S.vel = 0;
   S.drag = null;
 };
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('pointerleave', () => S.pointer = null);
 canvas.addEventListener('wheel', e => { e.preventDefault(); S.touched = true; const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY)*(e.deltaMode ? 30 : 1); S.vel = clamp(S.vel + d*7, -2600, 2600); }, {passive:false});
-addEventListener('keydown', e => { if (e.code === 'Space' && e.target === canvas) { e.preventDefault(); S.touched = true; S.pushing = !S.found || !!S.enter; return; } if (!/^Arrow/.test(e.key)) return; e.preventDefault(); S.keys.add(e.key); S.touched = true; S.pointer = null; });
+addEventListener('keydown', e => { if (book.isOpen) return; if (e.code === 'Space' && (e.target === canvas || e.target === document.body)) { e.preventDefault(); S.touched = true; S.pushing = !S.found || !!S.enter; return; } if (!/^Arrow/.test(e.key)) return; e.preventDefault(); S.keys.add(e.key); S.touched = true; S.pointer = null; });
 addEventListener('keyup', e => { if (e.code === 'Space' && !S.drag) S.pushing = false; S.keys.delete(e.key); });
 addEventListener('blur', () => { S.keys.clear(); S.pointer = null; S.pushing = false; S.drag = null; });
 // ---------- From one world to the other ----------
@@ -710,6 +722,7 @@ function loadSea() {                         // the ocean is only fetched once s
 }
 function travel(to) {                        // swap worlds; the throat hides the join
   W.at = {cam:S.cam, deep:S.deep}; W = to; art = to.art; PLAIN = {...to.zones[0], ...(to === SEA ? {m:ZONES[0].m, amb:[.9,1.5,1.9]} : {})}; zoneNow = null;
+  if (to === SEA) book.dive();
   const at = to === JUNGLE && to.at || {cam:0, deep:0};
   Object.assign(S, {cam:at.cam, eye:at.cam, deep:at.deep, vel:0, push:0, pushing:false, found:false, leaving:false, foundT:0, lit:0, part:0, wet:0, burst:null, blown:false, meet:null, spot:null, snake:null, snakeIn:mix(14, 24, Math.random()), school:null, schoolIn:3.5,
     walk:null, spotted:false, chase:0, sightIn:TUNE.firstSight, gone:new Set(), trail:[], flies:[], bubbles:[], drops:[], travelled:0, dwell:0, tip:null, drag:null});
@@ -748,6 +761,20 @@ function enter(dt) {
 }
 $('again').addEventListener('click', () => { S.found = false; S.leaving = true; S.met.clear(); $('found').classList.add('off'); canvas.focus({preventScroll:true}); });
 
+// Holding draws you toward an elephant you have spotted, so it can never stop you half off the edge of the screen.
+// Steer clearly the other way and you walk on past it.
+function approach(dt) {
+  const gap = S.home.z - S.deep, off = S.home.x - S.eye, inView = S.spotted && !S.leaving && !S.meet && gap > NEAR && gap < 3.3 && Math.abs(off)/gap < vw*.75;
+  if (inView && S.pushing) {
+    const turn = (S.aim.x - vw/2)*Math.sign(off), away = turn < 0 && Math.abs(off)/gap > vw*.08 ? smooth(vw*.12, vw*.3, -turn) : 0;
+    S.cam += off*(1 - Math.exp(-dt*TUNE.comeCloser*mix(.35, 1, smooth(2.8, 1.3, gap))*(1 + S.held)*(1 - away)));
+  }
+  if (inView && !S.walk && gap < 1.95 && Math.abs(off)/gap < vw*.6) {
+    S.waited += dt;
+    if (S.waited > 3) { S.waited = -9; say(mouse ? 'It’s right there. Point your light at it.' : 'It’s right there. Tap it.'); }
+  } else S.waited = Math.min(S.waited + dt, 0);
+}
+
 function step(dt, t) {
   if (!S.touched) {                                      // before anyone touches it, the light looks around by itself
     S.aim = calm.matches ? {x:vw*.5, y:vh*.45} : {x:vw*(.5 + .24*Math.sin(t*.45)), y:vh*(.48 + .14*Math.sin(t*.7))};
@@ -768,7 +795,8 @@ function step(dt, t) {
     if (S.pointer && !S.drag && !S.pushing && !S.leaving && !S.meet) { const u = S.pointer.x/vw*2 - 1; want = Math.sign(u)*smooth(.45, .98, Math.abs(u)); }
     if (want) S.vel += (want*TUNE.walkSpeed - S.vel)*(1 - Math.exp(-dt*3)); else if (!S.drag) S.vel *= Math.exp(-dt*2.6);
     if (!S.drag) { S.cam += S.vel*dt; S.travelled += Math.abs(S.vel*dt); }
-    if (S.pushing) S.cam += (S.aim.x - vw/2)*1.1*S.push*dt;           // you walk toward your light
+    if (S.pushing) S.cam += (S.aim.x - vw/2)*1.1*Math.max(S.push, S.held*TUNE.pushSpeed)*dt;     // you walk toward your light
+    approach(dt);
     if (!S.pushing && !S.leaving && S.push < .12) {                  // come to rest with a row of plants just ahead
       const gap = ((S.deep + 1.02)/ROW) % 1; S.deep += (gap < .5 ? -gap : 1 - gap)*ROW*(1 - Math.exp(-dt*1.6));
     }
@@ -780,6 +808,7 @@ function step(dt, t) {
   }
   // you stop in front of the elephant instead of walking through it
   const gap = S.home.z - S.deep, blocked = S.spotted && Math.abs(S.home.x - S.eye)/gap < vw*.55 ? smooth(.95, 1.35, gap) : 1;
+  S.held += ((S.pushing && !S.found && !S.meet ? 1 - blocked : 0) - S.held)*(1 - Math.exp(-dt*6));     // stopped by the elephant, but still able to step sideways
   S.push += ((S.pushing && (!S.found || S.enter?.stage === 'mouth') && !S.meet ? TUNE.pushSpeed*(S.enter?.stage === 'mouth' ? 1 : blocked) : 0) - S.push)*(1 - Math.exp(-dt*(S.pushing ? 3.2 : 4)));
   if (!S.found) { S.deep += S.push*dt; S.travelled += S.push*dt*600; }
   const ease = 1 - Math.exp(-dt*(S.touched ? 11 : 3));
@@ -792,9 +821,10 @@ function step(dt, t) {
   if (S.enter) return;
   const b = elephantBox();
   if (b && b.d < (S.walk ? 1.4 : 1.95) && !S.found && !S.leaving && !S.meet) {
-    const on = S.touched && Math.hypot(S.light.x - b.fx, (S.light.y - b.fy)*.8) < b.w*.36 && Math.abs(S.vel) < 1100;
+    const on = S.touched && Math.hypot(S.light.x - b.fx, (S.light.y - b.fy)*.8) < b.w*.36 && Math.abs(S.vel) < 1100
+      || S.pushing && S.spotted && b.d < 1.3 && Math.abs(b.fx - vw/2) < b.w*.22;      // or you have walked right up to it
     S.dwell = on ? S.dwell + dt : 0;
-    if (S.dwell > TUNE.dwell) { S.found = true; S.pushing = false; S.dwell = 0; const m = [...S.met]; $('met').textContent = m.length ? `Along the way you met ${m.length > 1 ? m.slice(0,-1).join(', ') + ' and ' : ''}${m.at(-1)}.` : ''; $('note').hidden = true; S.drag = null; S.finds++; $('intro').classList.add('off'); S.sightIn = TUNE.firstSight; S.spotted = false; setTimeout(() => S.found && $('found').classList.remove('off'), calm.matches ? 2600 : 4300); }
+    if (S.dwell > TUNE.dwell) { S.found = true; S.pushing = false; S.dwell = 0; const m = [...S.met]; $('met').textContent = m.length ? `Along the way you met ${m.length > 1 ? m.slice(0,-1).join(', ') + ' and ' : ''}${m.at(-1)}.` : ''; $('note').hidden = true; S.drag = null; S.finds++; const world = W.name; book.add(world === 'sea' ? 'octopus' : 'elephant'); $('intro').classList.add('off'); S.sightIn = TUNE.firstSight; S.spotted = false; setTimeout(() => { if (S.found) { book.fill(world); $('found').classList.remove('off'); } }, calm.matches ? 2600 : 4300); }
   }
   // false finds
   if (S.meet) {
@@ -809,6 +839,7 @@ function step(dt, t) {
     S.spot = seen && S.spot?.key === seen.key ? {key:seen.key, t:S.spot.t + dt} : seen ? {key:seen.key, t:0} : null;
     if (S.spot?.t > TUNE.dwell*.8 && Math.abs(S.vel) < 1100) {
       S.meet = {key:seen.key, t:0}; S.spot = null; sound?.animal(seen.pic.name, (seen.cx/vw - .5)*2); S.vel *= .2; say(seen.a.line);
+      book.add(seen.pic.name);
       S.met.add(seen.pic.name ? (seen.pic.name === 'frog' ? 'a tree frog' : seen.a.met ?? 'a ' + seen.pic.name) : 'a stranger');
     }
   }
@@ -864,7 +895,7 @@ function life(dt, t) {
   // the snake
   if (S.snake) {
     const s = S.snake, was = s.t; s.t += dt; s.turn += (clamp((S.light.x - (s.head?.[0] ?? vw/2))/260, -1, 1) - s.turn)*(1 - Math.exp(-dt*3));
-    if (was < .4 && s.t >= .4 && !S.found) { say(W.ribbon); S.met.add(W.ribbonMet); sound?.animal(W === SEA ? 'eel' : 'snake', s.head ? (s.head[0]/vw - .5)*2 : 0); }
+    if (was < .4 && s.t >= .4 && !S.found) { say(W.ribbon); S.met.add(W.ribbonMet); book.add(W === SEA ? 'eel' : 'snake'); sound?.animal(W === SEA ? 'eel' : 'snake', s.head ? (s.head[0]/vw - .5)*2 : 0); }
     if (s.t > 7 || s.z - S.deep < NEAR) S.snake = null;
   } else if (roaming && S.chase === 0 && (S.snakeIn -= dt) < 0) dropSnake();
   stroll(dt, roaming);
@@ -1010,7 +1041,7 @@ function makeSound(ctx) {
 }
 let sound = null, quiet = false;
 try { quiet = localStorage.getItem('jungle-quiet') === '1'; } catch { /* storage may be off */ }
-const soundLabel = () => { $('sound').textContent = quiet ? 'Turn sound on' : 'Turn sound off'; };
+const soundLabel = () => { $('sound').querySelector('span').textContent = quiet ? 'Turn sound on' : 'Turn sound off'; $('sound').classList.toggle('muted', quiet); };
 function wakeSound() {                       // browsers only allow sound after a press
   if (quiet) return;
   if (!sound) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { sound = makeSound(new A()); } catch { return; } }
@@ -1072,7 +1103,7 @@ function frame(ms) {
   const dt = Math.min(.05, (ms - last)/1000 || .016), t = ms/1000;
   slow = mix(slow, ms - last, .04); last = ms;
   if (slow > 30 && slow < 200 && quality > .8 && t > 4) { quality = Math.max(.75, quality*.75); slow = 0; resize(); }   // keep it fluid on slower machines
-  step(dt, t); render(t);
+  if (!book.isOpen) { step(dt, t); render(t); }
   requestAnimationFrame(frame);
 }
 
