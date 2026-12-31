@@ -315,7 +315,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
           <button type="button" data-undo disabled>Undo</button>
           <button type="button" data-dry disabled>Dry</button>
           <button type="button" data-clear>Clear</button>
-          <button type="button" aria-label="Save and open paintings" aria-expanded="false" aria-controls="paint-keep" data-keep-toggle>Save</button>
+          <button type="button" class="second" aria-label="Save and open paintings" aria-expanded="false" aria-controls="paint-keep" data-keep-toggle>Save</button>
           <button type="button" class="main" aria-label="Finish & share" data-finish disabled>Finish<span class="and-share"> & share</span></button>
         </div>
       </div>
@@ -1373,6 +1373,14 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     justify-content: center;
     gap: 0 2px;
   }
+  /* Next in line after Finish & share. */
+  .actions .second {
+    margin-inline: 6px;
+    border: 1px solid var(--color-ink);
+  }
+  .second[aria-expanded='true'] {
+    background: rgb(23 23 26 / 0.07);
+  }
   dialog {
     width: 100vw;
     height: 100dvh;
@@ -1594,6 +1602,10 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     }
     .actions button {
       padding: 0 4px;
+    }
+    .actions .second {
+      margin-inline: 2px 4px;
+      padding-inline: 9px;
     }
     .caret {
       display: none;
