@@ -2,6 +2,7 @@
 // Two layers of pixels hold the paint, one wet and one dry. Every step the wet layer sags,
 // spreads and dries, and the brush stamps colour into it along the pointer's path.
 
+import { mountSweep } from './sweep.js';
 import { FIRST_ANGLE, brushAngle, wayHint } from './brush-angle.js';
 import { gripAt, handFor, holdFromBefore, keepHold, NEAR, tipFrom } from './handle-hold.js';
 import { heldTool } from './held-tool.js';
@@ -105,7 +106,8 @@ const f1 = (v) => v.toFixed(5);
 
 export function mountPaint(root) {
   const $ = (s) => root.querySelector(s);
-  const canvas = $('canvas'),
+  const scratch = root.hasAttribute('data-scratch'), // starts blank, and leaves the painting kept from other pages alone
+    canvas = $('canvas'),
     hint = $('[data-hint]'),
     undoButton = $('[data-undo]'),
     tray = $('[data-tray]'),
@@ -751,6 +753,7 @@ export function mountPaint(root) {
       say: (text) => say(text),
     });
     const view = zoom.view;
+    const sweep = mountSweep(root, canvas);
     // Short messages use the same spot as the opening hint.
     let quiet = 0;
     function say(text, stay) {
@@ -758,6 +761,20 @@ export function mountPaint(root) {
       hint.textContent = text;
       hint.classList.remove('gone');
       if (!stay) quiet = setTimeout(() => hint.classList.add('gone'), 2600);
+    }
+    /** The same, with a way back beside it. */
+    function sayWithUndo(text) {
+      say(text, true);
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.textContent = 'Undo';
+      back.addEventListener('click', () => {
+        undo();
+        hint.classList.add('gone');
+        clearButton.focus({ preventScroll: true });
+      });
+      hint.append(' ', back);
+      quiet = setTimeout(() => hint.classList.add('gone'), 4000);
     }
     // The brush or knife shows where it paints: always under a mouse, and only while painting for a finger.
     // A pen is a brush already, so it gets neither the picture nor a handle to hold.
@@ -1108,6 +1125,7 @@ export function mountPaint(root) {
     function undo() {
       const s = history.pop();
       if (!s) return;
+      sweep.end();
       run('copy', wet.now, { src: s.wet, off: [0, 0] });
       run('copy', dry.now, { src: s.dry, off: [0, 0] });
       free(s.wet);
@@ -1153,10 +1171,15 @@ export function mountPaint(root) {
     clearButton.addEventListener('click', () => {
       script = [];
       remember();
+      show();
+      const pull = sweep.ready('clear');
       wipe();
       work = { id: '' }; // what comes next is another painting, so saving it leaves this one alone
       refresh();
       show();
+      pull();
+      openPanel(null);
+      sayWithUndo('Cleared.');
     });
 
     // ---- Starter drawings: an outline printed on the paper, to color in ----
@@ -1171,9 +1194,10 @@ export function mountPaint(root) {
     function refresh() {
       const label = lines ? 'Hide lines' : 'Show lines';
       for (const b of [linesButton, finishedLines]) {
-        b.hidden = !page;
         b.textContent = label;
       }
+      // In the paint box it keeps its place, or the buttons after it would slide under the pointer.
+      linesButton.disabled = finishedLines.hidden = !page;
       finishButton.disabled = !page && !painted;
       dryButton.disabled = !damp;
       saver?.refresh();
@@ -1278,7 +1302,7 @@ export function mountPaint(root) {
       tray.inert = away;
       $('[data-box]').classList.toggle('away', away);
       tab.setAttribute('aria-expanded', String(!away));
-      $('[data-loaded]').style.background = colors[picked('paint')];
+      loadBrush();
       openPanel(null);
       showResting();
     });
@@ -1364,7 +1388,7 @@ export function mountPaint(root) {
       const found = shown.findIndex(wanted);
       const pick = found < 0 ? Math.max(0, colors.indexOf(want ?? before)) : tubes.length + found;
       shelf.querySelector(`input[value="${pick}"]`).checked = true;
-      $('[data-loaded]').style.background = colors[pick];
+      loadBrush();
       countParts();
       showResting();
     }
@@ -1490,6 +1514,7 @@ export function mountPaint(root) {
       return input;
     }
     shelf.addEventListener('change', (e) => {
+      loadBrush(e.target);
       showResting();
       // People wouldn't guess that a color has tints, so show them. An open panel would be in the way.
       if (panels.every(([, panel]) => panel.hidden)) tints.peekAt(e.target);
@@ -1512,7 +1537,27 @@ export function mountPaint(root) {
       }
     });
 
-    // The brush button wears the brush it will paint with.
+    // The brush button wears the brush it will paint with, and the color that is on it.
+    /** from: the paint it was just dipped in, or nothing if the color came about some other way. */
+    function loadBrush(from) {
+      const hex = colors[picked('paint')],
+        was = brushButton.style.getPropertyValue('--load');
+      $('[data-loaded]').style.background = hex;
+      if (hex === was) return;
+      brushButton.style.setProperty('--load', hex);
+      if (!from || !was || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      from.nextElementSibling?.animate({ translate: ['0 0', '0 3px', '0 0'] }, { duration: 160, easing: 'ease-out' });
+      // The new color climbs the hair from its tip, over the old one.
+      const hair = $('[data-brush-tip] [fill="currentColor"]');
+      if (!hair) return;
+      hair.parentNode.querySelector('.old')?.remove();
+      const old = hair.cloneNode();
+      old.classList.add('old');
+      old.style.color = was;
+      hair.before(old);
+      const climb = hair.animate({ clipPath: ['inset(100% -2px -2px)', 'inset(-2px)'] }, { duration: 220, easing: 'ease-out' });
+      climb.finished.then(() => old.remove(), () => {});
+    }
     function showBrush() {
       const tip = chosen('tip'),
         size = chosen('size'),
@@ -1540,7 +1585,7 @@ export function mountPaint(root) {
       const input = chosen('ground');
       ground = GROUNDS[+input.value];
       root.dataset.canvas = fixed ? 'light' : ground.chalk ? 'dark' : ground.warm ? 'warm' : 'light'; // the site header lies over it
-      $('[data-ground-now]').style.background = ground.hex;
+      $('[data-ground-now]').style.setProperty('--ground', ground.hex);
       panels[2][0].setAttribute('aria-label', `Canvas color: ${ground.name}`);
       show();
     }
@@ -1892,6 +1937,8 @@ export function mountPaint(root) {
       for (const next of script) if (next) dab(...next);
       script = [];
       remember();
+      show();
+      const pass = sweep.ready('dry');
       run('dry', dry.next);
       swap(dry);
       gl.bindFramebuffer(gl.FRAMEBUFFER, wet.now.fbo);
@@ -1901,6 +1948,7 @@ export function mountPaint(root) {
       fresh = true;
       refresh();
       show();
+      pass();
       say('Dry. New paint goes on top without mixing.');
     });
 
@@ -1916,9 +1964,53 @@ export function mountPaint(root) {
       post = $('[data-post]'),
       placeButtons = [...root.querySelectorAll('[data-place]')],
       status = $('[data-status]'),
-      picture = $('[data-picture]');
+      picture = $('[data-picture]'),
+      stamp = $('[data-stamp]'),
+      stampButton = $('[data-stamp-toggle]');
+    // The site's mark goes in the corner of the picture, unless it is asked to stay off.
+    let stamped = true,
+      mark = null;
+    /** Where the mark goes on a picture of this size. */
+    function markAt(w, h) {
+      const tall = Math.max(24, Math.min(w, h) * 0.07),
+        wide = (tall * mark.width) / mark.height,
+        gap = tall * 0.45;
+      return { x: w - gap - wide, y: h - gap - tall, wide, tall };
+    }
+    async function sign(copy) {
+      if (!mark) {
+        const img = new Image();
+        img.src = stamp.src;
+        await img.decode().then(() => (mark = img), () => {});
+      }
+      if (!mark) return;
+      const { x, y, wide, tall } = markAt(copy.width, copy.height),
+        c = copy.getContext('2d');
+      c.save();
+      c.translate(x + wide / 2, y + tall / 2);
+      c.rotate((-2 * Math.PI) / 180);
+      // A thin light edge keeps it clear of orange or dark paint.
+      c.shadowColor = 'rgb(255 255 255 / 0.9)';
+      c.shadowBlur = tall * 0.08;
+      for (let i = 0; i < 3; i++) c.drawImage(mark, -wide / 2, -tall / 2, wide, tall);
+      c.restore();
+    }
+    /** Bring the mark down onto the picture, where it is already printed. */
+    function pressStamp() {
+      if (!mark || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const k = picture.clientWidth / picture.naturalWidth,
+        { x, y, wide, tall } = markAt(picture.naturalWidth, picture.naturalHeight);
+      Object.assign(stamp.style, { left: `${picture.offsetLeft + x * k}px`, top: `${picture.offsetTop + y * k}px`, width: `${wide * k}px`, height: `${tall * k}px` });
+      stamp.hidden = false;
+      stamp.animate({ scale: [1.3, 1], rotate: ['4deg', '-2deg'] }, { duration: 180, easing: 'cubic-bezier(0.4, 0, 1, 1)' }).finished.then(() => (stamp.hidden = true), () => {});
+    }
+    stampButton.addEventListener('click', async () => {
+      stamped = !stamped;
+      stampButton.textContent = stamped ? 'Leave the logo off' : 'Add the logo';
+      if ((await develop()) && stamped) pressStamp();
+    });
     // Draw the sheet once, sharp enough to print, then put the screen back.
-    function snapshot() {
+    async function snapshot() {
       const { width, height } = canvas,
         k = Math.max(1, Math.min(2, 4096 / Math.max(canvas.clientWidth, canvas.clientHeight)) / (width / canvas.clientWidth));
       canvas.width = Math.round(width * k);
@@ -1939,6 +2031,7 @@ export function mountPaint(root) {
       canvas.height = height;
       printPage();
       show();
+      if (stamped) await sign(copy);
       return new Promise((done) => copy.toBlob(done, 'image/png'));
     }
     async function develop() {
@@ -1967,7 +2060,9 @@ export function mountPaint(root) {
       copyButton.hidden = !canCopy() || (canShare && phone);
       for (const b of placeButtons) b.disabled = false;
       await picture.decode().catch(() => {});
-      if (mine === take && finished.open) setPrint();
+      if (mine !== take || !finished.open) return;
+      setPrint();
+      return true;
     }
     for (const button of placeButtons)
       button.addEventListener('click', () => file && postTo(button.dataset.place, { text: WORDS, link: SITE, file, saveLink, status }));
@@ -1992,7 +2087,7 @@ export function mountPaint(root) {
       openPanel(null);
       for (const b of placeButtons) b.disabled = true; // until the picture is ready
       finished.showModal();
-      develop();
+      develop().then((out) => out && stamped && pressStamp());
     });
     finishedLines.addEventListener('click', () => {
       lines = !lines;
@@ -2039,6 +2134,11 @@ export function mountPaint(root) {
         h = root.clientHeight,
         m = Math.min(w, h),
         out = [];
+      // On a short sheet the strokes move closer together, so they end above the hint instead of under it.
+      const roof = h * 0.16,
+        floor = hint.getBoundingClientRect().top - root.getBoundingClientRect().top - 6,
+        squeeze = Math.min(1, (floor - roof) / (h * 0.44)),
+        down = (f) => roof + (f * h - roof) * squeeze;
       const stroke = (paint, radius, tip, pts, wait, degrees = null) => {
         const b = newBrush(
           tubes.findIndex(([name]) => name === paint),
@@ -2058,16 +2158,16 @@ export function mountPaint(root) {
           out.push([b, f(0), f(1)]);
         }
       };
-      const r = Math.max(20, m * 0.062);
+      const r = Math.max(20, m * 0.062) * (0.5 + squeeze / 2);
       stroke(
         'Cobalt blue',
         r,
         'Round',
         [
-          [w * 0.14, h * 0.36],
-          [w * 0.34, h * 0.1],
-          [w * 0.52, h * 0.52],
-          [w * 0.8, h * 0.24],
+          [w * 0.14, down(0.36)],
+          [w * 0.34, down(0.1)],
+          [w * 0.52, down(0.52)],
+          [w * 0.8, down(0.24)],
         ],
         12,
       );
@@ -2076,10 +2176,10 @@ export function mountPaint(root) {
         r * 0.9,
         'Flat',
         [
-          [w * 0.24, h * 0.5],
-          [w * 0.44, h * 0.3],
-          [w * 0.58, h * 0.6],
-          [w * 0.9, h * 0.38],
+          [w * 0.24, down(0.5)],
+          [w * 0.44, down(0.3)],
+          [w * 0.58, down(0.6)],
+          [w * 0.9, down(0.38)],
         ],
         8,
       );
@@ -2088,10 +2188,10 @@ export function mountPaint(root) {
         r * 0.75,
         'Angled',
         [
-          [w * 0.42, h * 0.2],
-          [w * 0.52, h * 0.24],
-          [w * 0.62, h * 0.3],
-          [w * 0.7, h * 0.54],
+          [w * 0.42, down(0.2)],
+          [w * 0.52, down(0.24)],
+          [w * 0.62, down(0.3)],
+          [w * 0.7, down(0.54)],
         ],
         8,
         45,
@@ -2156,6 +2256,7 @@ export function mountPaint(root) {
     /** Resolves to whether the painting is safely stored. */
     function keep() {
       clearTimeout(soon);
+      if (scratch) return Promise.resolve(false);
       return (saving = saving.then(async (stored) => {
         if (!unsaved) return stored;
         try {
@@ -2316,7 +2417,8 @@ export function mountPaint(root) {
       $(`input[name="ground"][value="${Math.max(0, GROUNDS.findIndex(({ name }) => name === kept.ground))}"]`).checked = true;
       showGround();
       showMixes(location.hash.startsWith('#paint=') ? undefined : kept.color);
-      if (kept.view) zoom.set(kept.view);
+      // Straight back from the mixer, carry on in the same spot. At any other time, start with the whole painting.
+      if (kept.view && (location.hash.startsWith('#paint=') || performance.getEntriesByType('navigation')[0]?.type === 'back_forward')) zoom.set(kept.view);
       refresh();
       show();
     }
@@ -2490,6 +2592,7 @@ export function mountPaint(root) {
     document.addEventListener('visibilitychange', () => document.hidden && keep());
 
     function begin() {
+      if (scratch) return refresh();
       if (savedCount()) hint.textContent = 'Welcome back. Your saved paintings are under Save.';
       script = opening();
       painted = damp = true;
@@ -2503,7 +2606,7 @@ export function mountPaint(root) {
     resize();
     showGround();
     layDown();
-    if (keptPainting()) {
+    if (!scratch && keptPainting()) {
       root.inert = true;
       bringBack()
         .catch(() => false)
@@ -2520,6 +2623,11 @@ export function mountPaint(root) {
       const was = visible;
       visible = entry.isIntersecting;
       if (visible && !was) wake();
+      // Scrolled away from, it goes back to showing the whole painting.
+      if (!visible && view.zoom > 1) {
+        zoom.set({ zoom: 1, x: 0, y: 0 });
+        changed();
+      }
     }).observe(root);
     root.paint = { advance, show, art }; // for stepping it by hand from the console
   }

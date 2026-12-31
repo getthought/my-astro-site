@@ -1,0 +1,100 @@
+---
+// The eight painters with a page of their own, in one row of whole pictures at the same height.
+import { Image } from 'astro:assets';
+import dali from '../../assets/painters/dali-photo-1939.jpg';
+import leonardo from '../../assets/painters/leonardo-self-portrait.jpg';
+import monet from '../../assets/painters/monet-photo-1899.jpg';
+import picasso from '../../assets/painters/picasso-portrait-gris.jpg';
+import pollock from '../../assets/painters/pollock-studio-floor.jpg';
+import rembrandt from '../../assets/painters/rembrandt-self-portrait-1660.jpg';
+import vanGogh from '../../assets/painters/van-gogh-self-portrait-straw-hat.jpg';
+import zorn from '../../assets/painters/zorn-self-portrait-model.jpg';
+import { PAINTERS } from '../../lib/painters';
+
+const pictures: Record<string, ImageMetadata> = { leonardo, rembrandt, monet, 'van-gogh': vanGogh, zorn, picasso, dali, pollock };
+---
+
+<section class="painters" aria-labelledby="painters-title">
+  <h2 id="painters-title">Painters and their palettes</h2>
+  <p>The paints, brushes and methods of eight painters, with colors to mix yourself.</p>
+  <ul>
+    {
+      PAINTERS.map(({ id, name, path }) => {
+        const src = pictures[id];
+        return (
+          <li style={`--shape:${(src.width / src.height).toFixed(4)}`}>
+            <a href={path}>
+              <Image src={src} alt="" widths={[200, 400, 600]} sizes="(min-width: 64rem) 9rem, 40vw" />
+              <span>{name}</span>
+            </a>
+          </li>
+        );
+      })
+    }
+  </ul>
+</section>
+
+<style>
+  h2 {
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+  p {
+    margin-top: 0.5rem;
+    max-width: 52ch;
+    color: var(--color-muted);
+    font-size: 1.125rem;
+  }
+  /* Each picture's share of the row matches its shape, so they all come out the same height. */
+  ul {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+  li {
+    flex: var(--shape) 1 0;
+    min-width: 0;
+  }
+  a {
+    display: block;
+  }
+  a :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--shape);
+  }
+  span {
+    display: block;
+    margin-top: 0.5rem;
+    line-height: 1.25;
+    text-decoration: underline transparent 2px;
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color 0.15s;
+  }
+  a:focus-visible span {
+    text-decoration-color: var(--color-orange);
+  }
+  @media (hover: hover) {
+    a:hover span {
+      text-decoration-color: var(--color-orange);
+    }
+  }
+  /* Too narrow for one row: it slides sideways, with the next picture always part way in. */
+  @media (max-width: 63.99rem) {
+    ul {
+      margin-inline: -1.5rem;
+      padding: 4px 1.5rem 0.75rem;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-padding-inline: 1.5rem;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+    }
+    li {
+      flex: none;
+      width: calc(11rem * var(--shape));
+      scroll-snap-align: start;
+    }
+  }
+</style>

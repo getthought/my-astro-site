@@ -14,11 +14,11 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
 ---
 
 <div class="explorer" data-brush-explorer>
-  <div class="sheet" style="-webkit-user-select: none; user-select: none" data-sheet>
+  <div class="sheet" style="-webkit-user-select: none; user-select: none" data-sheet data-explorer-sheet>
     <canvas role="img" aria-label="Practice sheet. Drag to paint, or use the stroke buttons." data-canvas></canvas>
     <HeldTool />
-    <div class="labels" aria-hidden="true" data-labels hidden>
-      {BRUSHES.map(({ name }) => <span>{name}</span>)}
+    <div class="labels" role="group" aria-label="Pick up a brush by its stroke" data-labels hidden>
+      {BRUSHES.map(({ id, name }) => <button type="button" data-pick={id}><span>{name}</span></button>)}
     </div>
     <div class="foot">
       <div class="dial-spot"><AngleDial /></div>
@@ -40,10 +40,10 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
       }
       <label class="clean" title="No paint: a clean brush blends what is on the paper">
         <input type="radio" autocomplete="off" name="brush-color" value="" aria-label="No paint. A clean brush blends what is on the paper" />
-        <span>Clean brush</span>
+        <span><em>Clean brush</em></span>
       </label>
     </fieldset>
-    <label class="press">
+    <label class="press" title="Hold W or S to press harder or lighter while you paint">
       <span>Press</span>
       <input type="range" min="10" max="100" value="75" autocomplete="off" aria-label="How hard you press" data-press />
     </label>
@@ -56,32 +56,45 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
         </label>
       ))}
     </fieldset>
-    <fieldset class="seg" data-ways>
-      <legend>How the brush turns</legend>
-      {[['hold', 'Hold angle'], ['turn', 'Turn it'], ['pen', 'I have a pen']].map(([value, words]) => (
-        <label>
-          <input type="radio" autocomplete="off" name="brush-way" value={value} checked={value === 'hold'} />
-          <span>{words}</span>
-        </label>
-      ))}
-    </fieldset>
-    <fieldset class="seg">
-      <legend>Paint thickness</legend>
-      {[['thick', 'Thick paint'], ['thin', 'Thin']].map(([value, words]) => (
-        <label>
-          <input type="radio" autocomplete="off" name="brush-paint" value={value} checked={value === 'thick'} />
-          <span>{words}</span>
-        </label>
-      ))}
-    </fieldset>
+    <div class="extra" id="brush-extra" data-extra>
+      <fieldset class="seg" data-ways>
+        <legend>How the brush turns</legend>
+        {[['hold', 'Hold angle'], ['turn', 'Turn it'], ['pen', 'I have a pen']].map(([value, words]) => (
+          <label>
+            <input type="radio" autocomplete="off" name="brush-way" value={value} checked={value === 'hold'} />
+            <span>{words}</span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset class="seg">
+        <legend>Paint thickness</legend>
+        {[['thick', 'Thick paint'], ['thin', 'Thin']].map(([value, words]) => (
+          <label>
+            <input type="radio" autocomplete="off" name="brush-paint" value={value} checked={value === 'thick'} />
+            <span>{words}</span>
+          </label>
+        ))}
+      </fieldset>
+    </div>
     <div class="actions">
-      <button type="button" data-undo disabled>Undo</button>
+      <button class="undo" type="button" data-undo disabled>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h9.5a5.5 5.5 0 0 1 0 11H9" /></svg>
+        <span>Undo</span>
+      </button>
+      <button class="more" type="button" aria-expanded="false" aria-controls="brush-extra" data-more>More</button>
       <button type="button" class="main" data-compare>Compare all</button>
     </div>
   </div>
 
   <fieldset class="rack" data-rack>
     <legend>Pick up a brush</legend>
+    <button class="all" type="button" data-compare>
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M6 12c5-6 8 5 13 0" stroke="#5b8df0" /><path d="M23 12c5-6 8 5 13 0" stroke="#f7cf1d" stroke-width="7" />
+        <path d="M5 29c5-6 8 5 13 0" stroke="#e85f2e" stroke-width="7" /><path d="M23 29c5-6 8 5 13 0" stroke="#7fa83a" stroke-width="4" />
+      </svg>
+      <span>Compare all</span>
+    </button>
     {
       BRUSHES.map(({ id, name }, i) => (
         <label style={`--paint:${hexes[built[id].color]}`} data-flat={built[id].flat} data-watery={built[id].watery}>
@@ -206,8 +219,12 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
     .foot .say {
       grid-column: 1 / -1;
     }
-    [data-ways] {
-      order: -1;
+    .comparing .foot .say {
+      grid-row: 2;
+      grid-column: 1;
+      justify-self: start;
+      align-self: end;
+      margin-bottom: 4px;
     }
   }
   .say {
@@ -231,12 +248,48 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
   .labels[hidden] {
     display: none;
   }
-  .labels span {
+  .labels button {
     position: absolute;
     font-size: 0.8125rem;
     line-height: 1.1;
     text-align: center;
-    translate: -50% 0;
+    touch-action: manipulation;
+    pointer-events: auto;
+  }
+  /* A veil of paper over the strokes that aren't being pointed at. */
+  .labels button::before {
+    position: absolute;
+    inset: 0;
+    background: #f7f5ef;
+    opacity: 0;
+    transition: opacity 0.15s;
+    content: '';
+  }
+  .labels span {
+    position: absolute;
+    inset: 4px 0 auto;
+  }
+  .labels button:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: -3px;
+  }
+  .labels:has(:focus-visible) button:not(:focus-visible)::before,
+  .labels:has(:active) button:not(:active)::before {
+    opacity: 0.6;
+  }
+  .labels button:active span {
+    font-weight: 650;
+  }
+  @media (hover: hover) {
+    .labels:has(button:hover) button:not(:hover)::before {
+      opacity: 0.6;
+    }
+    .labels button:hover span {
+      font-weight: 650;
+    }
+  }
+  .comparing .dial-spot {
+    visibility: hidden;
   }
 
   fieldset {
@@ -266,6 +319,29 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
   }
   .controls fieldset[hidden] {
     display: none;
+  }
+  .controls fieldset:disabled {
+    opacity: 0.38;
+  }
+  .controls fieldset:disabled :is(label, input) {
+    cursor: default;
+  }
+  .clean em {
+    font-style: normal;
+  }
+  .extra {
+    display: contents;
+  }
+  .more,
+  .undo svg {
+    display: none;
+  }
+  .undo svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .controls label {
     position: relative;
@@ -383,7 +459,11 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
     color: var(--color-paper);
     scrollbar-width: none;
   }
+  .all {
+    display: none;
+  }
   .rack label {
+    --low: 22px;
     position: relative;
     display: grid;
     flex: 1 0 104px;
@@ -397,7 +477,7 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
     max-width: 108px;
     height: 190px;
     margin: 0 auto;
-    translate: 0 22px;
+    translate: 0 var(--low);
     transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .rack label:hover :global(svg) {
@@ -419,9 +499,22 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
     background: var(--color-paper);
     color: var(--color-ink);
   }
+  .rack label:global(.hop) :global(svg) {
+    animation: hop 0.32s cubic-bezier(0.3, 0.7, 0.4, 1) 0.15s backwards;
+  }
+  @keyframes hop {
+    from {
+      translate: 0 var(--low);
+    }
+    55% {
+      translate: 0 -12px;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .rack :global(svg) {
+    .rack :global(svg),
+    .rack label:global(.hop) :global(svg) {
       transition: none;
+      animation: none;
     }
   }
 
@@ -536,6 +629,135 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
       overflow-y: auto;
       overscroll-behavior: contain;
       border-left: 1px solid var(--color-line);
+    }
+  }
+
+  /* On a phone the sheet, the shelf and the settings used most all fit the screen. The rest is behind More. */
+  @media (max-width: 47.99rem) {
+    .controls {
+      position: relative;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      padding: 6px 12px 10px;
+    }
+    .colors {
+      flex: 1 0 100%;
+      flex-wrap: nowrap;
+      justify-content: space-between;
+    }
+    .colors i {
+      margin: 6px 3px;
+    }
+    /* No paint: a white dot with a line through it. */
+    .colors .clean span {
+      width: 26px;
+      min-width: 0;
+      height: 26px;
+      margin: 6px 3px;
+      padding: 0;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fff 46%, #c22 46% 54%, #fff 54%);
+    }
+    .colors .clean :checked + span {
+      outline: 2px solid var(--color-ink);
+      outline-offset: 2px;
+      background: linear-gradient(135deg, #fff 46%, #c22 46% 54%, #fff 54%) !important;
+    }
+    .clean em {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .press {
+      flex: 1;
+      min-width: 0;
+    }
+    .press input {
+      flex: 1;
+      width: 0;
+      min-width: 0;
+    }
+    .actions {
+      gap: 0;
+    }
+    .actions .main {
+      display: none;
+    }
+    .undo {
+      display: grid;
+      width: 40px;
+      padding: 0 !important;
+      place-items: center;
+    }
+    .undo svg {
+      display: block;
+    }
+    .undo span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .more {
+      display: block;
+      border: 1px solid var(--color-line);
+    }
+    .more[aria-expanded='true'] {
+      background: var(--color-ink) !important;
+      color: var(--color-paper);
+    }
+    /* It opens over the shelf, so nothing moves and nothing is off the screen. */
+    .extra {
+      position: absolute;
+      z-index: 2;
+      inset: auto 0 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px;
+      border-top: 1px solid var(--color-line);
+      background: #fff;
+      box-shadow: 0 -8px 20px rgb(23 23 26 / 0.14);
+    }
+    .extra:not(:global(.open)) {
+      display: none;
+    }
+    .rack label {
+      --low: 14px;
+      flex: 1 0 auto;
+      min-width: 78px;
+      height: 104px;
+    }
+    .rack :global(label svg) {
+      width: 68px;
+      height: 120px;
+    }
+    .rack span {
+      padding: 5px 8px 7px;
+      font-size: 0.8125rem;
+      white-space: nowrap;
+    }
+    .all {
+      position: relative;
+      display: grid;
+      flex: none;
+      width: 92px;
+      height: 104px;
+      padding-bottom: 24px;
+      place-items: center;
+    }
+    .all svg {
+      width: 44px;
+      height: 44px;
+      max-width: none;
+      margin: 0;
+      fill: none;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      translate: none;
     }
   }
 </style>

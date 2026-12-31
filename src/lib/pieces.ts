@@ -16,9 +16,11 @@ const newestFirst = (a: Piece, b: Piece) => {
   return yearB - yearA || countB - countA || byOrder(a, b);
 };
 
-/** Art and experiments together, newest first, for the home page. */
+/** Art and experiments together, for the home page: newest first, then whatever isn't open yet. */
 export async function getStream(): Promise<Piece[]> {
-  return [...(await getPieces('art')), ...(await getPieces('experiments'))].sort(newestFirst);
+  return [...(await getPieces('art')), ...(await getPieces('experiments'))].sort(
+    (a, b) => Number(a.data.status === 'coming-soon') - Number(b.data.status === 'coming-soon') || newestFirst(a, b),
+  );
 }
 
 export const getPosts = async () =>

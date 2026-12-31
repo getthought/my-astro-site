@@ -2,6 +2,7 @@
 // Runs edge to edge with no site header or footer. The build notes are at /experiments/pink-elephant/notes.
 import { getEntry } from 'astro:content';
 import '@fontsource-variable/archivo';
+import Transitions from '../../../components/common/Transitions.astro';
 import Seo from '../../../components/common/Seo.astro';
 import { pieceData } from '../../../lib/seo';
 
@@ -27,6 +28,7 @@ const { title, searchTitle, summary, image, imageAlt } = piece.data;
   imageAlt={imageAlt}
   structuredData={(site, preview) => [pieceData(piece, site, preview)]}
 />
+<Transitions opens="flashlight" />
 </head>
 <body>
 <canvas id="c" tabindex="0" role="application" aria-label="A dark jungle. Hold the space bar to walk deeper, use the left and right arrow keys to wander, and up and down to raise or lower the light."></canvas>

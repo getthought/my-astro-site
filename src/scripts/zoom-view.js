@@ -174,10 +174,13 @@ export function zoomView({ root, canvas, room, busy, spot, changed, settled, dra
       const at = canvas.getBoundingClientRect();
       zoomAt(e.clientX - at.left, e.clientY - at.top, view.zoom * Math.exp(-Math.max(-25, Math.min(25, e.deltaY * unit)) * 0.01));
     } else if (view.zoom > 1) {
+      if (busy()) return e.preventDefault();
+      const to = within({ ...view, x: view.x + (e.deltaX * unit) / view.zoom, y: view.y + (e.deltaY * unit) / view.zoom });
+      // At the painting's top or bottom edge, scrolling on goes to the page.
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && Math.abs(to.y - view.y) < 0.5) return;
       e.preventDefault();
-      if (busy()) return;
       stopGliding();
-      put({ ...view, x: view.x + (e.deltaX * unit) / view.zoom, y: view.y + (e.deltaY * unit) / view.zoom });
+      put(to);
     }
   }
   // Safari on a Mac has its own events for it. On an iPad they come along with touches, which are handled as pointers.

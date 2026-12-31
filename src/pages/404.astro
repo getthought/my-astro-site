@@ -1,13 +1,16 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import WetPaint from '../components/paint/WetPaint.astro';
 ---
 
-<Layout title="Page not found" description="There is nothing at this address." noindex>
-  <section class="mx-auto max-w-5xl px-6 py-12 sm:px-8">
-    <h1 class="text-4xl leading-tight sm:text-5xl">There is nothing here</h1>
-    <p class="mt-4 max-w-[52ch] text-lg text-muted">
-      The page may have moved, or the address may have a typo in it.
-    </p>
-    <p class="notes mt-8 text-lg"><a href="/">Go to the home page</a></p>
+<Layout title="Page not found" description="There is nothing at this address." overlayHeader noindex>
+  {/* The words lie on the paper, so a stroke can go right under them. Only the link takes the pointer. */}
+  <section class="relative h-[calc(100svh-3rem)] min-h-[32rem] border-b border-line [--header:5.75rem]">
+    <WetPaint scratch />
+    <div class="pointer-events-none absolute inset-x-0 top-[5.75rem] mx-auto max-w-6xl px-6 pt-6 select-none sm:px-8 sm:pt-10">
+      <h1 class="text-4xl leading-tight sm:text-5xl">There is nothing here. Yet.</h1>
+      <p class="mt-3 max-w-[42ch] text-lg"><span class="max-sm:hidden">The page may have moved, or the address may have a typo in it. </span>The paper works, though.</p>
+      <a href="/" class="pointer-events-auto mt-5 inline-block bg-ink px-6 py-3 text-lg text-paper hover:bg-orange hover:text-ink">Go to the home page</a>
+    </div>
   </section>
 </Layout>

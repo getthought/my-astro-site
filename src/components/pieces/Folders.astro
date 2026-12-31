@@ -18,13 +18,14 @@ const { pieces } = Astro.props;
   {
     pieces.map(({ id, collection, data }) => (
       <li class:list={{ 'coming-soon': data.status === 'coming-soon' }}>
-        <a href={`/${collection}/${id}/`} class="folder">
+        <a href={`/${collection}/${id}/`} class="folder" data-wake={id}>
           <div class="tab">
             {data.catalog && <span class="number"><span class="sr-only">Catalog number </span>{data.catalog}</span>}
             <h2>{data.title}</h2>
           </div>
           <div class="sheet">
             <div class="picture">
+              <div class="view">
               <Image
                 src={data.image}
                 alt={data.imageAlt}
@@ -32,6 +33,7 @@ const { pieces } = Astro.props;
                 sizes="(min-width: 48rem) 42vw, 85vw"
                 class:list={['w-full', collection === 'experiments' ? 'aspect-[45/34] object-cover' : 'h-auto']}
               />
+              </div>
               {data.colors.length > 0 && (
                 <div class="colors" aria-hidden="true">
                   {data.colors.map((color) => <i style={`background:${color}`} />)}
@@ -52,12 +54,18 @@ const { pieces } = Astro.props;
   }
 </ul>
 
+<script>
+  import { wakeFolders } from '../../scripts/wake.js';
+  document.querySelectorAll<HTMLElement>('.folders').forEach(wakeFolders);
+</script>
+
 <style>
   .folders {
     --stock: #dfc88f;
     --stock-edge: #b0945a;
     --label: #f8f8f5;
     --tab-height: 3.25rem;
+    --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
     --serif: 'Old Standard TT', 'Century Schoolbook', Georgia, serif;
     display: grid;
     column-gap: 2.5rem;
@@ -131,19 +139,23 @@ const { pieces } = Astro.props;
     width: calc(50% + 1px);
     border: solid var(--stock-edge);
     background: var(--stock);
+    transition: transform 260ms var(--spring);
+  }
+  .tab > * {
+    transition: translate 260ms var(--spring);
   }
   .tab::before {
     left: 0;
     border-width: 1px 0 0 1px;
     border-top-left-radius: 0.6rem;
-    transform: skewX(-14deg);
+    transform: scaleY(var(--rise, 1)) skewX(-14deg);
     transform-origin: bottom;
   }
   .tab::after {
     right: 0;
     border-width: 1px 1px 0 0;
     border-top-right-radius: 0.6rem;
-    transform: skewX(14deg);
+    transform: scaleY(var(--rise, 1)) skewX(14deg);
     transform-origin: bottom;
   }
   .number {
@@ -162,10 +174,25 @@ const { pieces } = Astro.props;
     padding: 0.75rem;
     background: var(--label);
     box-shadow: 0 1px 4px rgb(70 50 10 / 0.35);
-    transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+    transition: transform 260ms var(--spring);
   }
   .picture {
     align-self: end;
+  }
+  /* The moving pieces of a picture stay inside it. See scripts/wake.js. */
+  .view {
+    position: relative;
+    overflow: hidden;
+  }
+  .view :global(.piece) {
+    position: absolute;
+    pointer-events: none;
+  }
+  .view :global(img.piece) {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .colors {
     display: flex;
@@ -214,24 +241,53 @@ const { pieces } = Astro.props;
     }
   }
 
-  /* The sheet lifts a little. */
+  /* The tab grows taller and the sheet slides up inside the folder. */
   a:focus-visible h2 {
     text-decoration-color: currentColor;
   }
-  a:focus-visible .sheet {
-    transform: translateY(-0.375rem);
+  a:focus-visible .sheet,
+  .up .sheet {
+    transform: translateY(-10px);
+  }
+  a:focus-visible .tab,
+  .up .tab {
+    --rise: 1.115;
+  }
+  a:focus-visible .tab > *,
+  .up .tab > * {
+    translate: 0 -6px;
   }
   @media (hover: hover) {
     a:hover h2 {
       text-decoration-color: currentColor;
     }
     a:hover .sheet {
-      transform: translateY(-0.375rem);
+      transform: translateY(-10px);
+    }
+    a:hover .tab {
+      --rise: 1.115;
+    }
+    a:hover .tab > * {
+      translate: 0 -6px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .sheet {
+    .sheet,
+    .tab > *,
+    .tab::before,
+    .tab::after {
       transition: none;
+    }
+    a:is(:hover, :focus-visible) .sheet,
+    a:is(:hover, :focus-visible) .tab > * {
+      transform: none;
+      translate: none;
+    }
+    a:is(:hover, :focus-visible) .tab {
+      --rise: 1;
+    }
+    a:is(:hover, :focus-visible) {
+      border-color: var(--color-ink);
     }
   }
 </style>

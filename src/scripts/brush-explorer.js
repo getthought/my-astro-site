@@ -8,7 +8,7 @@ import { paintSurface } from './paint-surface.js';
 import { PAINTS } from './paints.js';
 
 const hexOf = Object.fromEntries(PAINTS);
-const FAST = 1.6; // pixels per millisecond at which a pointed brush barely touches
+const FAST = 1.3; // pixels per millisecond at which a pointed brush barely touches
 
 export function mountBrushes(root) {
   const $ = (s) => root.querySelector(s),
@@ -40,6 +40,7 @@ export function mountBrushes(root) {
     hand = null, // the stroke in progress
     second = null, // a second finger, turning the brush
     show = null, // the strokes a brush is showing
+    comparing = false, // whether every brush's stroke is on the sheet, ready to be picked
     hover = null;
 
   const brush = () => BRUSHES[id];
@@ -61,7 +62,7 @@ export function mountBrushes(root) {
     tool.show({ x, y, tip: { ...tip, wide: tip.wide * p, deep: tip.deep * p }, radius: r, color: hex || '#cbb48c', axis: axis ?? resting, touch });
   }
   function drawHover() {
-    if (hand || show) return;
+    if (hand || show || comparing) return;
     if (hover) drawTool({ ...hover, hex: value('brush-color') });
     else tool.hide();
   }
@@ -180,13 +181,18 @@ export function mountBrushes(root) {
     };
     mine.frame = requestAnimationFrame(step);
   }
+  function endCompare() {
+    comparing = false;
+    labels.hidden = true;
+    root.classList.remove('comparing');
+  }
   function freshSheet() {
     stopShow();
+    endCompare();
     if (painted) sheet.remember();
     sheet.clear();
     painted = false;
     fresh.hidden = true;
-    labels.hidden = true;
     undo.disabled = !sheet.canUndo;
   }
   function showMove(name, tip) {
@@ -194,11 +200,12 @@ export function mountBrushes(root) {
     freshSheet();
     const [w, h] = sheet.size,
       m = Math.min(w / 2.05, h / 1.22);
-    play(MOVES[name](id), { at: (x, y) => [w / 2 + x * m, h / 2 + y * m], scale: Math.min(1.3, Math.max(0.42, m / 330)), done: () => !painted && tell(turns() ? `Your turn. ${wayHint(wayToTurn())}` : 'Your turn. Drag to paint.') });
+    play(MOVES[name](id), { at: (x, y) => [w / 2 + x * m, h / 2 + y * m], scale: Math.min(1.3, Math.max(0.42, m / 330)), done: () => !painted && tell(yourTurn()) });
     $(`[data-note="${id}"] [data-move="${name}"]`)?.setAttribute('aria-pressed', 'true');
     tell(tip);
   }
-  /** The same stroke from every brush, side by side. */
+  const yourTurn = () => `Your turn. ${turns() ? wayHint(wayToTurn()) : brush().pointed ? 'Slow presses harder, fast lifts.' : 'Drag to paint.'}`;
+  /** The same stroke from every brush, side by side. Pressing one picks up the brush that made it. */
   function compare() {
     freshSheet();
     const [w, h] = sheet.size,
@@ -206,20 +213,36 @@ export function mountBrushes(root) {
       columns = w > 760 ? all.length : w > 460 ? 6 : 4,
       lines = Math.ceil(all.length / columns),
       cw = (w - 16) / columns,
-      ch = (h - 56) / lines,
-      scale = Math.min(1.1, (cw * (lines > 1 ? 0.29 : 0.36)) / BRUSHES.hake.half);
+      ch = (h - (w < 768 ? 64 : 56)) / lines, // clear of the button along the bottom
+      name = 26, // the height kept for the brush's name
+      scale = Math.min(1.1, (cw * (lines > 1 ? 0.29 : 0.36)) / BRUSHES.hake.half, ((ch - name) * 0.27) / BRUSHES.hake.half);
     const strokes = all.map((which, i) => ({ brush: which, color: BRUSHES[which].color, time: 1.7, size: which === 'rigger' ? Math.min(1.6, 0.9 / scale) : ['round', 'dagger', 'ink'].includes(which) ? (lines > 1 ? 0.8 : 1.25) : 1, path: sample(which), spot: i }));
     [...labels.children].forEach((label, i) => {
-      label.style.cssText = `left:${8 + ((i % columns) + 0.5) * cw}px;top:${10 + ((i / columns) | 0) * ch}px;width:${cw}px`;
+      label.style.cssText = `left:${8 + (i % columns) * cw}px;top:${6 + ((i / columns) | 0) * ch}px;width:${cw}px;height:${ch}px`;
     });
     labels.hidden = false;
-    tell('');
+    comparing = true;
+    root.classList.add('comparing');
+    tell(matchMedia('(hover: hover)').matches ? 'Click a stroke to pick up its brush.' : 'Tap a stroke to pick it up.');
     play(strokes, {
       together: true,
       scale,
-      at: (x, y, { spot }) => [8 + ((spot % columns) + 0.5 + x) * cw, ((spot / columns) | 0) * ch + 36 + y * (ch - 40)],
+      at: (x, y, { spot, r }) => {
+        const room = Math.min(r * 0.8, (ch - name) * 0.24); // a wide brush needs space above and below its path
+        return [8 + ((spot % columns) + 0.5 + x) * cw, 6 + ((spot / columns) | 0) * ch + name + room + y * (ch - name - 2 * room - 4)];
+      },
     });
   }
+  labels.addEventListener('click', (e) => {
+    const next = e.target.closest('[data-pick]')?.dataset.pick;
+    if (!next) return;
+    const keyboard = e.target.matches(':focus-visible');
+    freshSheet();
+    pick(next, { demo: false });
+    settle(true);
+    if (keyboard) $('input[name="brush"]:checked').focus({ preventScroll: true });
+    tell(`${$(`#brush-${id}`).textContent}. ${yourTurn()}`);
+  });
 
   /** On a phone the sheet can be further up the page than the button that was pressed. */
   function showSheet() {
@@ -235,7 +258,7 @@ export function mountBrushes(root) {
     // A brush whose own color isn't on the strip gets the nearest one there.
     if (!value('brush-color') && !ownColor) check('brush-color', hexOf['Ivory black']);
     check('brush-paint', brush().watery ? 'thin' : 'thick');
-    dial.hidden = $('[data-ways]').hidden = !turns();
+    dial.hidden = $('[data-ways]').disabled = !turns(); // the ways stay in place, so the row never jumps
     for (const note of $$('[data-note]')) note.hidden = note.dataset.note !== id;
     notes.scrollTop = 0;
     paintRack();
@@ -252,10 +275,33 @@ export function mountBrushes(root) {
       label.style.setProperty('--paint', input.checked ? value('brush-color') || 'transparent' : input.dataset.color);
     }
   }
+  /** Bring the brush in use to the middle of the shelf, with a hop if it was picked from somewhere else. */
+  function settle(hop) {
+    const label = $('input[name="brush"]:checked').closest('label');
+    rack.scrollTo({ left: label.offsetLeft - (rack.clientWidth - label.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+    for (const one of rack.querySelectorAll('.hop')) one.classList.remove('hop');
+    if (hop) label.classList.add('hop');
+    window.history.replaceState(window.history.state, '', `#brush=${id}`);
+  }
   rack.addEventListener('change', (e) => {
     pick(e.target.value);
-    e.target.closest('label').scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
-    window.history.replaceState(window.history.state, '', `#brush=${id}`);
+    settle();
+  });
+  // On a phone the settings used less often are behind More.
+  const more = $('[data-more]'),
+    extra = $('[data-extra]');
+  function showMore(open) {
+    more.setAttribute('aria-expanded', String(open));
+    extra.classList.toggle('open', open);
+  }
+  more.addEventListener('click', () => showMore(more.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('[data-extra], [data-more]')) showMore(false);
+  });
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !extra.classList.contains('open')) return;
+    showMore(false);
+    more.focus();
   });
   $('.controls').addEventListener('change', (e) => {
     if (e.target.name === 'brush-way') tell(wayHint(wayToTurn()));
@@ -291,12 +337,32 @@ export function mountBrushes(root) {
     const box = canvas.getBoundingClientRect();
     return { x: e.clientX - box.left, y: e.clientY - box.top, touch: e.pointerType !== 'mouse' };
   };
-  /** A pen knows how hard it is pressed. For a mouse or finger the slider says, and a quick stroke of a pointed brush is lighter. */
+  /** A pen knows how hard it is pressed. For a mouse or finger the slider says, and a pointed brush presses harder the slower it goes. */
   function pressure(e, speed) {
     const slider = $('[data-press]').value / 100;
     if (e.pointerType === 'pen' && e.pressure > 0) return Math.min(1, e.pressure * 1.5 * (0.4 + slider * 0.8));
-    return brush().pointed ? slider * (1 - 0.55 * Math.min(1, speed / FAST)) : slider;
+    return brush().pointed ? Math.min(1, slider * (1.3 - 1.12 * Math.min(1, speed / FAST) ** 0.7)) : slider;
   }
+  // W and S press harder and lighter, before a stroke or during it.
+  const keyed = new Set(),
+    slide = $('[data-press]');
+  let pressing = 0;
+  function pressKeys(time) {
+    const way = (keyed.has('KeyW') ? 1 : 0) - (keyed.has('KeyS') ? 1 : 0);
+    if (!keyed.size) return (pressing = 0);
+    if (pressing) slide.value = +slide.value + (way * (time - pressing)) / 9;
+    pressing = time;
+    requestAnimationFrame(pressKeys);
+  }
+  slide.step = 'any';
+  addEventListener('keydown', (e) => {
+    if (!['KeyW', 'KeyS'].includes(e.code) || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !(hand || hover)) return;
+    keyed.add(e.code);
+    if (!pressing) requestAnimationFrame(pressKeys);
+  });
+  addEventListener('keyup', (e) => keyed.delete(e.code));
+  addEventListener('blur', () => keyed.clear());
+
   canvas.addEventListener('pointerdown', (e) => {
     if (hand && !second && e.pointerType === 'touch' && hand.touch && wayToTurn() === 'turn') {
       canvas.setPointerCapture(e.pointerId);
@@ -310,7 +376,7 @@ export function mountBrushes(root) {
     else if (e.pointerType === 'touch' && penSeen && wayToTurn() !== 'turn') return;
     canvas.setPointerCapture(e.pointerId);
     stopShow();
-    labels.hidden = true;
+    endCompare();
     tell('');
     sheet.remember();
     undo.disabled = false;
@@ -361,7 +427,7 @@ export function mountBrushes(root) {
         far = Math.hypot(x - hand.x, y - hand.y);
       if (hand.pen && wayToTurn() === 'pen' && angle.lean(one)) hand.leans = true;
       if (!far) continue;
-      hand.speed += (far / ms - hand.speed) * 0.25;
+      hand.speed = hand.speed ? hand.speed + (far / ms - hand.speed) * 0.25 : far / ms;
       hand.vx += ((x - hand.x) / ms - hand.vx) * 0.4;
       hand.vy += ((y - hand.y) / ms - hand.vy) * 0.4;
       // The press eases toward where it is going, so a line never jumps in width.
@@ -402,7 +468,7 @@ export function mountBrushes(root) {
     stopShow();
     sheet.undo();
     fresh.hidden = false;
-    labels.hidden = true;
+    endCompare();
     painted = true;
     undo.disabled = !sheet.canUndo;
     tell('');
@@ -410,13 +476,14 @@ export function mountBrushes(root) {
   fresh.addEventListener('click', () => {
     const keyboard = fresh.matches(':focus-visible');
     freshSheet();
-    if (keyboard) $('[data-compare]').focus();
+    if (keyboard) $$('[data-compare]').find((b) => b.offsetWidth)?.focus();
     tell('A clean sheet. Drag to paint.');
   });
-  $('[data-compare]').addEventListener('click', () => {
-    compare();
-    showSheet();
-  });
+  for (const button of $$('[data-compare]'))
+    button.addEventListener('click', () => {
+      compare();
+      showSheet();
+    });
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     tell('The paint stopped. Reload the page to start again.');
@@ -425,7 +492,10 @@ export function mountBrushes(root) {
   sheet.resize();
   new ResizeObserver(() => {
     sheet.resize();
-    labels.hidden = true;
+    if (comparing) {
+      endCompare();
+      tell('');
+    }
     undo.disabled = !sheet.canUndo;
   }).observe(canvas);
   pick(fromLink() ?? 'round');
