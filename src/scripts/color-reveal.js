@@ -4,13 +4,13 @@ import { toLab } from './pigment.js';
 const WIDEST = 560; // pixels
 const SOFT = 0.035; // how gently one color's share of the picture gives way to the next
 const ROUNDS = 10; // passes at sharing the picture out more evenly
-const LEVELS = 32; // steps of red, green and blue that get their own answer, which keeps this fast
+export const LEVELS = 32; // steps of red, green and blue that get their own answer, which keeps this fast
 
 /**
  * Each shade's share for each color. Hue counts for more than lightness, so a dark blue still goes with the blues.
  * seen says how much of the picture is each shade. Colors that would bring back most of it at once give some up.
  */
-function shares(colors, seen) {
+export function shares(colors, seen) {
   const place = (rgb) => {
     const [l, a, b] = toLab(rgb);
     return [0.6 * l, 2 * a, 2 * b];

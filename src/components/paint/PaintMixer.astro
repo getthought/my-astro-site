@@ -117,7 +117,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
   </dialog>
 
   <div class="readout">
-    <span class="swatch" data-swatch></span>
+    <span class="swatch" aria-hidden="true" data-swatch><i></i><i></i></span>
     <div class="recipe" tabindex="-1">
       <p aria-live="polite" data-say>Click a paint to load the knife. Each click is one part.</p>
       <div class="dots" aria-hidden="true" data-dots></div>
@@ -660,12 +660,62 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     background: var(--mix);
     box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
   }
-  /* The target sits right against the mix. When they match, the line between them goes. */
+  .swatch i {
+    display: none;
+  }
+  /* The target and the mix are two dabs. They close in on each other as the colors do, and run together at a match. */
   .swatch:global(.matching) {
-    width: 112px;
+    display: flex;
+    gap: var(--gap, 0px);
+    width: 118px;
     border: 0;
-    background: linear-gradient(90deg, var(--target) 50%, var(--mix) 50%);
+    background: none;
+    box-shadow: none;
+    transition: gap 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .swatch:global(.matching) i {
+    display: block;
+    flex: 1;
+    border-radius: 58% 34% 30% 52% / 50% 38% 42% 56%;
+    background: var(--target);
     box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
+    transition: border-radius 0.35s;
+  }
+  .swatch:global(.matching) i + i {
+    border-radius: 34% 58% 52% 30% / 38% 50% 56% 42%;
+    background: var(--mix);
+  }
+  .swatch:global(.matching):not(:global(.ready)) i + i {
+    box-shadow: none;
+    outline: 2px dashed #a5a5a1;
+    outline-offset: -2px;
+  }
+  .swatch:global(.near) i {
+    border-radius: 58% 8% 8% 52% / 50% 10% 10% 56%;
+    box-shadow:
+      inset 0 0 0 1px rgb(23 23 26 / 0.18),
+      0 0 14px 2px color-mix(in oklab, var(--target) 60%, #fff);
+  }
+  .swatch:global(.near) i + i {
+    border-radius: 8% 58% 52% 8% / 10% 50% 56% 10%;
+  }
+  .swatch:global(.merged) {
+    animation: jiggle 0.3s ease-out;
+  }
+  .swatch:global(.merged) i {
+    border-radius: 58% 0 0 52% / 50% 0 0 56%;
+    box-shadow: none;
+  }
+  .swatch:global(.merged) i + i {
+    border-radius: 0 58% 52% 0 / 0 50% 56% 0;
+  }
+  @keyframes jiggle {
+    30% {
+      scale: 1.1 0.92;
+    }
+    65% {
+      scale: 0.96 1.05;
+    }
   }
   .swatch:global(.matching) {
     position: relative;
@@ -727,8 +777,9 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     font-size: 1rem;
     font-weight: 600;
   }
-  /* How close the mix is. Full means matched. */
+  /* The score as a bar, with a mark where a match begins. */
   .meter {
+    position: relative;
     flex: none;
     width: 100%;
     max-width: 14rem;
@@ -745,6 +796,18 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     background: var(--color-ink);
     transform: translateX(calc((var(--full, 0) - 1) * 100%));
     transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .meter::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 95%;
+    width: 2px;
+    background: var(--color-ink);
+    content: '';
+  }
+  .meter:global(.matched)::after {
+    display: none;
   }
   .meter:global(.matched) i {
     background: var(--color-orange);
@@ -1038,7 +1101,7 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
       width: 88px;
     }
     .swatch:global(.matching) {
-      width: 84px;
+      width: 92px;
     }
     .tests {
       right: 8px;
@@ -1097,15 +1160,71 @@ const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
     .table:has(> :global(.game:not([hidden]))) {
       grid-template-rows: auto auto auto minmax(0, 1fr);
       grid-template-columns: minmax(0, 1fr);
-      min-height: 35rem;
+      height: calc(100svh - 10.75rem);
+      min-height: 27rem;
+    }
+    /* The advice stays on the screen, however much of it the board takes. */
+    .table:has(> :global(.game:not([hidden]))) ~ .readout {
+      position: sticky;
+      z-index: 2;
+      bottom: 0;
+      gap: 4px 14px;
+      padding: 8px 12px 4px;
+      border-top: 1px solid var(--color-line);
+    }
+    .table:has(> :global(.game:not([hidden]))) ~ .readout .recipe {
+      display: flex;
+      flex-direction: column;
+      min-height: 7rem;
+    }
+    /* The dots and the line above them say enough while there is paint to mix. */
+    .table:has(> :global(.game:not([hidden]))) ~ .readout .recipe:global(.mixing) > [data-say] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .table:has(> :global(.game:not([hidden]))) .tube canvas {
+      height: 38px;
+    }
+    .goal {
+      font-size: 0 !important;
+    }
+    .goal::after {
+      font-size: 0.9375rem;
+      content: attr(data-short);
+    }
+    .table:has(> :global(.game:not([hidden]))) ~ .readout .score-line p {
+      flex-basis: 100%;
+    }
+    .table:has(> :global(.game:not([hidden]))) ~ .readout .score-line {
+      order: -1;
+    }
+    .table:has(> :global(.game:not([hidden]))) ~ .readout .score-line button:not(.go) {
+      min-height: 36px;
+      padding: 0 4px;
+    }
+    .table:has(> :global(.game:not([hidden]))) ~ .readout :is(p, .goal) {
+      font-size: 0.9375rem;
+      line-height: 1.25;
+    }
+    .table:has(> :global(.game:not([hidden]))) ~ .readout .meter {
+      height: 8px;
+      margin: 4px 0;
     }
     .table:has(> :global(.game:not([hidden]))) :is(.paints, .board) {
       grid-column: 1;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .meter i {
+    .meter i,
+    .swatch:global(.matching),
+    .swatch:global(.matching) i {
       transition: none;
+    }
+    .swatch:global(.merged) {
+      animation: none;
     }
     .tests {
       animation: none;

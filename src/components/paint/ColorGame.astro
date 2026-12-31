@@ -101,47 +101,27 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     <h2 id="game-picker">Color games</h2>
     <button type="button" data-close>Close</button>
   </div>
-  <section class="standing" aria-labelledby="game-standing" data-answers data-standing>
+  <section class="standing" aria-labelledby="game-standing" data-standing hidden>
     <div>
       <h3 id="game-standing" data-standing-title></h3>
       <p data-standing-next></p>
     </div>
     <button type="button" class="main" data-standing-share>Share your title</button>
     <span class="bar" aria-hidden="true" data-standing-bar><i></i></span>
-    <dl>
-      <div><dt>Stars</dt><dd data-total-stars></dd></div>
-      <div><dt>Colors matched</dt><dd data-total-colors></dd></div>
-      <div><dt>Paintings matched</dt><dd data-total-paintings></dd></div>
-      <div><dt>Daily streak</dt><dd data-total-streak></dd></div>
-    </dl>
-    <p class="saved" data-standing-saved></p>
-    <div class="keep">
-      <button type="button" class="main" data-save-progress hidden>Save my progress</button>
-      <button type="button" class="quiet" data-sign-in hidden>Played before? Sign in</button>
-    </div>
-    <p role="status" data-answer></p>
-    <p class="how" data-standing-how hidden>Saving and signing in use Face ID, your fingerprint or your screen lock. No password or email.</p>
   </section>
-  <button type="button" class="daily" data-daily>
-    <i data-daily-swatch></i>
-    <span>
-      <strong data-daily-name></strong>
-      <span data-daily-note></span>
-    </span>
-  </button>
-  <button type="button" class="quiet to-board" data-board-open>See today’s leaderboard</button>
-  <button type="button" class="daily" data-match-one>
-    <i class="any"></i>
-    <span>
-      <strong>Match a single color</strong>
-      <span>Any color you like, from a picture, your own photo or at random. Just for practice, so no stars.</span>
-    </span>
-  </button>
+  <div class="quick">
+    <button type="button" data-daily>
+      <i data-daily-swatch></i>
+      <span><strong>Today’s color</strong><span data-daily-note></span></span>
+    </button>
+    <button type="button" data-match-one>
+      <i class="any"></i>
+      <span><strong>Any color</strong><span>Practice, no stars</span></span>
+    </button>
+    <button type="button" class="quiet" data-board-open>Today’s leaderboard</button>
+  </div>
   <h3>Match a painting</h3>
-  <p>
-    You get the painter’s paints and five colors from the picture. Mix each one to bring its color back. Fewer parts earn
-    more stars, and stars earn titles, from Apprentice to Old Master. Stop whenever you like and carry on later.
-  </p>
+  <p>Mix five colors with the painter’s paints to bring a picture back. Fewer parts earn more stars.</p>
   {
     painters.map((works) => (
       <div role="group" aria-label={`${works[0].whose} paintings`}>
@@ -159,13 +139,34 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       </div>
     ))
   }
+  <section class="progress" aria-labelledby="game-progress" data-answers>
+    <h3 id="game-progress">Your progress</h3>
+    <dl data-totals>
+      <div><dt>Stars</dt><dd data-total-stars></dd></div>
+      <div><dt>Colors matched</dt><dd data-total-colors></dd></div>
+      <div><dt>Paintings matched</dt><dd data-total-paintings></dd></div>
+      <div><dt>Daily streak</dt><dd data-total-streak></dd></div>
+    </dl>
+    <p>Stars earn titles, from Apprentice to Old Master. Stop whenever you like and carry on later.</p>
+    <p class="saved" data-standing-saved></p>
+    <div class="keep">
+      <button type="button" class="main" data-save-progress hidden>Save my progress</button>
+      <button type="button" class="quiet" data-sign-in hidden>Played before? Sign in</button>
+    </div>
+    <p role="status" data-answer></p>
+    <p class="how" data-standing-how hidden>Saving and signing in use Face ID, your fingerprint or your screen lock. No password or email.</p>
+  </section>
 </dialog>
 
 <dialog class="won" aria-labelledby="game-won" data-game-won>
-  <img alt="" data-won-picture />
+  <div class="frame" data-won-frame>
+    <img alt="" data-won-picture />
+    <canvas aria-hidden="true" data-won-paint></canvas>
+  </div>
   <div>
     <h2 id="game-won">You matched <span data-won-name></span></h2>
     <p class="grade" data-won-title></p>
+    <p class="won-row" aria-hidden="true" data-won-row></p>
     <p data-won-stars></p>
     <p class="rise" data-won-rise hidden></p>
     <button type="button" class="share" data-won-share>Share it</button>
@@ -738,37 +739,44 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     max-width: 60ch;
     line-height: 1.45;
   }
-  .daily {
+  .quick {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+  }
+  .quick button:not(.quiet) {
     display: flex;
     align-items: center;
-    gap: 16px;
-    width: 100%;
-    margin-top: 4px;
-    padding: 12px;
-    border-radius: 12px;
+    gap: 12px;
+    min-height: 60px;
+    padding: 8px 12px;
+    border-radius: 10px;
     background: #f0f0ed;
+    line-height: 1.25;
     text-align: left;
-    line-height: 1.35;
   }
-  .daily + .daily {
-    margin-top: 8px;
-  }
-  .daily .any {
-    background: conic-gradient(#e45f62, #ef702c, #ffe558, #4cb66a, #4c4fa7, #721c37, #e45f62);
-  }
-  .daily:hover {
+  .quick button:not(.quiet):hover {
     background: #e4e3de;
   }
-  .daily i {
+  .quick .quiet {
+    padding: 0 8px;
+  }
+  .quick i {
     flex: none;
-    width: 64px;
-    height: 64px;
+    width: 40px;
+    height: 40px;
     border-radius: 8px;
     box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.18);
   }
-  .daily strong {
+  .quick .any {
+    background: conic-gradient(#e45f62, #ef702c, #ffe558, #4cb66a, #4c4fa7, #721c37, #e45f62);
+  }
+  .quick strong,
+  .quick span span {
     display: block;
-    font-size: 1.125rem;
+  }
+  .quick span span {
+    font-size: 0.875rem;
   }
   /* ---- Title and totals ---- */
   .standing {
@@ -776,10 +784,22 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 12px;
-    margin: 4px 0 20px;
+    margin: 4px 0 16px;
+  }
+  .standing[hidden],
+  .progress [hidden] {
+    display: none;
+  }
+  .progress {
+    margin-top: 28px;
+    padding-top: 4px;
+    border-top: 1px solid var(--color-line);
+    line-height: 1.45;
+  }
+  .progress > :is(p, dl, .keep) {
+    margin-top: 8px;
   }
   .saved {
-    grid-column: 1 / -1;
     font-size: 0.9375rem;
     line-height: 1.4;
   }
@@ -790,6 +810,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     line-height: 1.1;
   }
   .share,
+  .progress .main,
   .standing .main {
     min-height: 44px;
     padding: 0 18px;
@@ -798,6 +819,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     color: #fff;
   }
   .share:hover,
+  .progress .main:hover,
   .standing .main:hover {
     background: #3a3a40;
   }
@@ -822,19 +844,18 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
   .bar[hidden] {
     display: none;
   }
-  .standing dl {
-    grid-column: 1 / -1;
+  .progress dl {
     display: grid;
     grid-template-columns: repeat(4, auto);
     justify-content: space-between;
     gap: 8px 16px;
     line-height: 1.3;
   }
-  .standing dt {
+  .progress dt {
     color: var(--color-muted);
     font-size: 0.9375rem;
   }
-  .standing dd {
+  .progress dd {
     font-size: 1.125rem;
     font-weight: 600;
   }
@@ -894,11 +915,6 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     text-decoration-color: var(--color-orange);
     text-decoration-thickness: 2px;
     text-underline-offset: 3px;
-  }
-  .keep,
-  .how,
-  .standing [data-answer] {
-    grid-column: 1 / -1;
   }
   .invite .quiet {
     padding: 0 4px;
@@ -1134,10 +1150,83 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     align-items: center;
     gap: 28px;
   }
+  .frame {
+    position: relative;
+    justify-self: center;
+    border: 14px solid transparent;
+  }
+  .won:not([data-stage='paint']) .frame {
+    border-image: linear-gradient(135deg, #f1dc9a, #b98a2f 30%, #e9cd80 52%, #a4771f 78%, #dcb964) 1;
+    box-shadow:
+      0 0 0 1px #8a6419,
+      0 10px 28px rgb(23 23 26 / 0.28);
+  }
   .won img {
+    display: block;
+    max-width: 100%;
+    max-height: calc(100dvh - 124px);
+  }
+  .frame canvas {
+    position: absolute;
+    inset: 0;
     width: 100%;
-    max-height: calc(100dvh - 96px);
-    object-fit: contain;
+    height: 100%;
+    visibility: hidden;
+  }
+  .won-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-top: 6px;
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .won-row :global(span) {
+    color: #d5d4cf;
+  }
+  .won-row :global(.lit) {
+    color: var(--color-orange);
+  }
+  /* The show: the colors sweep back in, the picture settles into its frame, the stars drop, and the list slides in. */
+  .won[data-stage='paint'] {
+    overflow: hidden;
+  }
+  .won:not([data-stage='done']) .frame {
+    z-index: 1;
+  }
+  .won:is([data-stage='paint'], [data-stage='frame']) canvas {
+    visibility: visible;
+  }
+  .won[data-stage='paint'] .frame ~ div {
+    visibility: hidden;
+  }
+  .won[data-stage='frame'] .frame {
+    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .won[data-stage='frame'] .frame ~ div {
+    animation: settle 0.3s 0.3s ease-out backwards;
+  }
+  .won[data-stage='frame'] .won-row :global(.lit) {
+    animation: star 0.35s calc(0.5s + var(--i) * 0.12s) cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+  }
+  .won[data-stage='frame'] :is(ul, .credit, .won-actions) {
+    animation: slide 0.35s 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  @keyframes settle {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes slide {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .won[open] {
+      animation: settle 0.2s;
+    }
   }
   .grade {
     margin-top: 10px;
@@ -1238,28 +1327,33 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       grid-template-columns: minmax(0, 1fr) auto;
       align-content: center;
       gap: 0 12px;
-      height: 66px;
-      padding: 0 12px;
+      height: 50px;
+      padding: 0 8px 0 12px;
       line-height: 1.2;
     }
     .strip strong {
-      font-size: 1rem;
+      display: inline;
+      margin-right: 4px;
+      font-size: 0.9375rem;
     }
     .strip span {
       font-size: 0.875rem;
     }
     .along {
       grid-row: 2;
-      grid-column: 1 / -1;
+      grid-column: 1;
     }
     .along .bar {
-      height: 6px;
+      height: 4px;
       margin: 4px 0 0;
     }
     .along span:not(.bar) {
       display: none; /* the note over the board says it's saved */
     }
     .strip button {
+      grid-row: 1 / 3;
+      grid-column: 2;
+      min-height: 40px;
       padding: 0 12px;
     }
     /* Over everything, since the board alone is too small for it. */
@@ -1285,13 +1379,13 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
       grid-template-rows: auto auto;
-      gap: 4px 12px;
-      padding: 8px 12px;
+      gap: 2px 12px;
+      padding: 6px 12px 4px;
     }
     .picture {
       grid-row: 1 / 3;
-      width: 84px;
-      height: 92px;
+      width: 72px;
+      height: 74px;
     }
     .picture canvas {
       width: 100%;
@@ -1301,7 +1395,7 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       font-size: 1rem;
     }
     .title p {
-      font-size: 0.875rem;
+      display: none; /* no room, and the painting's name says enough */
     }
     .title {
       grid-area: 1 / 2;
@@ -1310,8 +1404,16 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
     }
     .switch {
       grid-area: 1 / 3;
+      min-height: 28px;
       margin: 0 -4px 0 0;
       font-size: 0;
+      position: relative;
+    }
+    /* A bigger target than it looks. */
+    .switch::after {
+      position: absolute;
+      inset: -8px -4px;
+      content: '';
     }
     .switch::before {
       content: 'Switch';
@@ -1342,10 +1444,10 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       letter-spacing: 0;
     }
     .game:global(.big) .picture {
-      top: 178px; /* below the progress strip and the colors */
+      top: 138px; /* below the progress strip and the colors */
       left: 0;
       width: 100%;
-      height: calc(100% - 178px);
+      height: calc(100% - 138px);
       padding: 12px;
     }
     .game:global(.big) .title {
@@ -1397,10 +1499,21 @@ const painters = [...new Set(games.paintings.map(({ painter }) => painter))].map
       align-content: start;
       gap: 16px;
     }
-    .won img {
-      max-height: 44dvh;
+    .frame {
+      border-width: 10px;
     }
-    .standing dl {
+    .won img {
+      max-height: 40dvh;
+    }
+    .quick {
+      grid-template-columns: 1fr 1fr;
+    }
+    .quick .quiet {
+      grid-column: 1 / -1;
+      justify-self: start;
+      padding: 0;
+    }
+    .progress dl {
       grid-template-columns: 1fr 1fr;
     }
     .card {
