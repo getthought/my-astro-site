@@ -1,10 +1,18 @@
 ---
 import EmailMe from './EmailMe.astro';
+import { tipLink } from '../../lib/tips';
 ---
 
 <footer class="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-6 py-8 text-sm text-muted">
   <p>© {new Date().getFullYear()} getthought</p>
   <div class="flex flex-wrap items-center gap-x-8 gap-y-2">
+    {
+      tipLink && (
+        <a href={tipLink} class="py-2.5 underline decoration-orange decoration-2 underline-offset-[0.2em]">
+          Buy me a tube of paint
+        </a>
+      )
+    }
     <a href="/privacy/" class="py-2.5 underline decoration-orange decoration-2 underline-offset-[0.2em]">Privacy</a>
     <EmailMe look="link" />
   </div>
