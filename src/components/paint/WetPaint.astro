@@ -32,13 +32,18 @@ const STARTERS = [
   { name: 'Peacock', src: peacock, alt: 'A peacock with its tail fanned out in a garden', frame: '20 120 960 800' },
   { name: 'Hills', src: hills, alt: 'Sunflowers below a farmhouse in rolling hills', frame: '40 0 920 960' },
 ];
+interface Props {
+  /** A blank sheet with no opening strokes, that neither shows nor replaces the painting kept from other pages. */
+  scratch?: boolean;
+}
+const { scratch } = Astro.props;
 const artists = await setupsForToy();
 const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
 ---
 
 {/* A pencil or a long press on an iPad would otherwise select the whole toy and turn it blue.
     Safari needs its own name for user-select, and the build drops it from stylesheets, so it is set here. */}
-<div class="paint" style="-webkit-user-select: none; user-select: none" data-wet-paint>
+<div class="paint" style="-webkit-user-select: none; user-select: none" data-wet-paint data-scratch={scratch}>
   <script is:inline type="application/json" data-setups set:html={setups} />
   <canvas role="img" aria-label="Paper to paint on. Drag to paint."></canvas>
   <HeldTool />
@@ -47,7 +52,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     <figcaption></figcaption>
   </figure>
   <div class="dock">
-    <p class="hint" data-hint>Drag to paint, or pick a drawing to color in.</p>
+    <p class:list={["hint", { gone: scratch }]} data-hint>Drag to paint, or color in a drawing.</p>
     <div class="panel drawings" id="paint-drawings" role="group" aria-label="Drawings to color in" data-drawings hidden>
       <div class="own">
         <button type="button" aria-pressed="false" data-selfie-button>
@@ -308,10 +313,14 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
           <button type="button" aria-expanded="false" aria-controls="paint-drawings" data-drawings-toggle>Drawings</button>
           <button type="button" aria-expanded="false" aria-controls="paint-artists" data-artists-toggle>Artists</button>
           <button type="button" class="ground-toggle" aria-label="Canvas color" aria-expanded="false" aria-controls="paint-grounds" data-ground-toggle>
-            <span class="ground-now" data-ground-now></span>
+            <svg class="ground-now" viewBox="0 0 20 22" aria-hidden="true" data-ground-now>
+              <path d="M10 0v3M6 14l-3 7M14 14l3 7M10 14v5" stroke="#a67c43" stroke-width="1.8" stroke-linecap="round" />
+              <path d="M2.5 3h15v11h-15z" fill="var(--ground, #fff)" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+              <path d="M1.5 15h17" stroke="#a67c43" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
             Canvas
           </button>
-          <button type="button" data-lines hidden>Hide lines</button>
+          <button type="button" data-lines disabled>Hide lines</button>
           <button type="button" data-undo disabled>Undo</button>
           <button type="button" data-dry disabled>Dry</button>
           <button type="button" data-clear>Clear</button>
@@ -324,6 +333,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
   <div class="tints" role="group" data-tints hidden></div>
   <dialog aria-label="Your finished painting" data-finished>
     <img alt="" data-picture />
+    <img class="stamp" src="/gt-bug-logo.svg" alt="" loading="lazy" hidden data-stamp />
     <div class="show-off">
       <h2>That's worth showing someone.</h2>
       <button type="button" class="main" data-share hidden>Share your painting</button>
@@ -343,6 +353,7 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       <button type="button" data-copy hidden>Copy</button>
       <button type="button" data-print>Print</button>
       <button type="button" data-finished-lines hidden>Hide lines</button>
+      <button type="button" data-stamp-toggle>Leave the logo off</button>
       <button type="button" data-back>Keep painting</button>
     </div>
     <p role="status" data-status></p>
@@ -405,10 +416,27 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     border-radius: 8px;
     background: var(--color-paper);
     text-align: center;
-    transition: opacity 0.4s;
+    text-wrap: balance;
+    transition:
+      opacity 0.4s,
+      visibility 0.4s;
   }
   .hint:global(.gone) {
     opacity: 0;
+    visibility: hidden;
+  }
+  .hint :global(button) {
+    height: 32px;
+    margin: -4px -8px -4px 0;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+    pointer-events: auto;
   }
   @media (max-width: 640px) {
     .hint {
@@ -851,10 +879,8 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
   }
   .ground-now {
     flex: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 3px;
-    box-shadow: inset 0 0 0 1px rgb(23 23 26 / 0.3);
+    width: 20px;
+    height: 22px;
   }
   .and-share {
     white-space: pre;
@@ -1151,12 +1177,20 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
   }
   .tip {
     width: 28px;
+    color: var(--load, currentColor);
+  }
+  /* Pale paint still needs an edge. */
+  .tip :global(path[fill='currentColor']) {
+    stroke: rgb(23 23 26 / 0.45);
+    stroke-width: 0.8;
   }
   .dot {
     width: var(--s);
     height: var(--s);
     border-radius: 50%;
-    background: var(--color-ink);
+    background: var(--load, var(--color-ink));
+    box-shadow: 0 0 0 1px rgb(23 23 26 / 0.3);
+    transition: background 0.22s ease-out;
   }
   .caret {
     width: 10px;
@@ -1404,6 +1438,15 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
     background: #fff;
     box-shadow: 0 2px 16px rgb(23 23 26 / 0.16);
   }
+  dialog .stamp {
+    position: absolute;
+    max-width: none;
+    background: none;
+    box-shadow: none;
+  }
+  .stamp[hidden] {
+    display: none;
+  }
   dialog img:not([src]) {
     visibility: hidden;
   }
@@ -1572,19 +1615,16 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       padding: 44px 0 0;
     }
     .actions button {
-      padding: 0 7px;
-      font-size: 0.875rem;
+      font-size: min(0.875rem, 3.55vw); /* Hide lines stays on one line */
+      white-space: nowrap;
     }
-    /* Too many buttons for one row, so make two even ones, with or without Hide lines. */
+    /* Too many buttons for one row, so make two even ones. */
     .actions {
       display: grid;
       grid-template-columns: repeat(5, auto);
       width: 100%;
     }
-    .actions:not(:has([data-lines]:not([hidden]))) .main {
-      grid-column: span 2;
-    }
-    .actions:has([data-lines]:not([hidden])) .and-share {
+    .and-share {
       display: none;
     }
     .ground-toggle {
@@ -1649,7 +1689,32 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       font-size: 0.875rem;
     }
   }
+  /* On a phone the panels come up as a sheet over the paint box, with room to see most of what is in them. */
+  @media (max-width: 600px) {
+    .panel:not(.mini) {
+      position: fixed;
+      z-index: 30;
+      inset: auto 0 0;
+      width: auto;
+      max-width: none;
+      max-height: 80dvh;
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+      border-width: 1px 0 0;
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 -4px 24px rgb(23 23 26 / 0.16);
+      animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
+  @keyframes sheet-up {
+    from {
+      translate: 0 100%;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
+    .panel:not(.mini) {
+      animation: none;
+    }
+    .dot,
     .hint,
     .box,
     .mini,
