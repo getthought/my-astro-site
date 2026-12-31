@@ -4,6 +4,7 @@ import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import BrushExplorer from '../paint/BrushExplorer.astro';
 import BrushJobs from '../paint/BrushJobs.astro';
+import Painters from './Painters.astro';
 import PaintMixer from '../paint/PaintMixer.astro';
 import WetPaint from '../paint/WetPaint.astro';
 import { statusLabel, type Piece } from '../../lib/pieces';
@@ -29,12 +30,21 @@ const d = piece.data;
 >
   {
     d.demo === 'wet-paint' && (
-      <div class="h-[calc(100svh-11rem)] min-h-[32rem] border-y border-line">
+      <div class="h-[calc(100svh-11rem)] min-h-[32rem] border-y border-line" data-piece-top>
         <WetPaint />
       </div>
     )
   }
-  {d.demo === 'paint-mixer' && <PaintMixer />}
+  {
+    d.demo === 'paint-mixer' && (
+      <>
+        <PaintMixer />
+        <div class="mx-auto max-w-6xl px-6 pt-12 sm:px-8">
+          <Painters />
+        </div>
+      </>
+    )
+  }
   {d.demo === 'brush-explorer' && <BrushExplorer />}
   <article class="mx-auto max-w-6xl px-6 py-12 sm:px-8">
     <h1 class="text-4xl leading-tight sm:text-5xl">{d.title}</h1>
@@ -49,6 +59,7 @@ const d = piece.data;
           alt={d.imageAlt}
           widths={[640, 1200, 2000]}
           sizes="(min-width: 72rem) 68rem, 90vw"
+          data-piece-top
           class="mt-8 h-auto max-h-[80svh] w-auto max-w-full"
         />
       )

@@ -1,0 +1,108 @@
+---
+// Moving between pages: a tile's picture grows into the top of its page, and shrinks back on the way out.
+// The browser does the work. One that can't simply cuts from page to page, as does reduced motion.
+interface Props {
+  // The way this page opens when a tile is pressed.
+  opens?: 'picture' | 'flashlight';
+}
+const { opens = 'picture' } = Astro.props;
+---
+
+<style is:global>
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+      navigation: auto;
+    }
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 150ms;
+  }
+  ::view-transition-group(opened) {
+    animation-duration: 350ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  ::view-transition-old(opened),
+  ::view-transition-new(opened) {
+    width: 100%;
+    height: 100%;
+    animation-duration: 350ms;
+    object-fit: cover;
+  }
+  /* Into the jungle: the page goes dark, then a flashlight opens from where you pressed. */
+  @keyframes lights-out {
+    to {
+      filter: brightness(0);
+    }
+  }
+  @keyframes flashlight {
+    from {
+      clip-path: circle(0 at var(--from, 50% 50%));
+    }
+    to {
+      clip-path: circle(150% at var(--from, 50% 50%));
+    }
+  }
+  .by-flashlight::view-transition {
+    background: #05080a;
+  }
+  .by-flashlight::view-transition-old(root) {
+    animation: lights-out 220ms ease-in both;
+  }
+  .by-flashlight::view-transition-new(root) {
+    animation: flashlight 600ms cubic-bezier(0.5, 0, 0.3, 1) 200ms both;
+    mix-blend-mode: normal;
+  }
+</style>
+
+{/* In the head and not deferred, because the browser asks for the names before the first paint. */}
+<script is:inline define:vars={{ opens }}>
+  (() => {
+    const inView = (el) => {
+      const box = el.getBoundingClientRect();
+      return box.width > 0 && box.bottom > 0 && box.top < innerHeight;
+    };
+    // The picture on this page that stands for the page at the other end: a tile's, or the top of an experiment.
+    const partner = (url) => {
+      const path = url && new URL(url).pathname;
+      const tile = path && document.querySelector(`#main a[href="${CSS.escape(path)}"] img`);
+      const el = tile ?? document.querySelector('[data-piece-top], [data-explorer-sheet], [data-board]');
+      return el && inView(el) ? { el, tile: !!tile } : null;
+    };
+    const lend = (el, transition) => {
+      el.style.viewTransitionName = 'opened';
+      transition.finished.finally(() => (el.style.viewTransitionName = ''));
+    };
+    addEventListener('pageswap', (e) => {
+      const there = e.activation?.entry?.url;
+      if (!e.viewTransition || !there) return;
+      const mine = partner(there);
+      try {
+        sessionStorage.removeItem('opened-from');
+        if (mine?.tile) {
+          const box = mine.el.getBoundingClientRect();
+          sessionStorage.setItem('opened-from', `${Math.round(box.left + box.width / 2)}px ${Math.round(box.top + box.height / 2)}px`);
+        }
+      } catch {}
+      if (mine && !(mine.tile && new URL(there).pathname === '/experiments/pink-elephant/')) lend(mine.el, e.viewTransition);
+    });
+    addEventListener('pagereveal', (e) => {
+      if (!e.viewTransition) return;
+      const before = globalThis.navigation?.activation?.from?.url;
+      let from = null;
+      try {
+        from = sessionStorage.getItem('opened-from');
+      } catch {}
+      if (opens === 'flashlight') {
+        if (!from) return;
+        const root = document.documentElement;
+        root.style.setProperty('--from', from);
+        root.classList.add('by-flashlight');
+        e.viewTransition.finished.finally(() => root.classList.remove('by-flashlight'));
+        return;
+      }
+      const mine = before && partner(before);
+      if (mine && (mine.tile || from)) lend(mine.el, e.viewTransition);
+    });
+  })();
+</script>

@@ -14,7 +14,7 @@ const built = BUILT as Record<string, { color: string; flat?: boolean; watery?: 
 ---
 
 <div class="explorer" data-brush-explorer>
-  <div class="sheet" style="-webkit-user-select: none; user-select: none" data-sheet>
+  <div class="sheet" style="-webkit-user-select: none; user-select: none" data-sheet data-explorer-sheet>
     <canvas role="img" aria-label="Practice sheet. Drag to paint, or use the stroke buttons." data-canvas></canvas>
     <HeldTool />
     <div class="labels" role="group" aria-label="Pick up a brush by its stroke" data-labels hidden>
