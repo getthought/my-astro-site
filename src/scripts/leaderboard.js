@@ -1,8 +1,7 @@
 // The daily color's leaderboard, where a player goes by a nickname. The server side is in worker/index.js.
+import { SITE_KEY, loadCheck } from './person-check.js';
 import { ask } from './player.js';
-
-const SITE_KEY = /(^|\.)(getthought\.com|g-251\.workers\.dev)$/.test(location.hostname) ? '0x4AAAAAAHJ9IxCfJ_NUSfCU' : '1x00000000000000000000AA'; // the second is Cloudflare's own for testing
-const CHECK = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+import { setSavedCount } from './saved-count.js';
 
 export const ordinal = (n) => `${n}${{ one: 'st', two: 'nd', few: 'rd', other: 'th' }[new Intl.PluralRules('en', { type: 'ordinal' }).select(n)]}`;
 const clockTime = (ms) => {
@@ -11,21 +10,6 @@ const clockTime = (ms) => {
   const two = (n) => String(n).padStart(2, '0');
   return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 };
-
-let loading = null;
-/** Cloudflare's check that a visitor is a person. Only loaded for someone who is picking a nickname. */
-const loadCheck = () =>
-  (loading ??= new Promise((done, fail) => {
-    const script = document.createElement('script');
-    script.src = CHECK;
-    script.onload = () => done(window.turnstile);
-    script.onerror = () => {
-      loading = null;
-      script.remove();
-      fail(new Error('The check that you’re a person couldn’t load. An ad blocker may be stopping it.'));
-    };
-    document.head.append(script);
-  }));
 
 /**
  * me is the player, from player.js. game has { today(), result(), early(), sent(day) }:
@@ -183,13 +167,14 @@ export function mountLeaderboard(dialog, me, game) {
   leaveButton.addEventListener('click', async () => {
     if (!leaveButton.dataset.sure) {
       leaveButton.dataset.sure = 'yes';
-      leaveButton.textContent = 'Delete it? Press again';
+      leaveButton.textContent = 'Delete it, and any saved paintings? Press again';
       return;
     }
     calmLeave();
     try {
       await me.leave();
-      formNote.textContent = 'Your player and scores are gone. Your stars are still in this browser.';
+      setSavedCount(0);
+      formNote.textContent = 'Your player, scores and saved paintings are gone. Your stars are still in this browser.';
       load();
     } catch (error) {
       playerNote.textContent = error.message;

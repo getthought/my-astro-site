@@ -20,7 +20,8 @@ import Layout from '../layouts/Layout.astro';
       <p>
         The first time you match a color in the <a href="/experiments/paint-mixer/">paint mixer</a>, the site
         creates a player for you and sets a cookie, so your stars are there next time. The cookie holds a random
-        code. It lasts up to 400 days, and visiting the paint mixer starts that count again.
+        code. It lasts up to 400 days, and visiting the paint mixer, or opening Save in the paint toy, starts that count
+        again.
       </p>
       <p>These are kept in the site's database, which is hosted by Cloudflare:</p>
       <ul>
@@ -31,6 +32,19 @@ import Layout from '../layouts/Layout.astro';
       <p>
         If you join the leaderboard, anyone can see your nickname and that day's stars, tries and time. Pick a
         nickname you're happy to have in public.
+      </p>
+
+      <h2>If you save a painting</h2>
+      <p>
+        Nothing you paint in <a href="/experiments/wet-paint/">Wet paint</a> leaves your browser until you press Save
+        and then “Save this painting”. That puts a copy in the same database, with a small picture of it, the colors
+        you mixed for it and the time you saved it. It belongs to the same player as your stars, so if you don't have
+        a player yet, saving creates one and sets the cookie.
+      </p>
+      <p>
+        If you're painting over a sketch of your own photo or selfie, the sketch is saved too, because you'd need it
+        to carry on. The photo itself is never uploaded. Saved paintings aren't shown to other visitors. I run the
+        database, so I could open them, but I'd only do that to fix a problem or if you asked.
       </p>
 
       <h2>If you save your progress</h2>
@@ -44,11 +58,11 @@ import Layout from '../layouts/Layout.astro';
       <ul>
         <li>Which animals you've met in the <a href="/experiments/pink-elephant/">pink elephant's</a> jungle.</li>
         <li>
-          Your paintings, and any photo you turn into a sketch. They aren't uploaded. A painting in progress may be
-          kept in your browser so it survives a reload.
+          Any photo you turn into a sketch, and every painting you haven't saved. A painting in progress may be kept
+          in your browser so it survives a reload.
         </li>
         <li>Your saved paint mixes, your own palette and your sound setting.</li>
-        <li>A copy of your stars and nickname.</li>
+        <li>A copy of your stars and nickname, and how many paintings you've saved.</li>
       </ul>
       <p>
         Clearing this site's data in your browser removes all of these, and the cookie too. It doesn't delete your
@@ -66,19 +80,22 @@ import Layout from '../layouts/Layout.astro';
           browser, and the site a visitor came from. The counting doesn't use cookies.
         </li>
         <li>
-          It keeps bots out, and may set cookies of its own to do that. When you pick your first nickname, it also
-          checks that you're a person.
+          It keeps bots out, and may set cookies of its own to do that. When you pick your first nickname or save
+          your first painting, it also checks that you're a person.
         </li>
       </ul>
       <p>
-        The game uses your IP address to stop floods of requests, and doesn't save it in the database. You can
+        The site uses your IP address to stop floods of requests, and doesn't save it in the database. You can
         read <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a> for its side of things.
       </p>
 
       <h2>Having your data removed</h2>
       <p>
-        To do it yourself, open the leaderboard in the paint mixer and press “Delete my player”. That deletes your
-        nickname, scores, saved progress and passkey details from the database. The button appears once you have a
+        To delete a saved painting, open Save in Wet paint and press the bin on it.
+      </p>
+      <p>
+        To delete everything, open the leaderboard in the paint mixer and press “Delete my player”. That deletes your
+        nickname, scores, saved progress, saved paintings and passkey details from the database. The button appears once you have a
         nickname. Database backups can hold the old data for up to 7 more days, and
         the copy of your stars in your own browser stays until you clear it. Your player isn't deleted
         automatically, so it stays until you or I delete it.

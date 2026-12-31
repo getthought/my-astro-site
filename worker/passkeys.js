@@ -22,11 +22,11 @@ const spend = ({ env }, player) => async (challenge) =>
 export async function saveOptions(site, player) {
   const { results } = await site.env.DB.prepare('SELECT id, transports FROM passkeys WHERE player = ?').bind(player.id).all();
   const options = await generateRegistrationOptions({
-    rpName: 'getthought paint mixer',
+    rpName: 'getthought',
     rpID: homeOf(site.url),
     userID: new TextEncoder().encode(player.id),
-    userName: player.name || 'Paint mixer player',
-    userDisplayName: player.name || 'Paint mixer player',
+    userName: player.name || 'getthought player',
+    userDisplayName: player.name || 'getthought player',
     excludeCredentials: results.map(({ id, transports }) => ({ id, transports: JSON.parse(transports) })),
     authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
   });
