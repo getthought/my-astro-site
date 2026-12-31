@@ -18,6 +18,8 @@ It started as a painting of a pink elephant in a dark jungle. I wanted to walk i
 
 Press and hold to go deeper, and move to either side to wander. Pink paint on the leaves means you are close. If the elephant wanders past, follow it. You will meet other animals on the way.
 
+Your sketchbook starts out in pencil. Each animal you meet gets painted in, and the book stays in your browser for next time.
+
 Once you find it, choose Keep exploring. There is an ocean in there, and an octopus.
 
 ## How it works
