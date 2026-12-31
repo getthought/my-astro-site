@@ -5,13 +5,14 @@ import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 
 const STORE = 'getthought-player'; // what the server last said, so the page can show it right away
 
-export async function ask(action, body = {}) {
+/** more: text to send after the first line, for a painting. */
+export async function ask(action, body = {}, more) {
   let response, answer;
   try {
-    response = await fetch(`/api/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    response = await fetch(`/api/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) + (more ? `\n${more}` : '') });
     answer = await response.json();
   } catch {
-    throw new Error('The leaderboard isn’t answering. Try again later.');
+    throw new Error('The site isn’t answering. Try again later.');
   }
   if (!response.ok) throw Object.assign(new Error(answer.error), { status: response.status });
   return answer;
@@ -56,6 +57,8 @@ export function mountPlayer(game) {
     known: () => !!player,
     name: () => player?.name ?? '',
     saved: () => !!player?.saved,
+    /** The server answered some other request with who this is. */
+    is: (next) => set(next),
     canSave: () => !!window.PublicKeyCredential,
     sync: () => inLine(async () => settle(await ask('sync', { progress: game.progress(), quiet }))),
     join: (name, token) => inLine(async () => settle(await ask('join', { name, token, progress: game.progress() }))),
