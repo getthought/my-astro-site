@@ -357,14 +357,10 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       <button type="button" data-stamp-toggle>Leave the logo off</button>
       <button type="button" data-back>Keep painting</button>
     </div>
-    {
-      /* In a new tab, so the painting is still here afterwards. */
-      tipLink && (
-        <p class="thanks">
-          Had fun? <a href={tipLink} target="_blank" rel="noopener">Buy me a tube of paint<span class="sr-only"> (opens in a new tab)</span></a>
-        </p>
-      )
-    }
+    {/* In a new tab, so the painting is still here afterwards. */}
+    <p class="thanks">
+      Had fun? <a href={tipLink} target="_blank" rel="noopener">Buy me a tube of paint<span class="sr-only"> (opens in a new tab)</span></a>
+    </p>
     <p role="status" data-status></p>
   </dialog>
   <dialog class="camera" aria-label="Take a selfie" data-camera>
