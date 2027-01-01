@@ -18,7 +18,12 @@ export function writeMixes(mixes) {
   } catch {
     // Private browsing can refuse. The list still works until the page closes.
   }
+  // Other scripts on this page, such as a lesson's portfolio form, hear about it too.
+  dispatchEvent(new CustomEvent(CHANGED, { detail: mixes }));
 }
+
+/** Fired on this page whenever the mixes are written, with the new list. */
+export const CHANGED = 'getthought-mixes-changed';
 
 /** Run something when another tab changes the mixes. */
 export const onMixes = (does) => addEventListener('storage', (event) => event.key === STORE && does());

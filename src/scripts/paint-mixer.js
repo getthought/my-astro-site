@@ -7,7 +7,7 @@ import { mountPicker } from './color-match.js';
 import { keptPainting } from './kept-painting.js';
 import { onMixes, readMixes, writeMixes } from './mixes.js';
 import { mountOwnPalette, readOwn, writeOwn } from './own-palette.js';
-import { PALETTES } from './paints.js';
+import { LESSON_PALETTES, PALETTES } from './paints.js';
 import { paintSurface } from './paint-surface.js';
 import { MATCH, TUBES, closest, compare, describe, filmRgb, fromCode, inWords, mixHex, nextPart, toCode, toParts, traces, tubeNamed } from './pigment.js';
 
@@ -109,6 +109,8 @@ export function mountMixer(root) {
   let stirring = 0;
   let history = [];
   let saved = readMixes().filter(({ code }) => fromCode(code));
+  // A lesson in /learn/ can put out a palette of its own, listed first in the menu.
+  const lessonPalette = LESSON_PALETTES.find(({ id }) => id === root.dataset.lessonPalette) ?? null;
 
   // ---- Drawing -------------------------------------------------------------
   const draw = () => (light ? light(board) : board.render(plain));
@@ -219,6 +221,7 @@ export function mountMixer(root) {
 
   function listPalettes() {
     const options = PALETTES.map(({ id, name }) => new Option(name, id));
+    if (lessonPalette) options.unshift(new Option(lessonPalette.name, lessonPalette.id));
     if (palette.id === 'recipe') options.push(new Option('This recipe’s paints', 'recipe'));
     options.push(new Option(own ? 'Your palette' : 'Pick your own paints…', 'own'));
     palettes.replaceChildren(...options);
@@ -247,7 +250,7 @@ export function mountMixer(root) {
       own.chosen = id === 'own';
       writeOwn(own);
     }
-    setPalette(id === 'own' ? ownPalette() : PALETTES.find((one) => one.id === id));
+    setPalette(id === 'own' ? ownPalette() : id === lessonPalette?.id ? lessonPalette : PALETTES.find((one) => one.id === id));
   });
 
   function emptyKnife() {
@@ -746,7 +749,7 @@ export function mountMixer(root) {
     const holds = (names) => parts.every((n, k) => !n || names.includes(TUBES[k].name));
     if (!holds(palette.paints.map((k) => TUBES[k].name))) {
       game?.leave(); // it goes with the painter's paints
-      const offered = own ? [...PALETTES, ownPalette()] : PALETTES;
+      const offered = [...(lessonPalette ? [lessonPalette] : []), ...PALETTES, ...(own ? [ownPalette()] : [])];
       // A recipe from someone's own palette may fit none of them, so put out just its paints.
       const needed = TUBES.filter((_, k) => parts[k]).map(({ name }) => name);
       setPalette(offered.find((one) => holds(one.paints)) ?? { id: 'recipe', note: 'Only the paints this recipe uses.', paints: needed });
@@ -821,7 +824,7 @@ export function mountMixer(root) {
     refresh();
   });
 
-  setPalette(own?.chosen ? ownPalette() : PALETTES[0]);
+  setPalette(lessonPalette ?? (own?.chosen ? ownPalette() : PALETTES[0]));
   drawList();
 
   // ---- Color games ---------------------------------------------------------

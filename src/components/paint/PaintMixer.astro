@@ -5,10 +5,16 @@ import ColorGame from './ColorGame.astro';
 import KnifeArt from './KnifeArt.astro';
 import elephant from '../../assets/pieces/pink-elephant.jpg';
 
+interface Props {
+  // A lesson's own palette, from LESSON_PALETTES in src/scripts/paints.js, to start with.
+  palette?: string;
+}
+const { palette } = Astro.props;
+
 const picture = await getImage({ src: elephant, width: 1000, format: 'webp' });
 ---
 
-<div class="mixer" data-paint-mixer>
+<div class="mixer" data-paint-mixer data-lesson-palette={palette}>
   <a class="back" data-back hidden>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2L4 8l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
     <img alt="" width="48" height="36" />

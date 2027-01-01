@@ -1,0 +1,31 @@
+---
+import Crumbs from '../../../components/learn/Crumbs.astro';
+import UnitList from '../../../components/learn/UnitList.astro';
+import Layout from '../../../layouts/Layout.astro';
+import { BANDS, getUnits, portfolioPath, type Band } from '../../../lib/learn';
+
+export function getStaticPaths() {
+  return BANDS.map((band) => ({ params: { band: band.id }, props: { band } }));
+}
+
+const { band } = Astro.props as { band: Band };
+const units = (await getUnits()).filter((unit) => unit.band === band.id);
+const ready = units.some((unit) => unit.lessons.length > 0);
+const description = `Home art lessons for ${band.name.toLowerCase()} (${band.ages.toLowerCase()}): ${band.covers}`;
+---
+
+<Layout title={`Art lessons, ${band.name.toLowerCase()}`} description={description} noindex={!ready}>
+  <section class="mx-auto max-w-6xl px-6 py-12 sm:px-8">
+    <Crumbs trail={[{ href: '/learn/', label: 'Learn' }]} />
+    <h1 class="mt-4 text-4xl leading-tight sm:text-5xl">{band.name}</h1>
+    <p class="mt-2 text-lg text-muted">{band.ages}</p>
+    <p class="mt-4 max-w-[56ch] text-lg">{band.covers}</p>
+
+    <h2 class="mt-12 mb-6 text-3xl">Units</h2>
+    <UnitList units={units} level="h3" />
+
+    <p class="mt-12 max-w-[56ch] text-lg text-muted">
+      Every lesson you save goes in the same <a href={portfolioPath} class="text-ink underline decoration-orange decoration-2 underline-offset-[0.2em]">portfolio</a>, whatever the grade.
+    </p>
+  </section>
+</Layout>

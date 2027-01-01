@@ -1,0 +1,66 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { BANDS, bandPath, getUnits, portfolioPath } from '../../lib/learn';
+
+const units = await getUnits();
+const intro =
+  'Free art lessons for families who homeschool, built around interactive tools. Each lesson saves a dated entry to a portfolio you can print for your records.';
+---
+
+<Layout title="Learn: home art lessons" description={intro}>
+  <section class="mx-auto max-w-6xl px-6 py-12 sm:px-8">
+    <h1 class="text-4xl leading-tight sm:text-5xl">Learn</h1>
+    <p class="mt-4 max-w-[56ch] text-lg text-muted">{intro}</p>
+
+    <h2 class="mt-14 text-3xl">Pick a grade band</h2>
+    <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        BANDS.map((band) => {
+          const mine = units.filter((unit) => unit.band === band.id);
+          const ready = mine.filter((unit) => unit.lessons.length > 0).length;
+          return (
+            <li class="relative flex flex-col border border-line bg-white p-6">
+              <h3 class="text-2xl">
+                <a href={bandPath(band.id)} class="after:absolute after:inset-0 hover:underline decoration-orange decoration-2 underline-offset-4">
+                  {band.name}
+                </a>
+              </h3>
+              <p class="text-muted">{band.ages}</p>
+              <p class="mt-3">{band.covers}</p>
+              <p class="mt-auto pt-4 text-sm font-semibold">
+                {ready > 0 ? `${ready} of ${mine.length} units ready` : <span class="text-muted">{mine.length} units coming</span>}
+              </p>
+            </li>
+          );
+        })
+      }
+    </ul>
+
+    <div class="mt-16 grid gap-10 md:grid-cols-2">
+      <section class="max-w-[56ch] text-lg leading-relaxed">
+        <h2 class="text-3xl">How a lesson works</h2>
+        <div class="notes mt-4">
+          <ul>
+            <li>Each lesson opens a tool right on the page, such as the <a href="/experiments/paint-mixer/">paint mixer</a>, with the paints it needs already set out.</li>
+            <li>Short steps for the grown-up to read aloud, a few questions to talk about, and something to try with real paint.</li>
+            <li>Each one names the National Core Arts Standard it works on, which helps if someone reviews your records.</li>
+            <li>At the end, save the lesson to your portfolio with the date, the time spent, the recipes mixed and a photo of the work.</li>
+          </ul>
+        </div>
+      </section>
+      <section class="max-w-[56ch] text-lg leading-relaxed">
+        <h2 class="text-3xl">Your portfolio</h2>
+        <div class="notes mt-4">
+          <p>
+            The <a href={portfolioPath}>portfolio</a> is a dated log of every lesson saved on this device. Print it or
+            save it as a PDF for a yearly review, or download it as a spreadsheet.
+          </p>
+          <p>
+            It's kept in your browser, not on this site's server, so it stays on the device you used. Print or download
+            a copy from time to time so nothing is lost.
+          </p>
+        </div>
+      </section>
+    </div>
+  </section>
+</Layout>

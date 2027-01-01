@@ -1,0 +1,22 @@
+---
+// Where a learn page sits: Learn, then its grade band, then its unit.
+interface Props {
+  trail: { href: string; label: string }[];
+}
+const { trail } = Astro.props;
+---
+
+<nav aria-label="You are here" class="text-muted">
+  <ol class="flex flex-wrap gap-x-2">
+    {
+      trail.map(({ href, label }, i) => (
+        <li class="flex gap-x-2">
+          {i > 0 && <span aria-hidden="true">/</span>}
+          <a href={href} class="underline decoration-orange decoration-2 underline-offset-[0.2em] hover:text-ink">
+            {label}
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+</nav>

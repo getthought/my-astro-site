@@ -1,0 +1,43 @@
+---
+// Units as a list of cards. A unit with lessons links to its page; the rest say they're coming.
+import { unitPath, type Lesson, type Unit } from '../../lib/learn';
+
+interface Props {
+  units: (Unit & { lessons: Lesson[] })[];
+  // Heading level for each unit's title.
+  level?: 'h2' | 'h3';
+}
+const { units, level = 'h2' } = Astro.props;
+const Title = level;
+---
+
+<ul class="grid gap-4 sm:grid-cols-2">
+  {
+    units.map((unit) => {
+      const ready = unit.lessons.length > 0;
+      return (
+        <li class:list={['relative flex flex-col border border-line p-6', ready ? 'bg-white' : 'text-muted']}>
+          <Title class="text-2xl text-ink">
+            {ready ? (
+              <a href={unitPath(unit.band, unit.id)} class="after:absolute after:inset-0 hover:underline decoration-orange decoration-2 underline-offset-4">
+                {unit.title}
+              </a>
+            ) : (
+              unit.title
+            )}
+          </Title>
+          <p class="mt-2">{unit.summary}</p>
+          <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt class="text-muted">Tool</dt>
+            <dd>{unit.tool}</dd>
+            <dt class="text-muted">Keeps</dt>
+            <dd>{unit.keeps}</dd>
+          </dl>
+          <p class="mt-auto pt-4 text-sm font-semibold">
+            {ready ? `${unit.lessons.length} lessons` : <span class="text-muted">Coming soon</span>}
+          </p>
+        </li>
+      );
+    })
+  }
+</ul>

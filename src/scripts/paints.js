@@ -260,3 +260,14 @@ export const PALETTES = [
     ],
   },
 ];
+
+// Palettes that only the lessons in /learn/ put out. The mixer's own menu doesn't list them.
+export const LESSON_PALETTES = [
+  {
+    // Red, yellow and blue as a child's paint set has them, plus white for lighter colors.
+    id: 'primaries',
+    name: 'Red, yellow, blue and white',
+    note: 'The three primaries and white. Every color in this lesson comes from these four.',
+    paints: ['Titanium white', 'Lemon yellow', 'Cadmium red', 'Ultramarine'],
+  },
+];
