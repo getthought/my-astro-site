@@ -4,6 +4,7 @@ import font from '@fontsource-variable/archivo/files/archivo-latin-wght-normal.w
 import Transitions from '../components/common/Transitions.astro';
 import Header from '../components/common/Header.astro';
 import Footer from '../components/common/Footer.astro';
+import AnalyticsChoice from '../components/common/AnalyticsChoice.astro';
 import Seo, { type Props as SeoProps } from '../components/common/Seo.astro';
 
 interface Props extends SeoProps {
@@ -33,6 +34,7 @@ const { overlayHeader = false, ...seo } = Astro.props;
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:px-3 focus:py-2">
       Skip to content
     </a>
+    <AnalyticsChoice />
     <div class="relative flex min-h-screen flex-col">
       <Header overlay={overlayHeader}><slot name="header" slot="middle" /></Header>
       <main id="main" class="flex-1">

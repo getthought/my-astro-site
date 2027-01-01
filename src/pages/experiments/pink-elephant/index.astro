@@ -58,6 +58,9 @@ const { title, searchTitle, summary, image, imageAlt } = piece.data;
 <p id="note" role="status" hidden></p>
 <script>
   import '../../../scripts/pink-elephant.js';
+  import { mountAnalytics } from '../../../scripts/analytics.js';
+  // The question would cover the jungle, so it isn't asked here. An answer given on another page still counts.
+  mountAnalytics();
   // Exit goes back to the page you came from, at the spot you left it. Without one, it goes home.
   document.getElementById('exit')!.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || history.length < 2) return;
