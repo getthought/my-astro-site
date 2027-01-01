@@ -94,20 +94,23 @@ const pieces = await getStream();
   .more {
     display: inline-flex;
     align-items: center;
+    margin-left: auto; /* beside the menu */
     gap: 0.6rem;
     min-height: 2.75rem;
     padding-inline: 1.1rem;
     border-radius: 0.5rem;
-    background: var(--color-orange);
-    color: var(--color-ink);
+    border: 2px solid var(--color-orange);
     font-size: 1.0625rem;
     font-weight: 650;
     white-space: nowrap;
   }
+  .more svg {
+    width: 0.875rem;
+    transition: translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
   /* It would vanish on an orange canvas. */
   :global(body:has([data-canvas='warm'])) .more {
-    background: var(--color-ink);
-    color: var(--color-paper);
+    border-color: currentColor;
   }
   @media (max-width: 40rem) {
     /* Logo, button and menu stay on one line. */
@@ -128,20 +131,17 @@ const pieces = await getStream();
     }
   }
   @media (max-width: 22rem) {
+    .more {
+      padding-inline: 0.5rem;
+    }
     .more svg {
       display: none;
     }
   }
   @media (min-width: 40rem) {
-    .more {
-      position: absolute;
-      left: 50%;
-      translate: -50%;
+    :global(header:has([data-more])) {
+      column-gap: 1.5rem;
     }
-  }
-  .more svg {
-    width: 0.875rem;
-    transition: translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .more:hover svg {
