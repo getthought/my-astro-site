@@ -2,6 +2,7 @@
 // Everything here describes what the code does. If worker/, player.js, a stored item or a Cloudflare setting changes, check this page too.
 import EmailMe from '../components/common/EmailMe.astro';
 import Layout from '../layouts/Layout.astro';
+import { tipLink } from '../lib/tips';
 ---
 
 <Layout
@@ -52,6 +53,14 @@ import Layout from '../layouts/Layout.astro';
         “Save my progress” makes a passkey, which you unlock with Face ID, a fingerprint or your screen lock. Your
         face, fingerprint and screen lock code are never sent to this site. The database keeps only the public half
         of the passkey and a few technical details, so it can recognize you when you sign in.
+      </p>
+
+      <h2>If you leave a tip</h2>
+      <p>
+        The tip link takes you to <a href={tipLink}>my page on Ko-fi</a>, a separate site with its
+        own <a href="https://more.ko-fi.com/privacy">privacy policy</a>. You pay there through PayPal or Stripe, so
+        this site never sees the payment. Depending on how you pay, I may see your legal name, email address, bank
+        and part of your billing address, along with any message you add. I never see your full card number.
       </p>
 
       <h2>What stays in your browser</h2>
@@ -106,7 +115,7 @@ import Layout from '../layouts/Layout.astro';
       </p>
       <div class="mt-6"><EmailMe /></div>
 
-      <p class="text-base text-muted">Last updated December 30, 2026.</p>
+      <p class="text-base text-muted">Last updated January 1, 2027.</p>
     </div>
   </section>
 </Layout>

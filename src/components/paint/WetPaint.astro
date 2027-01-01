@@ -17,6 +17,7 @@ import peacock from '../../assets/starters/peacock.svg?url';
 import toucan from '../../assets/starters/toucan.svg?url';
 import whale from '../../assets/starters/whale.svg?url';
 import { setupsForToy } from '../../lib/setups';
+import { tipLink } from '../../lib/tips';
 
 // Every drawing shares one viewBox, with scenery well past the subject to fill wide and tall screens.
 // frame: the x, y, width and height that must stay in view.
@@ -356,6 +357,10 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
       <button type="button" data-stamp-toggle>Leave the logo off</button>
       <button type="button" data-back>Keep painting</button>
     </div>
+    {/* In a new tab, so the painting is still here afterwards. */}
+    <p class="thanks">
+      Had fun? <a href={tipLink} target="_blank" rel="noopener">Buy me a tube of paint<span class="sr-only"> (opens in a new tab)</span></a>
+    </p>
     <p role="status" data-status></p>
   </dialog>
   <dialog class="camera" aria-label="Take a selfie" data-camera>
@@ -1543,6 +1548,13 @@ const setups = JSON.stringify(artists).replaceAll('<', '\\u003c');
   }
   dialog p :global(a) {
     text-decoration: underline;
+  }
+  .thanks a {
+    display: inline-block;
+    padding-block: 10px;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
   }
   dialog p {
     min-height: 1.5em;
