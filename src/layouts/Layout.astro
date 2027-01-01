@@ -34,7 +34,7 @@ const { overlayHeader = false, ...seo } = Astro.props;
       Skip to content
     </a>
     <div class="relative flex min-h-screen flex-col">
-      <Header overlay={overlayHeader} />
+      <Header overlay={overlayHeader}><slot name="header" slot="middle" /></Header>
       <main id="main" class="flex-1">
         <slot />
       </main>

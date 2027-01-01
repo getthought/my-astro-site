@@ -13,6 +13,12 @@ const pieces = await getStream();
   wholeTitle="getthought: a playground for painting, design and code"
   structuredData={(site) => [websiteData(site), personData(site)]}
 >
+  {/* On the art board itself, so it is in view however short the window is. Phones have room for the first word. */}
+  <a slot="header" href="#more" class="more pointer-events-auto" aria-label="More to play with" data-more>
+    <span>More<span class="rest"> to play with</span></span>
+    <svg viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1.5v12M2 9l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+  </a>
+
   {/* Short enough that the tops of the first folders show, so people see there is more, and there is always
       somewhere to scroll from on a phone, where a swipe on the paper paints.
       --header is how far the menu hangs over it, so the paint box starts in place before its script runs. */}
@@ -20,11 +26,7 @@ const pieces = await getStream();
     <WetPaint />
   </section>
 
-  <section id="more" class="mx-auto max-w-6xl px-6 pt-2 sm:px-8 sm:pt-3" aria-label="More to play with">
-    <a href="#more" class="more" data-more>
-      More to play with
-      <svg viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1.5v12M2 9l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-    </a>
+  <section id="more" tabindex="-1" class="mx-auto max-w-6xl px-6 pt-3 outline-none sm:px-8 sm:pt-4" aria-label="More to play with">
     <Folders pieces={pieces} />
     <div class="border-t border-line pt-10 pb-6">
       <h1 class="max-w-[22ch] text-3xl leading-[1.1] sm:text-5xl">A playground for painting, design and code</h1>
@@ -44,9 +46,10 @@ const pieces = await getStream();
   more.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    document.getElementById('more')!.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
-    // Tab carries on from here, as it would after an ordinary jump.
-    more.focus({ preventScroll: true });
+    const section = document.getElementById('more')!;
+    section.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
+    // Tab carries on from the folders, as it would after an ordinary jump.
+    section.focus({ preventScroll: true });
   });
 
   // Once the opening strokes are down, the folders at the bottom edge hop up, one after the other. Once a visit,
@@ -79,13 +82,13 @@ const pieces = await getStream();
 
 <style>
   .toy {
-    height: calc(100svh - 9.5rem);
+    height: calc(100svh - 8.5rem);
     min-height: 30rem;
   }
   /* Room to spare, so more of the pictures shows. */
   @media (min-height: 47rem) {
     .toy {
-      height: calc(100svh - 12rem);
+      height: calc(100svh - 10.5rem);
     }
   }
   .more {
@@ -93,12 +96,48 @@ const pieces = await getStream();
     align-items: center;
     gap: 0.6rem;
     min-height: 2.75rem;
-    margin-bottom: 0.625rem; /* clear of the first tab, even when it hops */
     padding-inline: 1.1rem;
     border-radius: 0.5rem;
     background: var(--color-orange);
+    color: var(--color-ink);
     font-size: 1.0625rem;
     font-weight: 650;
+    white-space: nowrap;
+  }
+  /* It would vanish on an orange canvas. */
+  :global(body:has([data-canvas='warm'])) .more {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  @media (max-width: 40rem) {
+    /* Logo, button and menu stay on one line. */
+    :global(header:has([data-more])) {
+      column-gap: 0.75rem;
+      padding-inline: 1rem;
+    }
+    :global(header:has([data-more]) nav ul) {
+      column-gap: 1rem;
+    }
+    .more {
+      gap: 0.4rem;
+      padding-inline: 0.75rem;
+      font-size: 1rem;
+    }
+    .rest {
+      display: none;
+    }
+  }
+  @media (max-width: 22rem) {
+    .more svg {
+      display: none;
+    }
+  }
+  @media (min-width: 40rem) {
+    .more {
+      position: absolute;
+      left: 50%;
+      translate: -50%;
+    }
   }
   .more svg {
     width: 0.875rem;
