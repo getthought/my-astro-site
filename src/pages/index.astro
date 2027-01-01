@@ -13,18 +13,100 @@ const pieces = await getStream();
   wholeTitle="getthought: a playground for painting, design and code"
   structuredData={(site) => [websiteData(site), personData(site)]}
 >
-  {/* Short enough that the next section shows, so there is always somewhere to scroll from on a phone.
+  {/* Short enough that the tops of the first folders show, so people see there is more, and there is always
+      somewhere to scroll from on a phone, where a swipe on the paper paints.
       --header is how far the menu hangs over it, so the paint box starts in place before its script runs. */}
-  <section class="h-[calc(100svh-8.5rem)] min-h-[30rem] border-b border-line [--header:5.75rem]" aria-label="Wet paint, a painting toy">
+  <section class="toy border-b border-line [--header:5.75rem]" aria-label="Wet paint, a painting toy">
     <WetPaint />
   </section>
 
-  <section class="mx-auto max-w-6xl px-6 pt-8 sm:px-8">
-    <h1 class="max-w-[22ch] text-3xl leading-[1.1] sm:text-5xl">A playground for painting, design and code</h1>
-    <p class="mt-4 mb-16 max-w-[52ch] text-lg text-muted">
-      I'm Gabe. I draw, paint and build things for the browser. Finished pieces and half-finished ideas
-      sit side by side here.
-    </p>
+  <section id="more" class="mx-auto max-w-6xl px-6 pt-2 sm:px-8 sm:pt-3" aria-label="More to play with">
+    <a href="#more" class="more" data-more>
+      More to play with
+      <svg viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1.5v12M2 9l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </a>
     <Folders pieces={pieces} />
+    <div class="border-t border-line pt-10 pb-6">
+      <h1 class="max-w-[22ch] text-3xl leading-[1.1] sm:text-5xl">A playground for painting, design and code</h1>
+      <p class="mt-4 max-w-[52ch] text-lg text-muted">
+        I'm Gabe. I draw, paint and build things for the browser. Finished pieces and half-finished ideas
+        sit side by side here.
+      </p>
+    </div>
   </section>
 </Layout>
+
+<script>
+  const more = document.querySelector<HTMLElement>('[data-more]')!;
+  const folders = [...document.querySelectorAll('.folders > li')].slice(0, 2);
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  more.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    document.getElementById('more')!.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
+    // Tab carries on from here, as it would after an ordinary jump.
+    more.focus({ preventScroll: true });
+  });
+
+  // Once the opening strokes are down, the folders at the bottom edge hop up, one after the other. Once a visit,
+  // and only for someone who hasn't scrolled or started painting.
+  const HOP_AFTER = 4500;
+  let seen = false;
+  try {
+    seen = !!sessionStorage.getItem('folders-hopped');
+  } catch {}
+  if (!seen && !still.matches) {
+    const hop = setTimeout(() => {
+      stop();
+      try {
+        sessionStorage.setItem('folders-hopped', 'yes');
+      } catch {}
+      folders.forEach((folder, i) => {
+        setTimeout(() => folder.classList.add('up'), i * 160);
+        setTimeout(() => folder.classList.remove('up'), i * 160 + 500);
+      });
+    }, HOP_AFTER);
+    const stop = () => {
+      clearTimeout(hop);
+      removeEventListener('scroll', stop);
+      removeEventListener('pointerdown', stop, true);
+    };
+    addEventListener('scroll', stop, { passive: true });
+    addEventListener('pointerdown', stop, true);
+  }
+</script>
+
+<style>
+  .toy {
+    height: calc(100svh - 9.5rem);
+    min-height: 30rem;
+  }
+  /* Room to spare, so more of the pictures shows. */
+  @media (min-height: 47rem) {
+    .toy {
+      height: calc(100svh - 12rem);
+    }
+  }
+  .more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    margin-bottom: 0.625rem; /* clear of the first tab, even when it hops */
+    padding-inline: 1.1rem;
+    border-radius: 0.5rem;
+    background: var(--color-orange);
+    font-size: 1.0625rem;
+    font-weight: 650;
+  }
+  .more svg {
+    width: 0.875rem;
+    transition: translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .more:hover svg {
+      translate: 0 3px;
+    }
+  }
+</style>
