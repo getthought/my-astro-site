@@ -50,9 +50,16 @@ button:focus-visible {
   padding-left: 1.2em;
   list-style: disc;
 }
+.notes ol {
+  padding-left: 1.4em;
+  list-style: decimal;
+}
 .notes li + li {
   margin-top: 0.6em;
 }
 .notes li::marker {
   color: var(--color-orange);
+}
+.notes ol > li::marker {
+  font-weight: 650;
 }

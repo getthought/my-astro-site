@@ -707,7 +707,7 @@ export function mountMixer(root) {
     const name = describe(parts);
     justSaved = { code, hex: mixHex(parts), name };
     saved = [justSaved, ...saved.filter((mix) => mix.code !== code)];
-    writeMixes(saved);
+    writeMixes(saved, code);
     drawList();
     refresh();
   }
@@ -830,6 +830,7 @@ export function mountMixer(root) {
   // ---- Color games ---------------------------------------------------------
   let before = null; // the palette to go back to
   game = mountGame(root, {
+    quiet: !!lessonPalette,
     table,
     calm,
     dab,

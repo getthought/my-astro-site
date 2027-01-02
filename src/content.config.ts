@@ -73,6 +73,8 @@ const learn = defineCollection({
     materials: z.array(z.string()).default([]),
     // What to keep in the portfolio from this lesson, as a prompt for the form.
     keep: z.string(),
+    // Tick the recipes saved in the unit's earlier lessons on the portfolio form, as a unit's last lesson does.
+    gathers: z.boolean().default(false),
     draft: z.boolean().default(false),
   }),
 });

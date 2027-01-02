@@ -66,7 +66,7 @@ import Layout from '../../layouts/Layout.astro';
 </Layout>
 
 <script>
-  import { inOrder, inWordsDate, readPortfolio, toCsv, writePortfolio } from '../../scripts/portfolio.js';
+  import { inOrder, inWordsDate, readPhoto, readPortfolio, removePhoto, toCsv, writePortfolio } from '../../scripts/portfolio.js';
 
   const root = document.querySelector<HTMLElement>('[data-portfolio]')!;
   const $ = <T extends Element>(s: string) => root.querySelector(s) as T;
@@ -142,9 +142,14 @@ import Layout from '../../layouts/Layout.astro';
         } else mixes.remove();
 
         const photo = item.querySelector('[data-photo]') as HTMLImageElement;
-        if (typeof entry.photo === 'string' && entry.photo.startsWith('data:image/jpeg;base64,')) {
-          photo.src = entry.photo;
-          photo.alt = `Photo of the work for ${entry.lesson.title}`;
+        photo.hidden = true;
+        if (entry.photo) {
+          readPhoto(entry).then((src) => {
+            if (!src?.startsWith('data:image/jpeg;base64,')) return photo.remove();
+            photo.src = src;
+            photo.alt = `Photo of the work for ${entry.lesson.title}`;
+            photo.hidden = false;
+          });
         } else photo.remove();
 
         const open = item.querySelector('[data-open]') as HTMLAnchorElement;
@@ -154,6 +159,7 @@ import Layout from '../../layouts/Layout.astro';
         item.querySelector('[data-remove]')!.addEventListener('click', () => {
           if (!confirm(`Remove “${entry.lesson.title}” from ${inWordsDate(entry.date)}? This can’t be undone.`)) return;
           writePortfolio(readPortfolio().filter((e) => e.id !== entry.id));
+          removePhoto(entry.id);
           draw();
         });
         return item;
@@ -216,6 +222,9 @@ import Layout from '../../layouts/Layout.astro';
     gap: 0.5rem;
   }
   .mixes :global(i) {
+    /* Browsers leave backgrounds out of a print unless told, which would print empty circles. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
     flex: none;
     width: 1.5rem;
     height: 1.5rem;

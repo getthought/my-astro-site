@@ -9,6 +9,7 @@ standard:
   text: Select, analyze and interpret artistic work for presentation, by choosing work for a portfolio and explaining why.
 tool: paint-mixer
 palette: primaries
+gathers: true
 materials:
   - Paper, ideally thick paper or card
   - Paints, or crayons or colored pencils if there's no paint

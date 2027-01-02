@@ -920,7 +920,8 @@ export function mountGame(root, mixer) {
   keep(); // finds out whether this browser allows it
   fillPicker();
   fillInvite();
-  invite.hidden = false;
+  // A lesson opens straight onto the board. The Color games button in the bar still opens it.
+  invite.hidden = !!mixer.quiet;
   // Find out who this is, and send anything the server missed last time.
   me.sync()
     .then(() => board.send())

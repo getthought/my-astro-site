@@ -3,7 +3,7 @@
 import { portfolioPath } from '../../lib/learn';
 
 interface Props {
-  lesson: { path: string; title: string; unit: string; band: string; minutes: number; standard: string; keep: string };
+  lesson: { path: string; title: string; unit: string; band: string; minutes: number; standard: string; keep: string; gathers: boolean };
 }
 const { lesson } = Astro.props;
 const { keep, ...about } = lesson;
@@ -50,7 +50,7 @@ const { keep, ...about } = lesson;
     </div>
 
     <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-      <button type="submit" class="main">Save to portfolio</button>
+      <button type="submit" class="main" data-submit>Save to portfolio</button>
       <a href={portfolioPath} class="underline decoration-orange decoration-2 underline-offset-[0.2em]">Open the portfolio</a>
     </div>
     <p role="status" class="text-lg" data-status></p>
@@ -68,12 +68,15 @@ const { keep, ...about } = lesson;
 
 <script>
   import { CHANGED, readMixes } from '../../scripts/mixes.js';
-  import { photoFrom, readLearner, readPortfolio, today, writeLearner, writePortfolio } from '../../scripts/portfolio.js';
+  import { photoFrom, readLearner, readPortfolio, savePhoto, today, writeLearner, writePortfolio } from '../../scripts/portfolio.js';
+
+  type Mix = { code: string; hex: string; name: string };
 
   document.querySelectorAll<HTMLElement>('[data-portfolio-save]').forEach((root) => {
     const $ = <T extends Element>(s: string) => root.querySelector(s) as T;
-    const lesson = JSON.parse(root.dataset.lesson ?? '{}');
+    const { gathers, ...lesson } = JSON.parse(root.dataset.lesson ?? '{}');
     const form = $<HTMLFormElement>('[data-form]');
+    const submit = $<HTMLButtonElement>('[data-submit]');
     const list = $<HTMLUListElement>('[data-mixes]');
     const none = $<HTMLElement>('[data-no-mixes]');
     const card = $<HTMLTemplateElement>('[data-mix-card]');
@@ -86,28 +89,34 @@ const { keep, ...about } = lesson;
     field('learner').value = readLearner();
     field('date').value = today();
 
-    // Recipes saved while this page is open are ticked to start with. Older ones can be ticked too.
-    const before = new Set(readMixes().map(({ code }: { code: string }) => code));
+    // Recipes saved while this page is open are ticked, including one saved again with Mix again.
+    // The last lesson of a unit also ticks the recipes saved to the portfolio in its earlier lessons.
     const ticked = new Set<string>();
-    const untouched = new Set<string>();
-    function drawMixes(mixes = readMixes()) {
+    const unticked = new Set<string>();
+    if (gathers) {
+      for (const entry of readPortfolio())
+        if (entry.lesson.unit === lesson.unit && entry.lesson.band === lesson.band)
+          for (const mix of entry.mixes) if (mix.code) ticked.add(mix.code);
+    }
+    let shown: Mix[] = readMixes();
+    function drawMixes(mixes: Mix[], saved: string | null = null) {
+      if (saved) {
+        ticked.add(saved);
+        unticked.delete(saved);
+      }
+      shown = mixes;
       none.hidden = mixes.length > 0;
       list.replaceChildren(
-        ...mixes.map(({ code, hex, name }: { code: string; hex: string; name: string }) => {
+        ...mixes.map(({ code, hex, name }) => {
           const item = card.content.cloneNode(true) as DocumentFragment;
           const box = item.querySelector('input')!;
           box.value = code;
-          box.dataset.hex = hex;
-          box.dataset.name = name;
-          const fresh = !before.has(code) && !untouched.has(code);
-          box.checked = ticked.has(code) || fresh;
-          if (box.checked) ticked.add(code);
+          box.checked = ticked.has(code) && !unticked.has(code);
           box.addEventListener('change', () => {
-            if (box.checked) ticked.add(code);
-            else {
-              ticked.delete(code);
-              untouched.add(code);
-            }
+            if (box.checked) {
+              ticked.add(code);
+              unticked.delete(code);
+            } else unticked.add(code);
           });
           (item.querySelector('i') as HTMLElement).style.background = hex;
           item.querySelector('span')!.textContent = name;
@@ -115,9 +124,12 @@ const { keep, ...about } = lesson;
         }),
       );
     }
-    drawMixes();
-    addEventListener(CHANGED, (event) => drawMixes((event as CustomEvent).detail));
-    addEventListener('storage', () => drawMixes());
+    drawMixes(shown);
+    addEventListener(CHANGED, (event) => {
+      const { mixes, saved } = (event as CustomEvent).detail;
+      drawMixes(mixes, saved);
+    });
+    addEventListener('storage', () => drawMixes(readMixes()));
 
     let photo: string | null = null;
     photoInput.addEventListener('change', async () => {
@@ -129,6 +141,7 @@ const { keep, ...about } = lesson;
         preview.src = photo;
         preview.hidden = false;
         clear.hidden = false;
+        changed();
       } catch {
         photo = null;
         status.textContent = 'That photo couldn’t be opened. Try a JPEG or PNG.';
@@ -139,44 +152,67 @@ const { keep, ...about } = lesson;
       photo = null;
       preview.hidden = true;
       clear.hidden = true;
+      changed();
       photoInput.focus();
     });
 
-    form.addEventListener('submit', (event) => {
+    // One lesson makes one entry. Saving again after a change updates that entry rather than adding another.
+    let entryId: string | null = null;
+    let saving = false;
+    function changed() {
+      if (!entryId || saving) return;
+      submit.disabled = false;
+      submit.textContent = 'Update portfolio entry';
+    }
+    form.addEventListener('input', changed);
+
+    function say(text: string, withLink: boolean) {
+      status.replaceChildren(text);
+      if (!withLink) return;
+      const link = document.createElement('a');
+      link.href = '/learn/portfolio/';
+      link.textContent = 'See it there';
+      link.className = 'underline decoration-orange decoration-2 underline-offset-[0.2em]';
+      status.append(' ', link);
+    }
+
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      if (saving) return;
+      saving = true;
+      submit.disabled = true;
       const learner = field('learner').value.trim();
       writeLearner(learner);
-      const mixes = [...list.querySelectorAll<HTMLInputElement>('input:checked')].map((box) => ({
-        hex: box.dataset.hex,
-        name: box.dataset.name,
-      }));
+      const byCode = new Map(shown.map((mix) => [mix.code, mix]));
+      const mixes = [...list.querySelectorAll<HTMLInputElement>('input:checked')]
+        .map((box) => byCode.get(box.value))
+        .filter(Boolean)
+        .map((mix) => ({ code: mix!.code, hex: mix!.hex, name: mix!.name }));
+      const id = entryId ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const photoKept = photo ? await savePhoto(id, photo) : false;
       const entry = {
-        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        id,
         date: field('date').value || today(),
         learner,
         lesson,
         minutes: Math.max(1, Math.round(Number(field('minutes').value) || lesson.minutes)),
         note: (form.elements.namedItem('note') as HTMLTextAreaElement).value.trim(),
         mixes,
-        photo,
+        photo: photoKept,
       };
-      const entries = [...readPortfolio(), entry];
-      if (writePortfolio(entries)) {
-        status.innerHTML = '';
-        status.append('Saved to the portfolio. ');
-        const link = document.createElement('a');
-        link.href = '/learn/portfolio/';
-        link.textContent = 'See it there';
-        link.className = 'underline decoration-orange decoration-2 underline-offset-[0.2em]';
-        status.append(link);
+      const updating = !!entryId;
+      const others = readPortfolio().filter((e) => e.id !== id);
+      saving = false;
+      if (!writePortfolio([...others, entry])) {
+        submit.disabled = false;
+        say('This browser wouldn’t save it. Private browsing can block saving, so try a normal window.', false);
         return;
       }
-      // The photo is the usual reason the browser is out of room.
-      if (photo && writePortfolio([...readPortfolio(), { ...entry, photo: null }])) {
-        status.textContent = 'Saved without the photo, because this browser is out of room. Print the portfolio to keep the photo.';
-        return;
-      }
-      status.textContent = 'This browser wouldn’t save it. Private browsing can block saving, so try a normal window.';
+      entryId = id;
+      submit.textContent = 'Saved';
+      if (photo && !photoKept)
+        say('Saved without the photo, because this browser is out of room for it. Keep the photo on your device, or print the portfolio and add it by hand.', true);
+      else say(updating ? 'Updated in the portfolio.' : 'Saved to the portfolio.', true);
     });
   });
 </script>
@@ -231,6 +267,8 @@ const { keep, ...about } = lesson;
     accent-color: var(--color-ink);
   }
   .mixes i {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
     flex: none;
     width: 2rem;
     height: 2rem;
@@ -276,8 +314,12 @@ const { keep, ...about } = lesson;
     padding: 0.75rem 1.5rem;
     font-size: 1.125rem;
   }
-  .main:hover {
+  .main:hover:not(:disabled) {
     background: var(--color-orange);
     color: var(--color-ink);
+  }
+  .main:disabled {
+    opacity: 0.6;
+    cursor: default;
   }
 </style>

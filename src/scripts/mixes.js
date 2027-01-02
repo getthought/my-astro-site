@@ -12,17 +12,18 @@ export function readMixes() {
   }
 }
 
-export function writeMixes(mixes) {
+/** saved is the code of a mix just saved, if that is why the list changed. */
+export function writeMixes(mixes, saved = null) {
   try {
     localStorage.setItem(STORE, JSON.stringify(mixes));
   } catch {
     // Private browsing can refuse. The list still works until the page closes.
   }
   // Other scripts on this page, such as a lesson's portfolio form, hear about it too.
-  dispatchEvent(new CustomEvent(CHANGED, { detail: mixes }));
+  dispatchEvent(new CustomEvent(CHANGED, { detail: { mixes, saved } }));
 }
 
-/** Fired on this page whenever the mixes are written, with the new list. */
+/** Fired on this page whenever the mixes are written, with { mixes, saved }: the new list and any mix just saved. */
 export const CHANGED = 'getthought-mixes-changed';
 
 /** Run something when another tab changes the mixes. */

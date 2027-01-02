@@ -1,8 +1,62 @@
 // The home art portfolio: a dated log of the lessons saved in /learn/, kept in this browser.
 // Each entry is { id, date, learner, lesson: { path, title, unit, band, standard }, minutes, note, mixes, photo },
-// where mixes are { hex, name } from the paint mixer and photo is a small JPEG as a data URL, or null.
+// where mixes are { code, hex, name } from the paint mixer and photo is true when a photo of the work is kept.
+// The entries live in localStorage. Photos are far bigger, so they go in IndexedDB, which has room for many more.
 const STORE = 'getthought-portfolio';
 const LEARNER = 'getthought-learner';
+const PHOTOS = { db: 'getthought-portfolio', store: 'photos' };
+
+function photoStore(mode) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(PHOTOS.db, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(PHOTOS.store);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction(PHOTOS.store, mode);
+      tx.oncomplete = tx.onabort = () => db.close();
+      resolve(tx.objectStore(PHOTOS.store));
+    };
+  });
+}
+
+const done = (request) =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    // A full disk shows up as an aborted transaction, not a failed request.
+    request.transaction.onabort = () => reject(request.transaction.error);
+  });
+
+/** Keep an entry's photo. Resolves to false when the browser has no room or refuses. */
+export async function savePhoto(id, photo) {
+  try {
+    await done((await photoStore('readwrite')).put(photo, id));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** An entry's photo as a data URL, or null. Older entries kept the photo in the entry itself. */
+export async function readPhoto(entry) {
+  if (typeof entry.photo === 'string') return entry.photo;
+  if (entry.photo !== true) return null;
+  try {
+    const photo = await done((await photoStore('readonly')).get(entry.id));
+    return typeof photo === 'string' ? photo : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function removePhoto(id) {
+  try {
+    await done((await photoStore('readwrite')).delete(id));
+  } catch {
+    // Nothing to do: the entry is gone either way.
+  }
+}
 
 const isEntry = (entry) =>
   typeof entry?.id === 'string' &&
