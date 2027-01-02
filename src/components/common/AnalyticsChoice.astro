@@ -1,0 +1,123 @@
+---
+// Asks once whether Google Analytics may run. Any [data-analytics-choice] button on the page opens it again.
+// It sits early in the page so that keyboard and screen reader visitors meet it before the content.
+---
+
+<analytics-choice role="region" aria-labelledby="analytics-ask" tabindex="-1" hidden>
+  <p>
+    <strong id="analytics-ask">Is Google Analytics OK with you?</strong>
+    It uses cookies to show me how people use the site. <a href="/privacy/#analytics">Details</a>
+    <span data-now></span>
+  </p>
+  <div>
+    <button type="button" data-answer="no">Decline</button>
+    <button type="button" data-answer="yes">Accept</button>
+  </div>
+</analytics-choice>
+
+<style>
+  analytics-choice {
+    position: fixed;
+    z-index: 25; /* over the page, under a phone's paint panels */
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    display: grid;
+    gap: 12px;
+    width: min(23rem, 100% - 32px);
+    padding: 16px;
+    border: 1px solid var(--color-line);
+    background: white;
+    color: var(--color-ink);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    box-shadow: 0 4px 24px rgb(23 23 26 / 0.16);
+  }
+  analytics-choice[hidden] {
+    display: none;
+  }
+  analytics-choice:focus {
+    outline: none; /* it only takes focus so that a screen reader starts here */
+  }
+  strong {
+    display: block;
+    font-weight: 650;
+  }
+  a {
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  [data-now]:not(:empty) {
+    display: block;
+    margin-top: 6px;
+    color: var(--color-muted);
+  }
+  div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  /* The two look the same on purpose: neither answer is the one to steer people to. */
+  button {
+    min-height: 44px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-weight: 650;
+    cursor: pointer;
+  }
+  button:hover {
+    background: var(--color-orange);
+    color: var(--color-ink);
+  }
+  @media (max-width: 600px) {
+    analytics-choice {
+      right: 8px;
+      bottom: max(8px, env(safe-area-inset-bottom));
+      gap: 10px;
+      width: calc(100% - 16px);
+      padding: 12px;
+      font-size: 0.875rem;
+    }
+  }
+</style>
+
+<script>
+  import { choice, choose, mountAnalytics } from '../../scripts/analytics.js';
+
+  const banner = document.querySelector<HTMLElement>('analytics-choice')!;
+  const now = banner.querySelector('[data-now]')!;
+  let opener: HTMLElement | null = null;
+
+  const close = () => {
+    banner.hidden = true;
+    // Room to scroll the end of the page clear of the banner.
+    document.body.style.paddingBottom = '';
+    opener?.focus({ preventScroll: true });
+    opener = null;
+  };
+  const open = () => {
+    const before = choice();
+    now.textContent = before === null ? '' : before ? 'You said yes. You can change that here.' : 'It’s off for you now. You can change that here.';
+    banner.hidden = false;
+    document.body.style.paddingBottom = `${banner.offsetHeight + 24}px`;
+  };
+
+  mountAnalytics(() => (choice() === null ? open() : close()));
+  if (choice() === null) open();
+
+  for (const button of banner.querySelectorAll<HTMLElement>('[data-answer]')) {
+    button.addEventListener('click', () => {
+      choose(button.dataset.answer === 'yes');
+      close();
+    });
+  }
+  for (const button of document.querySelectorAll<HTMLElement>('[data-analytics-choice]')) {
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      opener = button;
+      open();
+      banner.focus();
+    });
+  }
+</script>

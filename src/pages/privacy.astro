@@ -1,5 +1,5 @@
 ---
-// Everything here describes what the code does. If worker/, player.js, a stored item or a Cloudflare setting changes, check this page too.
+// Everything here describes what the code does. If worker/, player.js, analytics.js, a stored item or a Cloudflare setting changes, check this page too.
 import EmailMe from '../components/common/EmailMe.astro';
 import Layout from '../layouts/Layout.astro';
 import { tipLink } from '../lib/tips';
@@ -63,8 +63,43 @@ import { tipLink } from '../lib/tips';
         and part of your billing address, along with any message you add. I never see your full card number.
       </p>
 
+      <h2 id="analytics">If you accept Google Analytics</h2>
+      <p>
+        I use Google Analytics to see which parts of the site people use. It's off until you press Accept. If you
+        decline, or don't answer, nothing is sent to Google Analytics and it sets no cookies. The site works the same
+        either way. If your browser sends the Global Privacy Control signal, I take that as a no and don't ask.
+      </p>
+      <p>If you accept, Google Analytics sets two cookies:</p>
+      <ul>
+        <li><code>_ga</code> holds a random number, so it can tell a returning browser from a new one.</li>
+        <li><code>_ga_HPSXCS4CRH</code> keeps track of your current visit.</li>
+      </ul>
+      <p>
+        Both last up to a year from your last visit. Google Analytics then collects the pages you open and when, how
+        you got here, and things you do on a page, such as scrolling or following a link to another site. It also
+        collects your type of device and browser, screen size, language and rough location. Google uses your IP address
+        to work out the location, and says Analytics doesn't store it.
+      </p>
+      <p>
+        I don't send it your nickname, paintings, photos or scores. I've switched off its advertising features, so your
+        visits here aren't used to show you personalized ads.
+      </p>
+      <p>
+        Google handles this data for me, and may do so in the United States and other countries. Details of single visits
+        are deleted after 14 months at most. Totals, such as how many people opened a page, can be kept longer. Google explains
+        more in <a href="https://policies.google.com/technologies/partner-sites">How Google uses information from sites
+        or apps that use our services</a> and its <a href="https://policies.google.com/privacy">privacy policy</a>.
+      </p>
+      <p>
+        You can change your mind at any time here, or with “Cookie choices” at the bottom of most pages. Declining turns
+        Analytics off and removes its cookies from this browser. I'll ask again after a year. Google also makes
+        a <a href="https://tools.google.com/dlpage/gaoptout">browser add-on</a> that turns Analytics off on every site.
+      </p>
+      <p><button type="button" class="choices" data-analytics-choice hidden>Cookie choices</button></p>
+
       <h2>What stays in your browser</h2>
       <ul>
+        <li>Your answer about Google Analytics, and when you gave it.</li>
         <li>Which animals you've met in the <a href="/experiments/pink-elephant/">pink elephant's</a> jungle.</li>
         <li>
           Any photo you turn into a sketch, and every painting you haven't saved. A painting in progress may be kept
@@ -78,7 +113,7 @@ import { tipLink } from '../lib/tips';
         <li>A copy of your stars and nickname, and how many paintings you've saved.</li>
       </ul>
       <p>
-        Clearing this site's data in your browser removes all of these, and the cookie too. It doesn't delete your
+        Clearing this site's data in your browser removes all of these, and the cookies too. It doesn't delete your
         player from the database.
       </p>
 
@@ -89,7 +124,7 @@ import { tipLink } from '../lib/tips';
       </p>
       <ul>
         <li>
-          It counts visits. I can see things like which pages were viewed, the country, the type of device and
+          It counts visits, separately from Google Analytics and for everyone. I can see things like which pages were viewed, the country, the type of device and
           browser, and the site a visitor came from. The counting doesn't use cookies.
         </li>
         <li>
@@ -114,7 +149,11 @@ import { tipLink } from '../lib/tips';
         automatically, so it stays until you or I delete it.
       </p>
       <p>
-        You can also email me and I'll delete it for you. Tell me your nickname, because it's the only way I can
+        To remove Google Analytics cookies, use “Cookie choices”. What it has already collected isn't linked to your player or
+        your name, so I can't pick out your visits from a nickname or an email address.
+      </p>
+      <p>
+        You can also email me and I'll delete your player for you. Tell me your nickname, because it's the only way I can
         tell which player is yours. If you write, I'll have your email address and whatever you put in the message.
       </p>
       <div class="mt-6"><EmailMe /></div>
@@ -123,3 +162,21 @@ import { tipLink } from '../lib/tips';
     </div>
   </section>
 </Layout>
+
+<style>
+  .choices {
+    min-height: 44px;
+    padding: 0.625rem 1.25rem;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  .choices:hover {
+    background: var(--color-orange);
+    color: var(--color-ink);
+  }
+  code {
+    font-size: 0.9em;
+  }
+</style>
