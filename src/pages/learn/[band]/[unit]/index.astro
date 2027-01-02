@@ -1,0 +1,55 @@
+---
+import Crumbs from '../../../../components/learn/Crumbs.astro';
+import Layout from '../../../../layouts/Layout.astro';
+import { BANDS, bandPath, getUnits, lessonPath } from '../../../../lib/learn';
+
+// Only units with lessons get a page.
+export async function getStaticPaths() {
+  return (await getUnits())
+    .filter((unit) => unit.lessons.length > 0)
+    .map((unit) => ({ params: { band: unit.band, unit: unit.id }, props: { unit } }));
+}
+
+type Unit = Awaited<ReturnType<typeof getUnits>>[number];
+const { unit } = Astro.props as { unit: Unit };
+const band = BANDS.find(({ id }) => id === unit.band)!;
+const minutes = unit.lessons.reduce((total, { data }) => total + data.minutes, 0);
+---
+
+<Layout title={`${unit.title}: art lessons, ${band.name.toLowerCase()}`} description={`${unit.summary} ${unit.lessons.length} lessons for ${band.ages.toLowerCase()}.`}>
+  <section class="mx-auto max-w-6xl px-6 py-12 sm:px-8">
+    <Crumbs trail={[{ href: '/learn/', label: 'Learn' }, { href: bandPath(band.id), label: band.name }]} />
+    <h1 class="mt-4 text-4xl leading-tight sm:text-5xl">{unit.title}</h1>
+    <p class="mt-4 max-w-[56ch] text-lg">{unit.summary}</p>
+    <dl class="mt-6 grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-lg">
+      <dt class="text-muted">Ages</dt>
+      <dd>{band.ages}</dd>
+      <dt class="text-muted">Tool</dt>
+      <dd>{unit.tool}</dd>
+      <dt class="text-muted">Time</dt>
+      <dd>{unit.lessons.length} lessons, about {minutes} minutes in all</dd>
+      <dt class="text-muted">Keeps</dt>
+      <dd>{unit.keeps}</dd>
+    </dl>
+
+    <h2 class="mt-12 mb-6 text-3xl">Lessons</h2>
+    <ol class="grid max-w-3xl gap-4">
+      {
+        unit.lessons.map((lesson, i) => (
+          <li class="relative flex gap-5 border border-line bg-white p-6">
+            <span class="text-3xl font-semibold text-orange" aria-hidden="true">{i + 1}</span>
+            <div>
+              <h3 class="text-2xl">
+                <a href={lessonPath(lesson)} class="after:absolute after:inset-0 hover:underline decoration-orange decoration-2 underline-offset-4">
+                  {lesson.data.title}
+                </a>
+              </h3>
+              <p class="mt-1">{lesson.data.summary}</p>
+              <p class="mt-2 text-sm text-muted">About {lesson.data.minutes} minutes</p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+</Layout>

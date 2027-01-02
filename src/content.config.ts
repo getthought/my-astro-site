@@ -50,4 +50,31 @@ const writing = defineCollection({
   }),
 });
 
-export const collections = { art, experiments, writing };
+// Home art lessons, one Markdown file each in src/content/learn/<band>/<unit>/. The id is band/unit/lesson.
+const learn = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/learn' }),
+  schema: z.object({
+    title: z.string(),
+    // One sentence, shown under the title and in lists.
+    summary: z.string(),
+    // Position in its unit, lowest first.
+    order: z.number(),
+    // About how long it takes, in minutes. The portfolio form starts with this.
+    minutes: z.number().int().positive(),
+    // What the learner can do by the end, in one sentence.
+    goal: z.string(),
+    // The National Core Arts Standard the lesson works on.
+    standard: z.object({ code: z.string(), text: z.string() }),
+    // The tool that opens on the page.
+    tool: z.enum(['paint-mixer']),
+    // A palette from LESSON_PALETTES in src/scripts/paints.js to start the mixer with.
+    palette: z.string().optional(),
+    // Things to have ready away from the screen.
+    materials: z.array(z.string()).default([]),
+    // What to keep in the portfolio from this lesson, as a prompt for the form.
+    keep: z.string(),
+    draft: z.boolean().default(false),
+  }),
+});
+
+export const collections = { art, experiments, writing, learn };

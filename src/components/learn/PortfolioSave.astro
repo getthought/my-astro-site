@@ -1,0 +1,283 @@
+---
+// The end of a lesson: save a dated entry to the portfolio, with the recipes mixed and a photo of the work.
+import { portfolioPath } from '../../lib/learn';
+
+interface Props {
+  lesson: { path: string; title: string; unit: string; band: string; minutes: number; standard: string; keep: string };
+}
+const { lesson } = Astro.props;
+const { keep, ...about } = lesson;
+---
+
+<section class="save max-w-3xl border border-line bg-white p-6 sm:p-8" aria-labelledby="save-title" data-portfolio-save data-lesson={JSON.stringify(about)}>
+  <h2 id="save-title" class="text-3xl">Save to your portfolio</h2>
+  <p class="mt-2 text-lg text-muted">Keep: {keep}</p>
+
+  <form class="mt-6 grid gap-5" data-form>
+    <div class="grid gap-5 sm:grid-cols-[1fr_auto_auto]">
+      <label>
+        <span>Learner's first name <small>(optional)</small></span>
+        <input type="text" name="learner" autocomplete="off" maxlength="40" />
+      </label>
+      <label>
+        <span>Date</span>
+        <input type="date" name="date" required />
+      </label>
+      <label>
+        <span>Minutes</span>
+        <input type="number" name="minutes" min="1" max="600" step="1" value={lesson.minutes} required class="w-24" />
+      </label>
+    </div>
+
+    <label>
+      <span>What they made, in their words</span>
+      <textarea name="note" rows="3" maxlength="1000"></textarea>
+    </label>
+
+    <fieldset data-mixes-box>
+      <legend>Recipes to include</legend>
+      <p class="hint" data-no-mixes>Recipes you save in the mixer above show up here.</p>
+      <ul class="mixes" data-mixes></ul>
+    </fieldset>
+
+    <div class="photo">
+      <label class="file">
+        <input type="file" accept="image/*" data-photo-input />
+        <span>Add a photo of the work</span>
+      </label>
+      <img alt="" data-photo-preview hidden />
+      <button type="button" class="quiet" data-photo-clear hidden>Remove photo</button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <button type="submit" class="main">Save to portfolio</button>
+      <a href={portfolioPath} class="underline decoration-orange decoration-2 underline-offset-[0.2em]">Open the portfolio</a>
+    </div>
+    <p role="status" class="text-lg" data-status></p>
+  </form>
+  <template data-mix-card>
+    <li>
+      <label>
+        <input type="checkbox" />
+        <i></i>
+        <span></span>
+      </label>
+    </li>
+  </template>
+</section>
+
+<script>
+  import { CHANGED, readMixes } from '../../scripts/mixes.js';
+  import { photoFrom, readLearner, readPortfolio, today, writeLearner, writePortfolio } from '../../scripts/portfolio.js';
+
+  document.querySelectorAll<HTMLElement>('[data-portfolio-save]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector(s) as T;
+    const lesson = JSON.parse(root.dataset.lesson ?? '{}');
+    const form = $<HTMLFormElement>('[data-form]');
+    const list = $<HTMLUListElement>('[data-mixes]');
+    const none = $<HTMLElement>('[data-no-mixes]');
+    const card = $<HTMLTemplateElement>('[data-mix-card]');
+    const photoInput = $<HTMLInputElement>('[data-photo-input]');
+    const preview = $<HTMLImageElement>('[data-photo-preview]');
+    const clear = $<HTMLButtonElement>('[data-photo-clear]');
+    const status = $<HTMLElement>('[data-status]');
+    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+
+    field('learner').value = readLearner();
+    field('date').value = today();
+
+    // Recipes saved while this page is open are ticked to start with. Older ones can be ticked too.
+    const before = new Set(readMixes().map(({ code }: { code: string }) => code));
+    const ticked = new Set<string>();
+    const untouched = new Set<string>();
+    function drawMixes(mixes = readMixes()) {
+      none.hidden = mixes.length > 0;
+      list.replaceChildren(
+        ...mixes.map(({ code, hex, name }: { code: string; hex: string; name: string }) => {
+          const item = card.content.cloneNode(true) as DocumentFragment;
+          const box = item.querySelector('input')!;
+          box.value = code;
+          box.dataset.hex = hex;
+          box.dataset.name = name;
+          const fresh = !before.has(code) && !untouched.has(code);
+          box.checked = ticked.has(code) || fresh;
+          if (box.checked) ticked.add(code);
+          box.addEventListener('change', () => {
+            if (box.checked) ticked.add(code);
+            else {
+              ticked.delete(code);
+              untouched.add(code);
+            }
+          });
+          (item.querySelector('i') as HTMLElement).style.background = hex;
+          item.querySelector('span')!.textContent = name;
+          return item;
+        }),
+      );
+    }
+    drawMixes();
+    addEventListener(CHANGED, (event) => drawMixes((event as CustomEvent).detail));
+    addEventListener('storage', () => drawMixes());
+
+    let photo: string | null = null;
+    photoInput.addEventListener('change', async () => {
+      const file = photoInput.files?.[0];
+      if (!file) return;
+      status.textContent = '';
+      try {
+        photo = await photoFrom(file);
+        preview.src = photo;
+        preview.hidden = false;
+        clear.hidden = false;
+      } catch {
+        photo = null;
+        status.textContent = 'That photo couldn’t be opened. Try a JPEG or PNG.';
+      }
+      photoInput.value = '';
+    });
+    clear.addEventListener('click', () => {
+      photo = null;
+      preview.hidden = true;
+      clear.hidden = true;
+      photoInput.focus();
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const learner = field('learner').value.trim();
+      writeLearner(learner);
+      const mixes = [...list.querySelectorAll<HTMLInputElement>('input:checked')].map((box) => ({
+        hex: box.dataset.hex,
+        name: box.dataset.name,
+      }));
+      const entry = {
+        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        date: field('date').value || today(),
+        learner,
+        lesson,
+        minutes: Math.max(1, Math.round(Number(field('minutes').value) || lesson.minutes)),
+        note: (form.elements.namedItem('note') as HTMLTextAreaElement).value.trim(),
+        mixes,
+        photo,
+      };
+      const entries = [...readPortfolio(), entry];
+      if (writePortfolio(entries)) {
+        status.innerHTML = '';
+        status.append('Saved to the portfolio. ');
+        const link = document.createElement('a');
+        link.href = '/learn/portfolio/';
+        link.textContent = 'See it there';
+        link.className = 'underline decoration-orange decoration-2 underline-offset-[0.2em]';
+        status.append(link);
+        return;
+      }
+      // The photo is the usual reason the browser is out of room.
+      if (photo && writePortfolio([...readPortfolio(), { ...entry, photo: null }])) {
+        status.textContent = 'Saved without the photo, because this browser is out of room. Print the portfolio to keep the photo.';
+        return;
+      }
+      status.textContent = 'This browser wouldn’t save it. Private browsing can block saving, so try a normal window.';
+    });
+  });
+</script>
+
+<style>
+  label > span,
+  legend {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 600;
+  }
+  small {
+    font-weight: 400;
+    color: var(--color-muted);
+  }
+  input[type='text'],
+  input[type='date'],
+  input[type='number'],
+  textarea {
+    width: 100%;
+    border: 1px solid var(--color-line);
+    background: var(--color-paper);
+    padding: 0.6rem 0.75rem;
+    font: inherit;
+    font-size: 1.05rem;
+  }
+  input[type='number'] {
+    width: 6rem;
+  }
+  input:focus-visible,
+  textarea:focus-visible,
+  .file:focus-within {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .hint {
+    color: var(--color-muted);
+  }
+  .mixes {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .mixes label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+  }
+  .mixes input {
+    width: 1.15rem;
+    height: 1.15rem;
+    accent-color: var(--color-ink);
+  }
+  .mixes i {
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  }
+  .photo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+  }
+  .file {
+    position: relative;
+    display: inline-block;
+    border: 1px solid var(--color-ink);
+    padding: 0.6rem 1.1rem;
+    cursor: pointer;
+  }
+  .file input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .file span {
+    margin: 0;
+  }
+  .photo img {
+    max-height: 9rem;
+    width: auto;
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  .quiet {
+    text-decoration: underline;
+    text-decoration-color: var(--color-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  .main {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    padding: 0.75rem 1.5rem;
+    font-size: 1.125rem;
+  }
+  .main:hover {
+    background: var(--color-orange);
+    color: var(--color-ink);
+  }
+</style>

@@ -10,6 +10,7 @@ const { overlay = false } = Astro.props;
 // Sections join the menu once they have something in them.
 const links = [
   { href: '/experiments/', label: 'Experiments', show: true },
+  { href: '/learn/', label: 'Learn', show: true },
   { href: '/art/', label: 'Drawing and painting', show: (await getPieces('art')).length > 0 },
   { href: '/writing/', label: 'Writing', show: (await getPosts()).length > 0 },
   { href: '/about/', label: 'About', show: true },

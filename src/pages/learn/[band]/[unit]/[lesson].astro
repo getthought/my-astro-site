@@ -1,0 +1,112 @@
+---
+import { render } from 'astro:content';
+import Crumbs from '../../../../components/learn/Crumbs.astro';
+import PortfolioSave from '../../../../components/learn/PortfolioSave.astro';
+import PaintMixer from '../../../../components/paint/PaintMixer.astro';
+import Layout from '../../../../layouts/Layout.astro';
+import { BANDS, UNITS, bandPath, getLessons, lessonPath, lessonsIn, placeOf, unitPath, type Lesson } from '../../../../lib/learn';
+
+export async function getStaticPaths() {
+  const lessons = await getLessons();
+  return lessons.map((lesson) => {
+    const { band, unit, id } = placeOf(lesson);
+    const mates = lessonsIn(lessons, band, unit);
+    const at = mates.indexOf(lesson);
+    return {
+      params: { band, unit, lesson: id },
+      props: { lesson, number: at + 1, count: mates.length, next: mates[at + 1] },
+    };
+  });
+}
+
+interface Props {
+  lesson: Lesson;
+  number: number;
+  count: number;
+  next?: Lesson;
+}
+const { lesson, number, count, next } = Astro.props;
+const at = placeOf(lesson);
+const band = BANDS.find(({ id }) => id === at.band);
+const unit = UNITS.find(({ id, band }) => id === at.unit && band === at.band);
+if (!band || !unit) throw new Error(`${lesson.id} is in a band or unit that src/lib/learn.ts doesn't list`);
+const d = lesson.data;
+const { Content } = await render(lesson);
+---
+
+<Layout title={`${d.title}: ${unit.title}, lesson ${number}`} description={`${d.summary} An art lesson for ${band.ages.toLowerCase()}, with the paint mixer on the page.`}>
+  <article>
+    <header class="mx-auto max-w-6xl px-6 pt-12 sm:px-8">
+      <Crumbs
+        trail={[
+          { href: '/learn/', label: 'Learn' },
+          { href: bandPath(band.id), label: band.name },
+          { href: unitPath(band.id, unit.id), label: unit.title },
+        ]}
+      />
+      <p class="mt-6 font-semibold text-orange">Lesson {number} of {count}</p>
+      <h1 class="mt-1 text-4xl leading-tight sm:text-5xl">{d.title}</h1>
+      <p class="mt-4 max-w-[56ch] text-lg">{d.summary}</p>
+      <dl class="mt-6 grid max-w-3xl grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-lg">
+        <dt class="text-muted">Goal</dt>
+        <dd>{d.goal}</dd>
+        <dt class="text-muted">Time</dt>
+        <dd>About {d.minutes} minutes</dd>
+        <dt class="text-muted">Standard</dt>
+        <dd>
+          National Core Arts Standards, {d.standard.code}. {d.standard.text}
+        </dd>
+        {
+          d.materials.length > 0 && (
+            <>
+              <dt class="text-muted">You'll need</dt>
+              <dd>{d.materials.join('. ')}.</dd>
+            </>
+          )
+        }
+        <dt class="text-muted">Keep</dt>
+        <dd>{d.keep}</dd>
+      </dl>
+      <a href="#tool" class="mt-6 inline-block bg-ink px-6 py-3 text-lg text-paper hover:bg-orange hover:text-ink">Go to the paint mixer</a>
+    </header>
+
+    <div class="notes mx-auto max-w-6xl px-6 py-10 text-lg leading-relaxed sm:px-8 [&>*]:max-w-[62ch]">
+      <Content />
+    </div>
+
+    <section id="tool" tabindex="-1" aria-label="Paint mixer" class="scroll-mt-4 border-y border-line outline-none">
+      {d.tool === 'paint-mixer' && <PaintMixer palette={d.palette} />}
+    </section>
+
+    <div class="mx-auto max-w-6xl px-6 py-12 sm:px-8">
+      <PortfolioSave
+        lesson={{
+          path: lessonPath(lesson),
+          title: d.title,
+          unit: unit.title,
+          band: band.name,
+          minutes: d.minutes,
+          standard: d.standard.code,
+          keep: d.keep,
+        }}
+      />
+      {
+        next ? (
+          <p class="mt-12 text-lg">
+            Next:{' '}
+            <a href={lessonPath(next)} class="font-semibold underline decoration-orange decoration-2 underline-offset-[0.2em]">
+              {next.data.title}
+            </a>
+          </p>
+        ) : (
+          <p class="mt-12 text-lg">
+            That's the end of {unit.title}.{' '}
+            <a href={bandPath(band.id)} class="font-semibold underline decoration-orange decoration-2 underline-offset-[0.2em]">
+              See the other units for {band.name.toLowerCase()}
+            </a>
+          </p>
+        )
+      }
+    </div>
+  </article>
+</Layout>
